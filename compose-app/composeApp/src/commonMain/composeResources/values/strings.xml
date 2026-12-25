@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">MarktInHome</string>
+    <string name="ok">OK</string>
+    <string name="retry">Retry</string>
+    <string name="back">Back</string>
+    <string name="nothing_here_yet">Nothing here yet</string>
+    <string name="something_went_wrong">Something went wrong</string>
+    <string name="session_expired_title">Session expired</string>
+    <string name="session_expired_message">Your session has ended. Please sign in again.</string>
+</resources>

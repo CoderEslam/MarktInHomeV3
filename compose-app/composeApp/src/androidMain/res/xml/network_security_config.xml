@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only (referenced from src/androidDebug/AndroidManifest.xml). The local backend is plain
+  http. Android's domain-config cannot express CIDR ranges (10.0.0.0/8, 172.16.0.0/12,
+  192.168.0.0/16), so the debug build allows cleartext everywhere; 10.0.2.2 (the emulator's address
+  for the PC) is listed explicitly for clarity. Release builds do not reference this file and keep
+  Android's default: no cleartext.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

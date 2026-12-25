@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
+        android:name="com.doubleclick.marktinhome.app.BaseApp"
         android:allowBackup="true"
         android:label="MarktInHome"
         android:supportsRtl="true"

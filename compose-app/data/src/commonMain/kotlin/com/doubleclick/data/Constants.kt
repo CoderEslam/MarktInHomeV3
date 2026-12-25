@@ -1,0 +1,22 @@
+package com.doubleclick.data
+
+object Constants {
+
+    const val DEBUGMODE = true
+
+    // ---------------------------------------------------------------------------------------
+    // Backend server: the ONLY place to choose it. Each host must end with "/".
+    // 10.0.2.2 is the Android emulator's address for the PC running the backend (port 8080).
+    // On a physical phone use the PC's LAN IP instead, e.g. "http://192.168.1.5:8080/".
+    // ---------------------------------------------------------------------------------------
+    const val LOCAL_HOST = "http://10.0.2.2:8080/"
+
+    const val HOST = LOCAL_HOST
+
+    /** The backend serves its API under /api/v1/ and uploaded files under /files/. */
+    const val BASE_URL = "${HOST}api/v1/"
+
+    const val TOKEN_KEY = "TOKEN_KEY"
+    const val USER_KEY = "USER_KEY"
+    const val ONBOARDING_DONE_KEY = "ONBOARDING_DONE_KEY"
+}

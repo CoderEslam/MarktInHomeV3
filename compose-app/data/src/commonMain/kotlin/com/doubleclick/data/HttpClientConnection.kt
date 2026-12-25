@@ -1,0 +1,106 @@
+package com.doubleclick.data
+
+import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.plugins.DefaultRequest
+import io.ktor.client.plugins.HttpResponseValidator
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.client.plugins.logging.Logger
+import io.ktor.client.plugins.logging.Logging
+import io.ktor.client.plugins.logging.SIMPLE
+import io.ktor.client.request.header
+import io.ktor.client.request.url
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
+
+fun createHttpClient(settingsManager: SettingsManager): HttpClient {
+    return HttpClient {
+        install(HttpTimeout) {
+            requestTimeoutMillis = 60_000
+            connectTimeoutMillis = 30_000
+            socketTimeoutMillis = 60_000
+        }
+        if (Constants.DEBUGMODE) {
+            install(Logging) {
+                level = LogLevel.ALL // Choose the level of detail (BODY, HEADERS, INFO, ALL)
+                logger = Logger.SIMPLE // You can also use Logger.DEFAULT or a custom logger
+            }
+        }
+        install(ContentNegotiation) {
+            json(Json {
+                prettyPrint = true
+                isLenient = true
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+                coerceInputValues = true
+            })
+        }
+        install(DefaultRequest) {
+            // Services call relative paths such as "products".
+            url(Constants.BASE_URL)
+            header("Authorization", "Bearer ${settingsManager.getString(Constants.TOKEN_KEY, "")}")
+            contentType(ContentType.Application.Json)
+        }
+        installSessionExpiry(settingsManager)
+    }
+}
+
+// Multipart / file upload client: no default JSON content type (the multipart body brings its own).
+// ContentNegotiation stays so the upload's JSON answer decodes like any other response.
+fun createHttpClientSendFile(settingsManager: SettingsManager): HttpClient {
+    return HttpClient {
+        install(HttpTimeout) {
+            requestTimeoutMillis = 60_000
+            connectTimeoutMillis = 60_000
+            socketTimeoutMillis = 60_000
+        }
+        if (Constants.DEBUGMODE) {
+            install(Logging) {
+                level = LogLevel.INFO // not ALL: the body is the file
+                logger = Logger.SIMPLE
+            }
+        }
+        install(ContentNegotiation) {
+            json(com.doubleclick.data.json())
+        }
+        install(DefaultRequest) {
+            url(Constants.BASE_URL)
+            header("Authorization", "Bearer ${settingsManager.getString(Constants.TOKEN_KEY, "")}")
+        }
+        installSessionExpiry(settingsManager)
+    }
+}
+
+// A 401 on an authenticated call means the saved token is dead: tell the app so it can
+// sign out and go back to the start screen (the call itself still fails as usual).
+private fun HttpClientConfig<*>.installSessionExpiry(settingsManager: SettingsManager) {
+    HttpResponseValidator {
+        validateResponse { response ->
+            val request = response.call.request
+            if (SessionExpiry.isExpired(
+                    status = response.status.value,
+                    url = request.url.toString(),
+                    sentAuthorization = request.headers[HttpHeaders.Authorization],
+                    currentToken = settingsManager.getString(Constants.TOKEN_KEY, "")
+                )
+            ) {
+                SessionExpiry.notifyExpired()
+            }
+        }
+    }
+}
+
+fun json(): Json {
+    return Json {
+        prettyPrint = true
+        isLenient = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        coerceInputValues = true
+    }
+}

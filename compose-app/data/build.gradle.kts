@@ -22,12 +22,6 @@ kotlin {
 
     val xcfName = "dataKit"
 
-    iosX64 {
-        binaries.framework {
-            baseName = xcfName
-        }
-    }
-
     iosArm64 {
         binaries.framework {
             baseName = xcfName
@@ -45,6 +39,8 @@ kotlin {
             dependencies {
                 implementation(project(":domain"))
                 implementation(libs.kotlinx.coroutines.core)
+                implementation(compose.runtime)
+                implementation(libs.kotlinx.atomicfu)
                 implementation(libs.multiplatform.settings)
                 implementation(libs.multiplatform.settings.coroutines)
                 implementation(libs.multiplatform.settings.serialization)

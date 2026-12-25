@@ -18,7 +18,6 @@ kotlin {
     }
 
     listOf(
-        iosX64(),
         iosArm64(),
         iosSimulatorArm64()
     ).forEach { iosTarget ->
@@ -83,6 +82,11 @@ kotlin {
             implementation(project(":domain"))
         }
     }
+}
+
+// iosX64 is dropped: Compose Multiplatform 1.11 publishes no x64 simulator artifacts.
+compose.resources {
+    packageOfResClass = "com.doubleclick.marktinhome.generated.resources"
 }
 
 android {
