@@ -65,6 +65,8 @@ import com.doubleclick.marktinhome.generated.resources.image_position
 import com.doubleclick.marktinhome.generated.resources.increase_quantity
 import com.doubleclick.marktinhome.generated.resources.quantity_label
 import com.doubleclick.marktinhome.generated.resources.rate_stars
+import com.doubleclick.marktinhome.generated.resources.no_ratings_yet
+import com.doubleclick.marktinhome.generated.resources.ratings_count
 import com.doubleclick.marktinhome.generated.resources.rating_summary
 import com.doubleclick.marktinhome.generated.resources.share
 import com.doubleclick.marktinhome.generated.resources.size_label
@@ -83,6 +85,7 @@ import com.doubleclick.marktinhome.ui.components.formatPrice
 import com.doubleclick.marktinhome.ui.user.openComments
 import dev.glint.compose.interaction.pop
 import dev.glint.compose.loading.AutoSkeleton
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.parameter.parametersOf
 import kotlin.math.roundToInt
@@ -105,7 +108,8 @@ class ProductScreen(val productId: Long) : Screen {
             )
             val shareDescription = stringResource(Res.string.share)
             AppTopBar(
-                title = product?.name.orEmpty(),
+                // The name is the heading in the page; the bar stays empty (as the earlier placeholder).
+                title = "",
                 onBack = { navigator.pop() },
                 actions = {
                     // The pop burst draws outside the heart, so it sits on the button's own modifier,
@@ -345,7 +349,12 @@ private fun RatingRow(product: ProductDetail, enabled: Boolean, onRate: (Int) ->
             }
             Spacer(Modifier.size(Dimens.spaceSm))
             Text(
-                stringResource(Res.string.rating_summary, formatRating(product.avgRating), product.ratingCount),
+                if (product.ratingCount == 0) stringResource(Res.string.no_ratings_yet)
+                else stringResource(
+                    Res.string.rating_summary,
+                    formatRating(product.avgRating),
+                    pluralStringResource(Res.plurals.ratings_count, product.ratingCount, product.ratingCount)
+                ),
                 style = MaterialTheme.typography.bodyMedium
             )
         }

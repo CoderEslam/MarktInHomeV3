@@ -14,6 +14,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,6 +51,9 @@ class FavoritesScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val viewModel = koinScreenModel<FavoritesViewModel>()
         val state by viewModel.state.collectAsState()
+        // Runs on every appearance: the first one is ignored by the ViewModel (it is loading), a
+        // return from a product page reloads quietly.
+        LaunchedEffect(Unit) { viewModel.onEvent(FavoritesEvent.Resume) }
 
         Column(Modifier.fillMaxSize()) {
             AppTopBar(title = stringResource(Res.string.favorites_title), onBack = { navigator.pop() })

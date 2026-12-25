@@ -255,4 +255,36 @@ class ProductViewModelTest {
         vm.onEvent(ProductEvent.ClearMessage)
         assertEquals("", vm.state.value.message)
     }
+
+    @Test
+    fun aSecondAddToCartWhileTheFirstIsInFlightSendsOneRequest() = runTest {
+        val vm = open()
+        val gate = CompletableDeferred<Unit>()
+        cart.addGate = gate
+        vm.onEvent(ProductEvent.AddToCart)
+        assertTrue(vm.state.value.isAddingToCart)
+        vm.onEvent(ProductEvent.AddToCart)
+        assertEquals(1, cart.added.size)
+
+        gate.complete(Unit)
+        assertFalse(vm.state.value.isAddingToCart)
+        assertEquals("added_to_cart", vm.state.value.message)
+    }
+
+    @Test
+    fun aSecondRateWhileTheFirstIsInFlightSendsOneRequest() = runTest {
+        val vm = open()
+        val gate = CompletableDeferred<Unit>()
+        catalog.rateGate = gate
+        vm.onEvent(ProductEvent.Rate(5))
+        assertTrue(vm.state.value.isRating)
+        vm.onEvent(ProductEvent.Rate(2))
+        assertEquals(listOf(7L to 5), catalog.rateCalls)
+
+        gate.complete(Unit)
+        assertFalse(vm.state.value.isRating)
+        // Free again after the answer.
+        vm.onEvent(ProductEvent.Rate(3))
+        assertEquals(listOf(7L to 5, 7L to 3), catalog.rateCalls)
+    }
 }

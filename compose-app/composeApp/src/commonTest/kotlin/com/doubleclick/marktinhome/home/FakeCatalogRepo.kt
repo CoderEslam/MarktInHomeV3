@@ -70,10 +70,12 @@ class FakeCatalogRepo : CatalogRepo {
 
     var rateResult: RequestState<ApiBaseResponse<Rating>> = RequestState.Success(ApiBaseResponse(data = Rating()))
     val rateCalls = mutableListOf<Pair<Long, Int>>()
+    var rateGate: CompletableDeferred<Unit>? = null
 
     override suspend fun rate(productId: Long, stars: Int, response: (RequestState<ApiBaseResponse<Rating>>) -> Unit) {
         rateCalls += productId to stars
         response(RequestState.Loading)
+        rateGate?.await()
         response(rateResult)
     }
 
@@ -100,11 +102,14 @@ class FakeCatalogRepo : CatalogRepo {
     var favoritesResult: RequestState<ApiBaseResponse<List<ProductSummary>>> =
         RequestState.Success(ApiBaseResponse(data = emptyList()))
     var favoritesCalls = 0
+    var favoritesGate: CompletableDeferred<Unit>? = null
 
     override suspend fun getFavorites(response: (RequestState<ApiBaseResponse<List<ProductSummary>>>) -> Unit) {
         favoritesCalls++
+        val snapshot = favoritesResult // what the server knows when the request arrives
         response(RequestState.Loading)
-        response(favoritesResult)
+        favoritesGate?.await()
+        response(snapshot)
     }
 
     var addFavoriteResult: RequestState<ApiBaseResponse<Unit?>> = RequestState.Success(ApiBaseResponse())

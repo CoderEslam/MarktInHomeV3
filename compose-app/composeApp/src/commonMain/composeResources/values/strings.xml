@@ -93,7 +93,12 @@
     <string name="favorite_remove">Remove from favorites</string>
     <string name="share">Share</string>
     <string name="rate_stars">Rate %1$d out of 5 stars</string>
-    <string name="rating_summary">%1$s (%2$d ratings)</string>
+    <string name="rating_summary">%1$s (%2$s)</string>
+    <string name="no_ratings_yet">No ratings yet</string>
+    <plurals name="ratings_count">
+        <item quantity="one">%1$d rating</item>
+        <item quantity="other">%1$d ratings</item>
+    </plurals>
     <string name="your_rating">Your rating: %1$d</string>
     <string name="tap_to_rate">Tap a star to rate</string>
     <string name="color_label">Color</string>
@@ -103,7 +108,7 @@
     <string name="decrease_quantity">Decrease quantity</string>
     <string name="sold_by">Sold by %1$s</string>
     <string name="brand_label">Brand: %1$s</string>
-    <string name="discount_badge">-%1$d%%</string>
+    <string name="discount_badge">-%1$d%</string>
     <string name="image_position">Image %1$d of %2$d</string>
     <string name="description_label">Description</string>
     <string name="comments_title">Comments</string>

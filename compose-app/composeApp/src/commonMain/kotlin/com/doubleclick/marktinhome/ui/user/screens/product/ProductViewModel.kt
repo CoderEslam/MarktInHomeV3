@@ -22,6 +22,8 @@ class ProductViewModel(
 
     private var loading = false
     private var favoriteInFlight = false
+    private var ratingInFlight = false
+    private var addInFlight = false
 
     override val state = stateOnStart {
         if (currentState.product == null && currentState.error.isEmpty()) load()
@@ -100,57 +102,68 @@ class ProductViewModel(
 
     private fun rate(stars: Int) {
         val product = currentState.product ?: return
-        if (currentState.isRating || stars !in 1..5) return
+        if (ratingInFlight || stars !in 1..5) return
+        // Set before launch: a second tap right behind this one must see it.
+        ratingInFlight = true
+        updateState { it.copy(isRating = true) }
         screenModelScope.launch {
-            catalogUseCase.rate(product.id, stars) { response ->
-                when (response) {
-                    is RequestState.Loading -> updateState { it.copy(isRating = true) }
-                    is RequestState.Success -> {
-                        val rating = response.data.data
-                        updateState {
-                            it.copy(
-                                isRating = false,
-                                product = if (rating == null) it.product else it.product?.copy(
-                                    avgRating = rating.avgRating,
-                                    ratingCount = rating.ratingCount,
-                                    myRating = rating.myRating
+            try {
+                catalogUseCase.rate(product.id, stars) { response ->
+                    when (response) {
+                        is RequestState.Success -> {
+                            val rating = response.data.data
+                            updateState {
+                                it.copy(
+                                    isRating = false,
+                                    product = if (rating == null) it.product else it.product?.copy(
+                                        avgRating = rating.avgRating,
+                                        ratingCount = rating.ratingCount,
+                                        myRating = rating.myRating
+                                    )
                                 )
-                            )
+                            }
                         }
+                        is RequestState.Error -> updateState {
+                            it.copy(isRating = false, message = response.message.screenErrorKey())
+                        }
+                        else -> Unit
                     }
-                    is RequestState.Error -> updateState {
-                        it.copy(isRating = false, message = response.message.screenErrorKey())
-                    }
-                    RequestState.Idle -> Unit
                 }
+            } finally {
+                ratingInFlight = false
+                updateState { it.copy(isRating = false) }
             }
         }
     }
 
     private fun addToCart() {
         val product = currentState.product ?: return
-        if (!currentState.canAddToCart) return
+        if (addInFlight || !currentState.canAddToCart) return
         val request = AddToCartRequest(
             productId = product.id,
             quantity = currentState.quantity,
             color = currentState.selectedColor.ifEmpty { null },
             size = currentState.selectedSize.ifEmpty { null }
         )
+        // Set before launch: a second tap right behind this one must see it.
+        addInFlight = true
+        updateState { it.copy(isAddingToCart = true) }
         screenModelScope.launch {
-            cartUseCase.add(request) { response ->
-                when (response) {
-                    is RequestState.Loading -> updateState { it.copy(isAddingToCart = true) }
-                    is RequestState.Success -> updateState { it.copy(isAddingToCart = false, message = "added_to_cart") }
-                    // A 422 (your own product, a color or size the product does not offer) shows its text.
-                    is RequestState.Error -> updateState {
-                        val display = response.toErrorDisplay(displayedFields = emptySet())
-                        it.copy(
-                            isAddingToCart = false,
-                            message = display.message.screenErrorKey()
-                        )
+            try {
+                cartUseCase.add(request) { response ->
+                    when (response) {
+                        is RequestState.Success -> updateState { it.copy(isAddingToCart = false, message = "added_to_cart") }
+                        // A 422 (your own product, a color or size the product does not offer) shows its text.
+                        is RequestState.Error -> updateState {
+                            val display = response.toErrorDisplay(displayedFields = emptySet())
+                            it.copy(isAddingToCart = false, message = display.message.screenErrorKey())
+                        }
+                        else -> Unit
                     }
-                    RequestState.Idle -> Unit
                 }
+            } finally {
+                addInFlight = false
+                updateState { it.copy(isAddingToCart = false) }
             }
         }
     }
