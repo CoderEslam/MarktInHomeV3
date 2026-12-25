@@ -168,6 +168,7 @@
     <string name="order_status_pending">Pending</string>
     <string name="order_status_accepted">Accepted</string>
     <string name="order_status_cancelled">Cancelled</string>
+    <string name="order_status_unknown">Unknown</string>
     <string name="order_filter_all">All</string>
     <string name="order_number">Order #%1$d</string>
     <plurals name="order_items_count">

@@ -4,12 +4,16 @@ package com.doubleclick.domain.model.order
 enum class OrderStatus(val apiValue: String) {
     PENDING("PENDING"),
     ACCEPTED("ACCEPTED"),
-    CANCELLED("CANCELLED");
+    CANCELLED("CANCELLED"),
+
+    /** A status this app does not know: shown as its raw text, never decidable. */
+    UNKNOWN("");
 
     companion object {
-        fun fromApi(value: String?): OrderStatus? = entries.firstOrNull { it.apiValue == value }
+        /** The known status for [value]; null for anything else (never [UNKNOWN]). */
+        fun fromApi(value: String?): OrderStatus? = entries.firstOrNull { it != UNKNOWN && it.apiValue == value }
     }
 }
 
-/** [Order.status] as an [OrderStatus]; an unknown value counts as pending. */
-val Order.orderStatus: OrderStatus get() = OrderStatus.fromApi(status) ?: OrderStatus.PENDING
+/** [Order.status] as an [OrderStatus]; an unknown value is [OrderStatus.UNKNOWN]. */
+val Order.orderStatus: OrderStatus get() = OrderStatus.fromApi(status) ?: OrderStatus.UNKNOWN

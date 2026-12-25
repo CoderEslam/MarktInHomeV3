@@ -54,7 +54,7 @@ fun OrderCard(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
-                OrderStatusBadge(order.orderStatus)
+                OrderStatusBadge(order.orderStatus, rawStatus = order.status)
             }
             val other = if (showBuyer) order.buyer.name else order.seller.name
             Text(

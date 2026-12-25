@@ -86,7 +86,7 @@ class OrderDetailsScreen(private val order: Order, private val asSeller: Boolean
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.weight(1f)
                         )
-                        OrderStatusBadge(shown.orderStatus)
+                        OrderStatusBadge(shown.orderStatus, rawStatus = shown.status)
                     }
                     Text(
                         stringResource(if (asSeller) Res.string.order_from_buyer else Res.string.order_from_seller,

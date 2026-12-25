@@ -5,6 +5,8 @@ import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.ServerMessage
 import com.doubleclick.domain.StatusCode
 import com.doubleclick.domain.model.order.Order
+import com.doubleclick.domain.model.order.OrderStatus
+import com.doubleclick.domain.model.order.orderStatus
 import com.doubleclick.domain.usecase.OrderUseCase
 import com.doubleclick.marktinhome.TestScreenModels
 import com.doubleclick.marktinhome.checkout.FakeOrderRepo
@@ -51,6 +53,18 @@ class OrderDetailsViewModelTest {
         runCurrent()
         assertTrue(repo.accepted.isEmpty())
         assertFalse(vm.state.value.canDecide)
+    }
+
+    @Test
+    fun anUnknownStatusIsNeverDecidableAndKeepsItsRawText() = runTest {
+        val vm = open(Order(id = 3, status = "SHIPPED"), asSeller = true)
+        assertFalse(vm.state.value.canDecide)
+        assertEquals(OrderStatus.UNKNOWN, vm.state.value.order.orderStatus)
+        assertEquals("SHIPPED", vm.state.value.order.status)
+        vm.onEvent(OrderDetailsEvent.Decide(OrderAction.ACCEPT))
+        vm.onEvent(OrderDetailsEvent.ConfirmDecision)
+        runCurrent()
+        assertTrue(repo.accepted.isEmpty())
     }
 
     @Test

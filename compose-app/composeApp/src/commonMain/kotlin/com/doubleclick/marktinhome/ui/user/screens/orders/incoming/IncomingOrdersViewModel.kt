@@ -120,10 +120,14 @@ class IncomingOrdersViewModel(
     /** The decided order replaces its row; under a status filter it no longer matches and leaves. */
     private fun applyDecided(order: Order) {
         val filter = currentState.status
+        val leaves = filter != null && order.orderStatus != filter
+        val hadMore = currentState.hasMore
         pager.mutate { rows ->
-            if (filter != null && order.orderStatus != filter) rows.filterNot { it.id == order.id }
+            if (leaves) rows.filterNot { it.id == order.id }
             else rows.map { if (it.id == order.id) order else it }
         }
+        // The server list shifted up by one: the next page would skip an order, so start again.
+        if (leaves && hadMore) load(keepVisibleItems = true)
     }
 
     private fun IncomingOrdersState.withPage(paged: Pager.State<IncomingQuery, Order>): IncomingOrdersState {

@@ -136,6 +136,33 @@ class IncomingOrdersViewModelTest {
     }
 
     @Test
+    fun removingARowFromAnUnfinishedPendingListReloadsSoNoOrderIsSkipped() = runTest {
+        repo.incomingResult = { _, p ->
+            RequestState.Success(
+                ApiPagedResponse(
+                    data = (if (p == 1) 1..20 else 21..25).map { order(it.toLong(), OrderStatus.PENDING) },
+                    meta = PageMeta(p, 20, 25, 2)
+                )
+            )
+        }
+        val vm = open()
+        repo.decisionResult = RequestState.Success(ApiBaseResponse(data = order(1, OrderStatus.ACCEPTED)))
+        vm.onEvent(IncomingOrdersEvent.Decide(1, OrderAction.ACCEPT))
+        vm.onEvent(IncomingOrdersEvent.ConfirmDecision)
+        assertEquals(requests(OrderStatus.PENDING to 1, OrderStatus.PENDING to 1), repo.incomingRequests)
+    }
+
+    @Test
+    fun removingTheLastRowOfTheLastPageNeedsNoReload() = runTest {
+        serve(listOf(order(1, OrderStatus.PENDING)))
+        val vm = open()
+        repo.decisionResult = RequestState.Success(ApiBaseResponse(data = order(1, OrderStatus.ACCEPTED)))
+        vm.onEvent(IncomingOrdersEvent.Decide(1, OrderAction.ACCEPT))
+        vm.onEvent(IncomingOrdersEvent.ConfirmDecision)
+        assertEquals(1, repo.incomingRequests.size)
+    }
+
+    @Test
     fun cancelCallsTheCancelEndpoint() = runTest {
         serve(listOf(order(1, OrderStatus.PENDING)))
         val vm = open()
