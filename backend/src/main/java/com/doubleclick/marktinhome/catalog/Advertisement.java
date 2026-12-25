@@ -17,7 +17,7 @@ public class Advertisement {
     @Column(name = "created_by")
     private Long createdBy;
     @Column(name = "created_at")
-    private Instant createdAt = Instant.now();
+    private Instant createdAt = com.doubleclick.marktinhome.common.Timestamps.now();
 
     public Long getId() { return id; }
     public String getLegacyId() { return legacyId; }

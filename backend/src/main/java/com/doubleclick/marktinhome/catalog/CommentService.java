@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome.catalog;
 
 import com.doubleclick.marktinhome.catalog.dto.CommentDto;
 import com.doubleclick.marktinhome.catalog.dto.UserRef;
+import com.doubleclick.marktinhome.common.Timestamps;
 import com.doubleclick.marktinhome.user.User;
 import com.doubleclick.marktinhome.user.UserRepository;
 import org.springframework.data.domain.Page;
@@ -52,6 +53,6 @@ public class CommentService {
 
     private static CommentDto toDto(ProductComment c, User u) {
         UserRef ref = u == null ? null : new UserRef(u.getId(), u.getName(), u.getImageUrl());
-        return new CommentDto(c.getId(), c.getBody(), c.getCreatedAt().toString(), ref);
+        return new CommentDto(c.getId(), c.getBody(), Timestamps.format(c.getCreatedAt()), ref);
     }
 }

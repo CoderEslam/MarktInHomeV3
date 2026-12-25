@@ -263,4 +263,18 @@ class OrderIT extends ApiTestBase {
     void authRequired() throws Exception {
         mvc.perform(get("/api/v1/orders/mine")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void timestampsAreStableMillisecondIsoAcrossReload() throws Exception {
+        sellerToken("a@x.com");
+        String buyer = register("buyer@x.com");
+        addToCart(buyer, product("a@x.com", "A1", "10.00"), 1);
+        String created = json.readTree(checkout(buyer, CHECKOUT).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString()).get("data").get(0).get("createdAt").asString();
+        String reloaded = json.readTree(mvc.perform(get("/api/v1/orders/mine").with(auth(buyer)))
+                .andReturn().getResponse().getContentAsString()).get("data").get(0).get("createdAt").asString();
+        assertEquals(created, reloaded);
+        org.junit.jupiter.api.Assertions.assertTrue(
+                created.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"), created);
+    }
 }

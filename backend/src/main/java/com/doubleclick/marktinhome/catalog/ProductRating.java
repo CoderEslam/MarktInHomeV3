@@ -16,7 +16,7 @@ public class ProductRating {
     private Long userId;
     private short stars;
     @Column(name = "created_at")
-    private Instant createdAt = Instant.now();
+    private Instant createdAt = com.doubleclick.marktinhome.common.Timestamps.now();
 
     public record Key(Long productId, Long userId) implements Serializable {
     }

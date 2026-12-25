@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import com.doubleclick.marktinhome.common.Timestamps;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -125,7 +126,7 @@ public class DevDataSeeder implements ApplicationRunner {
             p.setDiscount(BigDecimal.valueOf(discount));
             p.setCondition(n % 5 == 0 ? "USED" : "NEW");
             p.setKeywords(child.getName().toLowerCase() + " demo");
-            p.setCreatedAt(Instant.now().minusSeconds(24 - n));
+            p.setCreatedAt(Timestamps.now().minusSeconds(24 - n));
             p = products.save(p);
             for (int k = 0; k < 3; k++) {
                 images.save(new ProductImage(p.getId(), "https://picsum.photos/seed/mih" + n + "-" + k + "/600/600", k));

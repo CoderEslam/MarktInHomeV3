@@ -193,4 +193,26 @@ class CatalogIT extends ApiTestBase {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.data.errors.sort[0]").exists());
     }
+
+    @Test
+    void onlyFirstPageRecordsRecentSearch() throws Exception {
+        String token = register("buyer@x.com");
+        mvc.perform(get("/api/v1/products").param("query", "abc").param("page", "2").with(auth(token)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/home").with(auth(token)))
+                .andExpect(jsonPath("$.data.recentSearches.length()").value(0));
+        mvc.perform(get("/api/v1/products").param("query", "abc").param("page", "1").with(auth(token)));
+        mvc.perform(get("/api/v1/home").with(auth(token)))
+                .andExpect(jsonPath("$.data.recentSearches.length()").value(1));
+    }
+
+    @Test
+    void hugePageNumberIsEmptyNot500() throws Exception {
+        mvc.perform(get("/api/v1/products").param("page", "999999999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+        mvc.perform(get("/api/v1/products").param("page", "2147483647").param("perPage", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+    }
 }

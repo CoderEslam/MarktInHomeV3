@@ -8,6 +8,7 @@ import com.doubleclick.marktinhome.catalog.ProductService;
 import com.doubleclick.marktinhome.catalog.dto.ProductSummaryDto;
 import com.doubleclick.marktinhome.catalog.dto.UserRef;
 import com.doubleclick.marktinhome.common.ApiException;
+import com.doubleclick.marktinhome.common.Timestamps;
 import com.doubleclick.marktinhome.order.dto.CheckoutRequest;
 import com.doubleclick.marktinhome.order.dto.OrderDto;
 import com.doubleclick.marktinhome.order.dto.OrderItemDto;
@@ -62,6 +63,7 @@ public class OrderService {
 
         // Row-locks the buyer's cart so a double-submitted checkout serialises; the loser sees an empty cart.
         List<CartItem> lines = cartItems.lockForUser(buyerId);
+        List<Long> lockedIds = lines.stream().map(CartItem::getId).toList();
         Map<Long, Product> byId = products.findAllById(
                         lines.stream().map(CartItem::getProductId).distinct().toList())
                 .stream().collect(Collectors.toMap(Product::getId, Function.identity()));
@@ -104,7 +106,7 @@ public class OrderService {
             }
             placed.add(o);
         }
-        cartItems.deleteAllForUser(buyerId);
+        cartItems.deleteByIdIn(lockedIds);
         orders.flush();
         placed.forEach(events::orderPlaced);
         return toDtos(placed, allItems);
@@ -139,7 +141,7 @@ public class OrderService {
             throw ApiException.conflict("This order was already handled.");
         }
         o.setStatus(target);
-        o.setDecidedAt(Instant.now());
+        o.setDecidedAt(Timestamps.now());
         orders.saveAndFlush(o);
         events.orderDecided(o);
         return toDtos(List.of(o), orderItems.findByOrderIdInOrderByIdAsc(List.of(o.getId()))).get(0);
@@ -175,7 +177,7 @@ public class OrderService {
         return list.stream().map(o -> new OrderDto(o.getId(), o.getStatus().name(),
                 refs.get(o.getBuyerId()), refs.get(o.getSellerId()), o.getRecipientName(), o.getPhone(),
                 o.getAltPhone(), o.getAddress(), o.getLatitude(), o.getLongitude(), o.getTotal(),
-                o.getCreatedAt().toString(), o.getDecidedAt() == null ? null : o.getDecidedAt().toString(),
+                Timestamps.format(o.getCreatedAt()), Timestamps.format(o.getDecidedAt()),
                 byOrder.getOrDefault(o.getId(), List.of()))).toList();
     }
 }

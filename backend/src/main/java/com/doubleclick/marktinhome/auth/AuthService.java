@@ -82,7 +82,10 @@ public class AuthService {
         try {
             u = users.saveAndFlush(u);
         } catch (DataIntegrityViolationException e) {
-            throw duplicate();
+            if (isEmailConflict(e)) {
+                throw duplicate();
+            }
+            throw e;
         }
         return respond(u, null);
     }
@@ -140,6 +143,15 @@ public class AuthService {
 
     private AuthResponse respond(User u, String deviceName) {
         return new AuthResponse(tokens.issue(u, deviceName), "Bearer", EXPIRES_IN, UserDto.of(u));
+    }
+
+    private static boolean isEmailConflict(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t.getMessage() != null && t.getMessage().contains("uq_users_email_lower")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ApiException duplicate() {

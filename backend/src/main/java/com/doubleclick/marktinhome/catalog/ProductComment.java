@@ -15,7 +15,7 @@ public class ProductComment {
     private Long userId;
     private String body;
     @Column(name = "created_at")
-    private Instant createdAt = Instant.now();
+    private Instant createdAt = com.doubleclick.marktinhome.common.Timestamps.now();
 
     public Long getId() { return id; }
     public Long getProductId() { return productId; }

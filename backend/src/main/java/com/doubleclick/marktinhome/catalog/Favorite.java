@@ -15,7 +15,7 @@ public class Favorite {
     @Column(name = "product_id")
     private Long productId;
     @Column(name = "created_at")
-    private Instant createdAt = Instant.now();
+    private Instant createdAt = com.doubleclick.marktinhome.common.Timestamps.now();
 
     public record Key(Long userId, Long productId) implements Serializable {
     }

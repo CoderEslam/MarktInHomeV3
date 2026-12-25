@@ -74,18 +74,12 @@ public class CartService {
         return get(userId);
     }
 
-    /** Used by checkout after the order is placed. */
-    @Transactional
-    public void clear(long userId) {
-        items.deleteAllForUser(userId);
-    }
-
     private CartDto build(List<CartItem> list) {
         List<Long> ids = list.stream().map(CartItem::getProductId).distinct().toList();
         Map<Long, ProductSummaryDto> byId = products.summaries(ids).stream()
                 .collect(Collectors.toMap(ProductSummaryDto::id, Function.identity()));
         List<CartItemDto> dtos = new ArrayList<>();
-        BigDecimal total = BigDecimal.ZERO;
+        BigDecimal total = BigDecimal.ZERO.setScale(2);
         int count = 0;
         for (CartItem c : list) {
             ProductSummaryDto s = byId.get(c.getProductId());

@@ -30,7 +30,7 @@ public class Order {
     private Double longitude;
     private BigDecimal total;
     @Column(name = "created_at")
-    private Instant createdAt = Instant.now();
+    private Instant createdAt = com.doubleclick.marktinhome.common.Timestamps.now();
     @Column(name = "decided_at")
     private Instant decidedAt;
 

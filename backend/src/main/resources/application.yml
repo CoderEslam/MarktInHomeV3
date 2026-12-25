@@ -1,6 +1,6 @@
 spring:
-  profiles:
-    default: dev
+  autoconfigure:
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   jpa:
     open-in-view: false
     hibernate:
@@ -11,6 +11,8 @@ spring:
       max-request-size: 52MB
 server:
   port: 8080
+  tomcat:
+    max-swallow-size: 64MB
 app:
   admin-emails: ${APP_ADMIN_EMAILS:}
   storage:

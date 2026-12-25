@@ -31,7 +31,12 @@ public class UserController {
         u.setName(req.name().trim());
         u.setPhone(req.phone());
         u.setAddress(req.address());
-        u.setImageUrl(req.imageUrl());
+        String image = req.imageUrl();
+        if (image != null && !image.isBlank()
+                && !(image.startsWith("/files/") || image.startsWith("http://") || image.startsWith("https://"))) {
+            throw ApiException.unprocessable("imageUrl", "Invalid image URL.");
+        }
+        u.setImageUrl(image);
         return ApiResponse.ok(UserDto.of(users.save(u)));
     }
 

@@ -34,6 +34,8 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, ex) ->
                                 write(json, res, HttpServletResponse.SC_FORBIDDEN, "You are not allowed to do this.")))
                 .authorizeHttpRequests(a -> a
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/trademarks", "/api/v1/ads",

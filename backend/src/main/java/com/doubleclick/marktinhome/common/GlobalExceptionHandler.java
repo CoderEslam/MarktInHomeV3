@@ -86,13 +86,35 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiResponse<Object>> handleOther(Exception e) throws Exception {
-        if (e instanceof org.springframework.web.ErrorResponse || e instanceof org.springframework.security.core.AuthenticationException
+        if (e instanceof org.springframework.security.core.AuthenticationException
                 || e instanceof org.springframework.security.access.AccessDeniedException) {
-            throw e; // framework-defined statuses (404 route, 405, 401, 403...) keep their own handling
+            throw e; // handled by the security entry point / access denied handler (401 / 403)
+        }
+        if (e instanceof org.springframework.web.ErrorResponse er) {
+            HttpStatus status = HttpStatus.resolve(er.getStatusCode().value());
+            return ResponseEntity.status(er.getStatusCode()).headers(er.getHeaders())
+                    .body(ApiResponse.error(messageFor(status), null));
         }
         log.error("Unhandled exception", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.error("Something went wrong", null));
+                .body(ApiResponse.error("Something went wrong.", null));
+    }
+
+    /** User-readable message for a framework-defined status; shared with the /error controller. */
+    static String messageFor(HttpStatus status) {
+        if (status == null) return "Something went wrong.";
+        return switch (status) {
+            case BAD_REQUEST -> "The request could not be understood.";
+            case NOT_FOUND -> "Not found.";
+            case METHOD_NOT_ALLOWED -> "This action isn't supported.";
+            case NOT_ACCEPTABLE -> "Not acceptable.";
+            case UNSUPPORTED_MEDIA_TYPE -> "Unsupported content type.";
+            case UNAUTHORIZED -> "Please sign in again.";
+            case FORBIDDEN -> "You are not allowed to do this.";
+            case CONTENT_TOO_LARGE -> "The file is too large.";
+            case UNPROCESSABLE_CONTENT -> "The given data was invalid";
+            default -> status.is5xxServerError() ? "Something went wrong." : "The request failed.";
+        };
     }
 
     private static ResponseEntity<ApiResponse<Object>> unprocessable(String message, Object data) {

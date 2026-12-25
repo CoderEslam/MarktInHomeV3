@@ -67,7 +67,7 @@ class EnvelopeIT extends ApiTestBase {
         mvc.perform(get("/api/v1/test/boom").with(auth(token)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value("error"))
-                .andExpect(jsonPath("$.message").value("Something went wrong"))
+                .andExpect(jsonPath("$.message").value("Something went wrong."))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret detail"))));
     }

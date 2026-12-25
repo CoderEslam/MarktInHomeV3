@@ -13,7 +13,7 @@ public class RecentSearch {
     private Long userId;
     private String query;
     @Column(name = "searched_at")
-    private Instant searchedAt = Instant.now();
+    private Instant searchedAt = com.doubleclick.marktinhome.common.Timestamps.now();
 
     public RecentSearch() { }
     public RecentSearch(Long userId, String query) { this.userId = userId; this.query = query; }

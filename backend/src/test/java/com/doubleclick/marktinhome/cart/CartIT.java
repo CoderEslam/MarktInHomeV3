@@ -110,7 +110,7 @@ class CartIT extends ApiTestBase {
         mvc.perform(delete("/api/v1/cart/" + id).with(auth(t)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(0))
-                .andExpect(jsonPath("$.data.total").value(0))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString("\"total\":0.00")))
                 .andExpect(jsonPath("$.data.count").value(0));
     }
 
@@ -175,5 +175,19 @@ class CartIT extends ApiTestBase {
     @Test
     void requiresAuth() throws Exception {
         mvc.perform(get("/api/v1/cart")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void overlongColorOrSizeIs422() throws Exception {
+        Product p = product("s@x.com", "10.00");
+        String t = register("a@x.com");
+        mvc.perform(post("/api/v1/cart").with(auth(t)).contentType(MediaType.APPLICATION_JSON)
+                        .content(add(p.getId(), 1, "c".repeat(65), null)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.color[0]").exists());
+        mvc.perform(post("/api/v1/cart").with(auth(t)).contentType(MediaType.APPLICATION_JSON)
+                        .content(add(p.getId(), 1, null, "s".repeat(65))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.size[0]").exists());
     }
 }

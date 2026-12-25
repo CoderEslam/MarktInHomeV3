@@ -39,7 +39,7 @@ public class ProductController {
             @RequestParam(defaultValue = "20") int perPage) {
         ProductQuery q = ProductQuery.of(query, parentCategoryId, childCategoryId, trademarkId, sort);
         var result = products.search(q, Paging.of(page, perPage));
-        if (q.query() != null && me != null) {
+        if (page == 1 && q.query() != null && me != null) {
             recentSearches.record(me.id(), q.query());
         }
         return ApiResponse.page(result);

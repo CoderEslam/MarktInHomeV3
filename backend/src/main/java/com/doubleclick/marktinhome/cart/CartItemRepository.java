@@ -21,8 +21,8 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
     Optional<CartItem> findByIdAndUserId(Long id, Long userId);
 
     @Modifying
-    @Query("delete from CartItem c where c.userId = ?1")
-    void deleteAllForUser(Long userId);
+    @Query("delete from CartItem c where c.id in ?1")
+    void deleteByIdIn(java.util.Collection<Long> ids);
 
     /** Atomic add-or-merge; quantities are summed and capped at 99. */
     @Modifying

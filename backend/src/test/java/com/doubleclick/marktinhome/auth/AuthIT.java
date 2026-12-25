@@ -208,4 +208,68 @@ class AuthIT extends ApiTestBase {
         Integer attempts = jdbcTemplate.queryForObject("select max(attempts) from password_reset_codes", Integer.class);
         org.junit.jupiter.api.Assertions.assertTrue(attempts >= 5, "attempts was " + attempts);
     }
+
+    private void assertField422(String path, String body, String field, String message) throws Exception {
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors." + field + "[0]").value(message));
+    }
+
+    @Test
+    void overlongPhoneIs422OnPhoneNotEmail() throws Exception {
+        assertField422("/api/v1/auth/register",
+                "{\"name\":\"A\",\"email\":\"p@x.com\",\"password\":\"password123\",\"phone\":\"" + "1".repeat(65) + "\"}",
+                "phone", "size must be between 0 and 30");
+    }
+
+    @Test
+    void passwordOver72BytesIs422OnPassword() throws Exception {
+        String arabic = "\u0645".repeat(40); // 80 bytes in UTF-8
+        assertField422("/api/v1/auth/register",
+                "{\"name\":\"A\",\"email\":\"ar@x.com\",\"password\":\"" + arabic + "\"}",
+                "password", "The password is too long.");
+        assertField422("/api/v1/auth/reset-password",
+                "{\"email\":\"ar@x.com\",\"code\":\"123456\",\"password\":\"" + arabic + "\"}",
+                "password", "The password is too long.");
+    }
+
+    @Test
+    void loginWithLongPasswordStays401() throws Exception {
+        register("lp@x.com");
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("lp@x.com", "\u0645".repeat(40))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void overlongDeviceNameIs422() throws Exception {
+        assertField422("/api/v1/auth/login",
+                "{\"email\":\"d@x.com\",\"password\":\"password123\",\"deviceName\":\"" + "d".repeat(256) + "\"}",
+                "deviceName", "size must be between 0 and 255");
+    }
+
+    @Test
+    void overlongEmailIs422() throws Exception {
+        String email = "a@" + "b".repeat(60) + "." + "c".repeat(60) + "." + "d".repeat(60) + "." + "e".repeat(60) + "." + "f".repeat(60) + ".com";
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"A\",\"email\":\"" + email + "\",\"password\":\"password123\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.email", org.hamcrest.Matchers.hasItem("size must be between 0 and 254")));
+    }
+
+    @Test
+    void imageUrlMustBeServerPathOrHttpUrl() throws Exception {
+        String t = register("img@x.com");
+        for (String bad : new String[]{"javascript:alert(1)", "file:///etc/passwd", "ftp://x/y", "data:text/html,x"}) {
+            mvc.perform(put("/api/v1/me").with(auth(t)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"A\",\"imageUrl\":\"" + bad + "\"}"))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.data.errors.imageUrl[0]").value("Invalid image URL."));
+        }
+        for (String good : new String[]{"/files/ab/x.png", "https://x.com/a.png", "http://x.com/a.png", ""}) {
+            mvc.perform(put("/api/v1/me").with(auth(t)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"A\",\"imageUrl\":\"" + good + "\"}"))
+                    .andExpect(status().isOk());
+        }
+    }
 }
