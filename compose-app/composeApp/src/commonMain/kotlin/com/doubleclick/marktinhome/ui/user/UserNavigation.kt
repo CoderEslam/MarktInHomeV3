@@ -5,6 +5,9 @@ import com.doubleclick.data.json
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSort
 import com.doubleclick.domain.model.order.Order
+import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatScreen
+import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsScreen
+import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersScreen
 import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.details.OrderDetailsScreen
@@ -53,3 +56,10 @@ fun Navigator.openIncomingOrders() = push(IncomingOrdersScreen())
 fun Navigator.openOrder(order: Order, asSeller: Boolean) = push(OrderDetailsScreen(json().encodeToString(order), asSeller))
 
 fun Navigator.openEditProfile() = push(EditProfileScreen())
+
+fun Navigator.openConversations() = push(ConversationsScreen())
+
+/** The chat with [userId], the other person. */
+fun Navigator.openChat(userId: Long) = push(ChatScreen(userId))
+
+fun Navigator.openChatUsers() = push(ChatUsersScreen())

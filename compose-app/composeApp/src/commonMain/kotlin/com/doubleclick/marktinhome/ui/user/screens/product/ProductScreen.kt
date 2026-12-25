@@ -47,6 +47,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.doubleclick.data.SettingsManager
 import com.doubleclick.domain.model.catalog.ColorOption
 import com.doubleclick.domain.model.catalog.ProductDetail
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
@@ -63,6 +64,7 @@ import com.doubleclick.marktinhome.generated.resources.favorite_add
 import com.doubleclick.marktinhome.generated.resources.favorite_remove
 import com.doubleclick.marktinhome.generated.resources.image_position
 import com.doubleclick.marktinhome.generated.resources.increase_quantity
+import com.doubleclick.marktinhome.generated.resources.message_seller
 import com.doubleclick.marktinhome.generated.resources.quantity_label
 import com.doubleclick.marktinhome.generated.resources.rate_stars
 import com.doubleclick.marktinhome.generated.resources.no_ratings_yet
@@ -82,11 +84,13 @@ import com.doubleclick.marktinhome.ui.components.PrimaryButton
 import com.doubleclick.marktinhome.ui.components.RemoteImage
 import com.doubleclick.marktinhome.ui.components.ErrorView
 import com.doubleclick.marktinhome.ui.components.formatPrice
+import com.doubleclick.marktinhome.ui.user.openChat
 import com.doubleclick.marktinhome.ui.user.openComments
 import dev.glint.compose.interaction.pop
 import dev.glint.compose.loading.AutoSkeleton
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 import kotlin.math.roundToInt
 
@@ -101,6 +105,8 @@ class ProductScreen(val productId: Long) : Screen {
         val viewModel = koinScreenModel<ProductViewModel> { parametersOf(productId.toString()) }
         val state by viewModel.state.collectAsState()
         val product = state.product
+        // Hides "Message seller" on my own product.
+        val myId = koinInject<SettingsManager>().getUser().id
 
         Column(Modifier.fillMaxSize()) {
             val favoriteDescription = stringResource(
@@ -153,7 +159,9 @@ class ProductScreen(val productId: Long) : Screen {
                                     state = state,
                                     interactive = !state.isLoading,
                                     onEvent = viewModel::onEvent,
-                                    onOpenComments = { navigator.openComments(it) }
+                                    onOpenComments = { navigator.openComments(it) },
+                                    canMessageSeller = product != null && product.seller.id > 0 && product.seller.id != myId,
+                                    onMessageSeller = { navigator.openChat(it) }
                                 )
                             }
                         }
@@ -205,7 +213,9 @@ private fun ProductContent(
     /** False while the skeleton stand-in is shown: nothing in it may react to taps. */
     interactive: Boolean,
     onEvent: (ProductEvent) -> Unit,
-    onOpenComments: (Long) -> Unit
+    onOpenComments: (Long) -> Unit,
+    canMessageSeller: Boolean,
+    onMessageSeller: (Long) -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ImagePager(product)
@@ -222,6 +232,12 @@ private fun ProductContent(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            if (canMessageSeller) {
+                OutlinedButton(onClick = { onMessageSeller(product.seller.id) }, enabled = interactive) {
+                    Icon(AppIcons.Messages, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(Res.string.message_seller), modifier = Modifier.padding(start = Dimens.spaceSm))
+                }
             }
             if (product.colors.isNotEmpty()) {
                 Text(stringResource(Res.string.color_label), style = MaterialTheme.typography.titleSmall)

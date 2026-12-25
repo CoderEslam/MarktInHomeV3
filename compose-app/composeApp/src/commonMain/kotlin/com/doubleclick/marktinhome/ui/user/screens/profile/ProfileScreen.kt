@@ -32,6 +32,7 @@ import com.doubleclick.marktinhome.generated.resources.edit_profile
 import com.doubleclick.marktinhome.generated.resources.log_out
 import com.doubleclick.marktinhome.generated.resources.logout_confirm_message
 import com.doubleclick.marktinhome.generated.resources.logout_confirm_title
+import com.doubleclick.marktinhome.generated.resources.messages_title
 import com.doubleclick.marktinhome.generated.resources.open_favorites
 import com.doubleclick.marktinhome.generated.resources.open_incoming_orders
 import com.doubleclick.marktinhome.generated.resources.open_my_orders
@@ -40,6 +41,7 @@ import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.components.AppTopBar
 import com.doubleclick.marktinhome.ui.components.MessageSnackbar
+import com.doubleclick.marktinhome.ui.user.openConversations
 import com.doubleclick.marktinhome.ui.user.openEditProfile
 import com.doubleclick.marktinhome.ui.user.openFavorites
 import com.doubleclick.marktinhome.ui.user.openIncomingOrders
@@ -88,6 +90,7 @@ class ProfileScreen : Screen {
                     }
                     HorizontalDivider(Modifier.padding(vertical = Dimens.spaceLg))
                     ProfileRow(AppIcons.Edit, stringResource(Res.string.edit_profile), onClick = { navigator.openEditProfile() })
+                    ProfileRow(AppIcons.Messages, stringResource(Res.string.messages_title), onClick = { navigator.openConversations() })
                     ProfileRow(AppIcons.Orders, stringResource(Res.string.open_my_orders), onClick = { navigator.openMyOrders() })
                     // Any account can sell, so everyone sees the incoming orders.
                     ProfileRow(AppIcons.IncomingOrders, stringResource(Res.string.open_incoming_orders), onClick = { navigator.openIncomingOrders() })

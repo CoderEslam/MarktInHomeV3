@@ -206,4 +206,29 @@
     <string name="image_pick_failed">That image could not be read. Try another one.</string>
     <string name="image_too_large">That image is too large to upload.</string>
     <string name="image_pick_unavailable">Choosing a photo is not available on this device.</string>
+    <string name="messages_title">Messages</string>
+    <plurals name="messages_unread_conversations">
+        <item quantity="one">Messages, %1$d unread conversation</item>
+        <item quantity="other">Messages, %1$d unread conversations</item>
+    </plurals>
+    <plurals name="unread_messages">
+        <item quantity="one">%1$d unread message</item>
+        <item quantity="other">%1$d unread messages</item>
+    </plurals>
+    <string name="conversations_empty">No messages yet</string>
+    <string name="start_chat">Start a chat</string>
+    <string name="chat_users_title">New chat</string>
+    <string name="chat_users_search_hint">Search people</string>
+    <string name="chat_users_empty">No one found</string>
+    <string name="chat_online">Online</string>
+    <string name="chat_title">Chat</string>
+    <string name="chat_coming_soon">Coming soon</string>
+    <string name="message_seller">Message seller</string>
+    <string name="message_buyer">Message buyer</string>
+    <string name="message_preview_photo">Photo</string>
+    <string name="message_preview_video">Video</string>
+    <string name="message_preview_voice">Voice message</string>
+    <string name="message_preview_location">Location</string>
+    <string name="message_preview_deleted">This message was deleted</string>
+    <string name="message_preview_unknown">Message</string>
 </resources>

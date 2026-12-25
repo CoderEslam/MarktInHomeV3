@@ -27,6 +27,7 @@ import com.doubleclick.domain.model.catalog.Home
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
 import com.doubleclick.marktinhome.generated.resources.Res
+import com.doubleclick.marktinhome.generated.resources.messages_title
 import com.doubleclick.marktinhome.generated.resources.open_categories
 import com.doubleclick.marktinhome.generated.resources.recent_searches
 import com.doubleclick.marktinhome.generated.resources.top_deals
@@ -37,11 +38,13 @@ import com.doubleclick.marktinhome.ui.components.ErrorView
 import com.doubleclick.marktinhome.ui.components.MessageSnackbar
 import com.doubleclick.marktinhome.ui.user.LocalOpenDrawer
 import com.doubleclick.marktinhome.ui.user.openCategory
+import com.doubleclick.marktinhome.ui.user.openConversations
 import com.doubleclick.marktinhome.ui.user.openProduct
 import com.doubleclick.marktinhome.ui.user.openProducts
 import com.doubleclick.marktinhome.ui.user.openSearch
 import com.doubleclick.marktinhome.ui.user.openTopDeals
 import com.doubleclick.marktinhome.ui.user.openTrademark
+import com.doubleclick.marktinhome.ui.user.screens.chat.rememberUnreadConversationCount
 import com.doubleclick.marktinhome.ui.user.screens.home.components.AdSlider
 import com.doubleclick.marktinhome.ui.user.screens.home.components.CategoryRow
 import com.doubleclick.marktinhome.ui.user.screens.home.components.HomeSearchBar
@@ -61,6 +64,8 @@ class HomeScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val viewModel = navigator.koinNavigatorScreenModel<HomeViewModel>()
         val state by viewModel.state.collectAsState()
+        // Conversations with unread messages, on the messages button; loads each time Home is shown.
+        val unreadConversations = rememberUnreadConversationCount()
 
         Box(Modifier.fillMaxSize()) {
             PullToRefreshBox(
@@ -84,9 +89,20 @@ class HomeScreen : Screen {
                         onClick = LocalOpenDrawer.current,
                         modifier = Modifier.align(Alignment.TopStart).padding(Dimens.spaceSm)
                     ) { Icon(AppIcons.OpenNavigation, contentDescription = menuDescription) }
+                    // Messages do not depend on the home: they stay reachable.
+                    val messagesDescription = stringResource(Res.string.messages_title)
+                    IconButton(
+                        onClick = { navigator.openConversations() },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(Dimens.spaceSm)
+                    ) { Icon(AppIcons.Messages, contentDescription = messagesDescription) }
                 } else {
                     AutoSkeleton(loading = state.isLoading) {
-                        HomeContent(state.home ?: Home.Sample, navigator, enabled = !state.isLoading)
+                        HomeContent(
+                            state.home ?: Home.Sample,
+                            navigator,
+                            enabled = !state.isLoading,
+                            unreadConversations = unreadConversations
+                        )
                     }
                 }
             }
@@ -101,7 +117,7 @@ class HomeScreen : Screen {
 }
 
 @Composable
-private fun HomeContent(home: Home, navigator: Navigator, enabled: Boolean) {
+private fun HomeContent(home: Home, navigator: Navigator, enabled: Boolean, unreadConversations: Int) {
     val glass = rememberGlassState()
     val openDrawer = LocalOpenDrawer.current
     Column(
@@ -113,8 +129,10 @@ private fun HomeContent(home: Home, navigator: Navigator, enabled: Boolean) {
             AdSlider(home.ads, Modifier.behindGlass(glass))
             HomeSearchBar(
                 glass = glass,
+                unreadConversations = unreadConversations,
                 onMenu = openDrawer,
                 onSearch = { if (enabled) navigator.openSearch() },
+                onMessages = { if (enabled) navigator.openConversations() },
                 modifier = Modifier.align(Alignment.TopCenter)
             )
         }

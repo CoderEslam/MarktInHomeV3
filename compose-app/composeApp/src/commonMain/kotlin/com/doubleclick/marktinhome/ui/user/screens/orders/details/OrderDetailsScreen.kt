@@ -12,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +37,8 @@ import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.address
 import com.doubleclick.marktinhome.generated.resources.cart_item_color
 import com.doubleclick.marktinhome.generated.resources.cart_item_size
+import com.doubleclick.marktinhome.generated.resources.message_buyer
+import com.doubleclick.marktinhome.generated.resources.message_seller
 import com.doubleclick.marktinhome.generated.resources.order_alt_phone_line
 import com.doubleclick.marktinhome.generated.resources.order_decided_on
 import com.doubleclick.marktinhome.generated.resources.order_delivery_title
@@ -49,11 +53,13 @@ import com.doubleclick.marktinhome.generated.resources.order_phone_line
 import com.doubleclick.marktinhome.generated.resources.order_placed_on
 import com.doubleclick.marktinhome.generated.resources.total
 import com.doubleclick.marktinhome.map.LocationPicker
+import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.components.AppTopBar
 import com.doubleclick.marktinhome.ui.components.MessageSnackbar
 import com.doubleclick.marktinhome.ui.components.RemoteImage
 import com.doubleclick.marktinhome.ui.components.formatPrice
+import com.doubleclick.marktinhome.ui.user.openChat
 import com.doubleclick.marktinhome.ui.user.screens.orders.OrderDecisionButtons
 import com.doubleclick.marktinhome.ui.user.screens.orders.OrderDecisionDialog
 import com.doubleclick.marktinhome.ui.user.screens.orders.OrderStatusBadge
@@ -100,6 +106,17 @@ class OrderDetailsScreen(
                         stringResource(if (asSeller) Res.string.order_from_buyer else Res.string.order_from_seller,
                             if (asSeller) shown.buyer.name else shown.seller.name)
                     )
+                    // The other side of the order: the seller writes to the buyer, the buyer to the seller.
+                    val otherUserId = if (asSeller) shown.buyer.id else shown.seller.id
+                    if (otherUserId > 0) {
+                        OutlinedButton(onClick = { navigator.openChat(otherUserId) }) {
+                            Icon(AppIcons.Messages, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(
+                                stringResource(if (asSeller) Res.string.message_buyer else Res.string.message_seller),
+                                modifier = Modifier.padding(start = Dimens.spaceSm)
+                            )
+                        }
+                    }
                     Text(
                         stringResource(Res.string.order_placed_on, formatOrderDate(shown.createdAt)),
                         style = MaterialTheme.typography.bodySmall,

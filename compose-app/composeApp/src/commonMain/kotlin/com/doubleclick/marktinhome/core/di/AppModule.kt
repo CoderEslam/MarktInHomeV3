@@ -58,6 +58,8 @@ import com.doubleclick.domain.repo.ChatRepo
 import com.doubleclick.domain.repo.StoryRepo
 import com.doubleclick.domain.usecase.ChatUseCase
 import com.doubleclick.domain.usecase.StoryUseCase
+import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsViewModel
+import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersViewModel
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
@@ -122,6 +124,8 @@ val appModule = module {
     single { ChatApiService(get()) }
     single<ChatRepo> { ChatRepoImpl(get(), get()) }
     single { ChatUseCase(get()) }
+    factory { ConversationsViewModel(get()) }
+    factory { ChatUsersViewModel(get()) }
     single { StoryApiService(get()) }
     single<StoryRepo> { StoryRepoImpl(get()) }
     single { StoryUseCase(get()) }

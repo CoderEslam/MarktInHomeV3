@@ -12,6 +12,7 @@ import compose.icons.feathericons.Home
 import compose.icons.feathericons.Inbox
 import compose.icons.feathericons.LogOut
 import compose.icons.feathericons.MapPin
+import compose.icons.feathericons.MessageCircle
 import compose.icons.feathericons.Menu
 import compose.icons.feathericons.Minus
 import compose.icons.feathericons.Package
@@ -54,4 +55,6 @@ internal object AppIcons {
     val Orders get() = FeatherIcons.Package
     val IncomingOrders get() = FeatherIcons.Inbox
     val Next get() = FeatherIcons.ChevronRight
+    val Messages get() = FeatherIcons.MessageCircle
+    val NewChat get() = FeatherIcons.Plus
 }

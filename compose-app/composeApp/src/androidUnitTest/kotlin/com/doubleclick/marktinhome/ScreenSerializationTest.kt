@@ -12,6 +12,9 @@ import com.doubleclick.marktinhome.ui.start.StartScreen
 import com.doubleclick.marktinhome.ui.user.MainScreen
 import com.doubleclick.marktinhome.ui.user.screens.cart.CartScreen
 import com.doubleclick.marktinhome.ui.user.screens.cart.CheckoutScreen
+import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatScreen
+import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsScreen
+import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersScreen
 import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.GroupsScreen
 import com.doubleclick.marktinhome.ui.user.screens.home.HomeScreen
@@ -44,7 +47,8 @@ class ScreenSerializationTest {
         OrderDetailsScreen(json().encodeToString(Order(id = 5)), asSeller = true),
         ProductScreen(productId = 3), CommentsScreen(productId = 3),
         ProductsScreen(query = "shoe", parentCategoryId = 1, childCategoryId = 2, trademarkId = 3, sort = "TOP_DEALS"),
-        ProfileScreen(), EditProfileScreen(), SearchScreen()
+        ProfileScreen(), EditProfileScreen(), SearchScreen(),
+        ConversationsScreen(), ChatUsersScreen(), ChatScreen(userId = 7)
     )
 
     @Test
