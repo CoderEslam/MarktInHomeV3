@@ -26,3 +26,14 @@ fun RequestState.Error.toErrorDisplay(displayedFields: Set<String>? = null): Err
         ErrorDisplay(fieldErrors = shown)
     }
 }
+
+/** String-resource key of the generic "something went wrong / check your connection" text. */
+const val GENERIC_ERROR_KEY = "server_error_or_internet_connection_problem"
+
+/**
+ * The message a screen without form fields keeps for an error: backend text stays marked with
+ * [ServerMessage]; a raw body or transport text becomes [GENERIC_ERROR_KEY], so the screen shows
+ * the localized generic text through `getErrorMessage(isError = true)`.
+ */
+fun String.screenErrorKey(): String =
+    if (ServerMessage.unwrap(this) != null) this else GENERIC_ERROR_KEY

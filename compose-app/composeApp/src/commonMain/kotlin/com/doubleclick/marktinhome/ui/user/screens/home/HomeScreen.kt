@@ -1,0 +1,115 @@
+package com.doubleclick.marktinhome.ui.user.screens.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.koin.koinNavigatorScreenModel
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.Navigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import com.doubleclick.domain.model.catalog.Home
+import com.doubleclick.domain.model.catalog.ProductQuery
+import com.doubleclick.marktinhome.core.extension.getErrorMessage
+import com.doubleclick.marktinhome.generated.resources.Res
+import com.doubleclick.marktinhome.generated.resources.recent_searches
+import com.doubleclick.marktinhome.generated.resources.top_deals
+import com.doubleclick.marktinhome.generated.resources.trademarks
+import com.doubleclick.marktinhome.theme.Dimens
+import com.doubleclick.marktinhome.ui.components.ErrorView
+import com.doubleclick.marktinhome.ui.user.LocalAppNavigator
+import com.doubleclick.marktinhome.ui.user.LocalOpenDrawer
+import com.doubleclick.marktinhome.ui.user.openCategory
+import com.doubleclick.marktinhome.ui.user.openProduct
+import com.doubleclick.marktinhome.ui.user.openProducts
+import com.doubleclick.marktinhome.ui.user.openSearch
+import com.doubleclick.marktinhome.ui.user.openTopDeals
+import com.doubleclick.marktinhome.ui.user.openTrademark
+import com.doubleclick.marktinhome.ui.user.screens.home.components.AdSlider
+import com.doubleclick.marktinhome.ui.user.screens.home.components.CategoryRow
+import com.doubleclick.marktinhome.ui.user.screens.home.components.HomeSearchBar
+import com.doubleclick.marktinhome.ui.user.screens.home.components.ProductRow
+import com.doubleclick.marktinhome.ui.user.screens.home.components.RecentSearchRow
+import com.doubleclick.marktinhome.ui.user.screens.home.components.SectionHeader
+import com.doubleclick.marktinhome.ui.user.screens.home.components.TrademarkRow
+import dev.glint.compose.loading.AutoSkeleton
+import dev.glint.compose.surface.behindGlass
+import dev.glint.compose.surface.rememberGlassState
+import org.jetbrains.compose.resources.stringResource
+
+class HomeScreen : Screen {
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        val viewModel = navigator.koinNavigatorScreenModel<HomeViewModel>()
+        val state by viewModel.state.collectAsState()
+
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { viewModel.onEvent(HomeEvent.Refresh) },
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (state.error.isNotEmpty()) {
+                ErrorView(
+                    message = state.error.getErrorMessage(isError = true),
+                    onRetry = { viewModel.onEvent(HomeEvent.Retry) },
+                    // Scrollable so pull to refresh also works on the error.
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                )
+            } else {
+                AutoSkeleton(loading = state.isLoading) {
+                    HomeContent(state.home ?: Home.Sample, LocalAppNavigator.current)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeContent(home: Home, navigator: Navigator) {
+    val glass = rememberGlassState()
+    val openDrawer = LocalOpenDrawer.current
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spaceLg)
+    ) {
+        Box {
+            // The glass search bar is a sibling above the slider it refracts, not a child of it.
+            AdSlider(home.ads, Modifier.behindGlass(glass))
+            HomeSearchBar(
+                glass = glass,
+                onMenu = openDrawer,
+                onSearch = { navigator.openSearch() },
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        }
+        CategoryRow(home.categories, onCategory = { navigator.openCategory(it) })
+        SectionHeader(stringResource(Res.string.top_deals), onSeeAll = { navigator.openTopDeals() })
+        ProductRow(home.topDeals, onProduct = { navigator.openProduct(it) })
+        if (home.recentSearches.isNotEmpty()) {
+            SectionHeader(stringResource(Res.string.recent_searches))
+            RecentSearchRow(home.recentSearches, onSearch = { navigator.openProducts(ProductQuery(query = it)) })
+        }
+        if (home.trademarks.isNotEmpty()) {
+            SectionHeader(stringResource(Res.string.trademarks))
+            TrademarkRow(home.trademarks, onTrademark = { navigator.openTrademark(it) })
+        }
+        home.sections.forEach { section ->
+            SectionHeader(section.category.name, onSeeAll = { navigator.openCategory(section.category.id) })
+            ProductRow(section.products, onProduct = { navigator.openProduct(it) })
+        }
+        Box(Modifier.padding(bottom = Dimens.spaceLg))
+    }
+}

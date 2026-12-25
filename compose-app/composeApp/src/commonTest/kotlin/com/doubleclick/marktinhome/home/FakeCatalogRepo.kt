@@ -1,0 +1,61 @@
+package com.doubleclick.marktinhome.home
+
+import com.doubleclick.domain.ApiBaseResponse
+import com.doubleclick.domain.ApiPagedResponse
+import com.doubleclick.domain.RequestState
+import com.doubleclick.domain.model.catalog.Comment
+import com.doubleclick.domain.model.catalog.Home
+import com.doubleclick.domain.model.catalog.ParentCategory
+import com.doubleclick.domain.model.catalog.ProductDetail
+import com.doubleclick.domain.model.catalog.ProductQuery
+import com.doubleclick.domain.model.catalog.ProductSummary
+import com.doubleclick.domain.model.catalog.Rating
+import com.doubleclick.domain.repo.CatalogRepo
+
+/** Answers every call with the preset result (Loading first, like the real service). */
+class FakeCatalogRepo : CatalogRepo {
+    var homeResult: RequestState<ApiBaseResponse<Home>> = RequestState.Success(ApiBaseResponse(data = Home.Sample))
+    var homeCalls = 0
+
+    override suspend fun getHome(response: (RequestState<ApiBaseResponse<Home>>) -> Unit) {
+        homeCalls++
+        response(RequestState.Loading)
+        response(homeResult)
+    }
+
+    override suspend fun getCategories(response: (RequestState<ApiBaseResponse<List<ParentCategory>>>) -> Unit) {
+        response(RequestState.Success(ApiBaseResponse(data = emptyList())))
+    }
+
+    override suspend fun getProducts(query: ProductQuery, page: Int, response: (RequestState<ApiPagedResponse<ProductSummary>>) -> Unit) {
+        response(RequestState.Success(ApiPagedResponse()))
+    }
+
+    override suspend fun getProduct(id: String, response: (RequestState<ApiBaseResponse<ProductDetail>>) -> Unit) {
+        response(RequestState.Success(ApiBaseResponse(data = ProductDetail())))
+    }
+
+    override suspend fun rate(productId: Long, stars: Int, response: (RequestState<ApiBaseResponse<Rating>>) -> Unit) {
+        response(RequestState.Success(ApiBaseResponse(data = Rating())))
+    }
+
+    override suspend fun getComments(productId: Long, page: Int, response: (RequestState<ApiPagedResponse<Comment>>) -> Unit) {
+        response(RequestState.Success(ApiPagedResponse()))
+    }
+
+    override suspend fun addComment(productId: Long, body: String, response: (RequestState<ApiBaseResponse<Comment>>) -> Unit) {
+        response(RequestState.Success(ApiBaseResponse(data = Comment())))
+    }
+
+    override suspend fun getFavorites(response: (RequestState<ApiBaseResponse<List<ProductSummary>>>) -> Unit) {
+        response(RequestState.Success(ApiBaseResponse(data = emptyList())))
+    }
+
+    override suspend fun addFavorite(productId: Long, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
+        response(RequestState.Success(ApiBaseResponse()))
+    }
+
+    override suspend fun removeFavorite(productId: Long, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
+        response(RequestState.Success(ApiBaseResponse()))
+    }
+}

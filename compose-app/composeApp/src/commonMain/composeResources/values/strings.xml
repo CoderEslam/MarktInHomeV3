@@ -56,4 +56,23 @@
     <!-- Main placeholder -->
     <string name="home_title">Home</string>
     <string name="log_out">Log out</string>
+
+    <!-- Main shell and home -->
+    <string name="tab_home">Home</string>
+    <string name="tab_cart">Cart</string>
+    <string name="tab_groups">Groups</string>
+    <string name="tab_profile">Profile</string>
+    <string name="coming_soon">Coming soon</string>
+    <string name="drawer_title">Categories</string>
+    <string name="open_categories">Categories</string>
+    <string name="search_hint">Search products</string>
+    <string name="top_deals">Top deals</string>
+    <string name="see_all">See all</string>
+    <string name="recent_searches">Recent searches</string>
+    <string name="trademarks">Brands</string>
+    <string name="cart_placeholder">Your cart will appear here</string>
+    <string name="profile_placeholder">Your profile will appear here</string>
+    <string name="products_placeholder">Products: %1$s</string>
+    <string name="product_placeholder">Product %1$s</string>
+    <string name="search_placeholder">Search</string>
 </resources>

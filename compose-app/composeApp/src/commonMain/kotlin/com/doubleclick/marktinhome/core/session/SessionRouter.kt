@@ -3,7 +3,7 @@ package com.doubleclick.marktinhome.core.session
 import cafe.adriel.voyager.navigator.Navigator
 import com.doubleclick.data.SettingsManager
 import com.doubleclick.marktinhome.ui.auth.login.LoginScreen
-import com.doubleclick.marktinhome.ui.main.MainScreen
+import com.doubleclick.marktinhome.ui.user.MainScreen
 import com.doubleclick.marktinhome.ui.onboarding.OnboardingScreen
 
 /** Where the app opens, decided from the saved session. */
