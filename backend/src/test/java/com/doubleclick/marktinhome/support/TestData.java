@@ -1,6 +1,8 @@
 package com.doubleclick.marktinhome.support;
 
 import com.doubleclick.marktinhome.catalog.*;
+import com.doubleclick.marktinhome.group.Group;
+import com.doubleclick.marktinhome.group.GroupRepository;
 import com.doubleclick.marktinhome.user.User;
 import com.doubleclick.marktinhome.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +25,7 @@ public class TestData {
     @Autowired ProductImageRepository images;
     @Autowired ProductColorRepository colors;
     @Autowired ProductSizeRepository sizes;
+    @Autowired GroupRepository groups;
 
     public User user(String email) {
         User u = new User();
@@ -87,5 +90,9 @@ public class TestData {
     public void colorAndSize(Product p, String colorName, String hex, String size) {
         colors.save(new ProductColor(p.getId(), colorName, hex, 0));
         sizes.save(new ProductSize(p.getId(), size, 0));
+    }
+
+    public Group group(User owner, String name) {
+        return groups.save(new Group(owner.getId(), name, "About " + name, null, null, Instant.now()));
     }
 }
