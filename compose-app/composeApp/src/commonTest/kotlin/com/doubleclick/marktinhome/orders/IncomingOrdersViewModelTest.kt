@@ -12,6 +12,7 @@ import com.doubleclick.domain.usecase.OrderUseCase
 import com.doubleclick.marktinhome.TestScreenModels
 import com.doubleclick.marktinhome.checkout.FakeOrderRepo
 import com.doubleclick.marktinhome.ui.user.screens.orders.OrderAction
+import com.doubleclick.marktinhome.ui.user.screens.orders.OrderUpdates
 import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrdersEvent
 import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrdersState
 import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrdersViewModel
@@ -293,5 +294,16 @@ class IncomingOrdersViewModelTest {
         vm.onEvent(IncomingOrdersEvent.Retry)
         assertEquals("", vm.state.value.error)
         assertEquals(1, vm.state.value.items.size)
+    }
+
+    @Test
+    fun anOrderPushInTheForegroundReloadsTheList() = runTest {
+        serve(listOf(Order(id = 1, status = "PENDING")))
+        val vm = open()
+        assertEquals(listOf(1L), vm.state.value.items.map { it.id })
+
+        serve(listOf(Order(id = 2, status = "PENDING"), Order(id = 1, status = "PENDING")))
+        OrderUpdates.pushed()
+        assertEquals(listOf(2L, 1L), vm.state.value.items.map { it.id })
     }
 }

@@ -25,9 +25,10 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Whether Ktor Logging may log a call. auth requests carry passwords and their answers carry
- * the access token, so they are never logged (not even headers).
+ * the access token, and `me/devices` carries this device's push token, so they are never logged
+ * (not even headers).
  */
-fun isLoggable(url: String): Boolean = !url.contains("/auth/")
+fun isLoggable(url: String): Boolean = !url.contains("/auth/") && !url.contains("/me/devices")
 
 /** [engine] is for tests (a MockEngine); the app uses the platform default. */
 fun createHttpClient(settingsManager: SettingsManager, engine: HttpClientEngine? = null): HttpClient {

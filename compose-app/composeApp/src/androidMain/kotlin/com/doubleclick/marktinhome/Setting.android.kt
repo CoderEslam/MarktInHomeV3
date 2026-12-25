@@ -16,6 +16,8 @@ actual fun getSettings(): Settings {
 
 actual fun deviceName(): String = "Android ${android.os.Build.MODEL}".take(100)
 
+actual fun pushPlatform(): String = "android"
+
 actual fun shareText(text: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"

@@ -30,6 +30,12 @@ class MyOrdersViewModel(
         screenModelScope.launch {
             pager.state.collect { paged -> updateState { it.withPage(paged) } }
         }
+        // An order push in the foreground (accepted / cancelled): reload, keeping the rows on screen.
+        screenModelScope.launch {
+            OrderUpdates.changes.collect { change ->
+                if (change == OrderUpdates.Change.Pushed) onEvent(MyOrdersEvent.Refresh)
+            }
+        }
     }
 
     override fun onEvent(event: MyOrdersEvent) {

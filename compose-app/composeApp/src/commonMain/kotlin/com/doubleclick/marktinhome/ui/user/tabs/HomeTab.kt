@@ -16,14 +16,21 @@ import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.tab_home
 import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.ui.components.RootResettableTab
+import com.doubleclick.marktinhome.ui.components.openInTab
 import com.doubleclick.marktinhome.ui.user.screens.home.HomeScreen
 import org.jetbrains.compose.resources.stringResource
 
 object HomeTab : RootResettableTab {
-    // A screen another part of the shell (the drawer) wants opened inside this tab.
+    // A screen another part of the shell (the drawer, a notification tap) wants opened inside this tab.
     private var pendingScreen by mutableStateOf<Screen?>(null)
+    private var reusePendingScreen = false
 
-    fun open(screen: Screen) {
+    /**
+     * Opens [screen] in this tab. With [reuseExisting] (a notification tap), a screen with the same
+     * key already in the tab is shown again instead of stacking a second copy.
+     */
+    fun open(screen: Screen, reuseExisting: Boolean = false) {
+        reusePendingScreen = reuseExisting
         pendingScreen = screen
     }
 
@@ -52,9 +59,9 @@ object HomeTab : RootResettableTab {
                 if (navigator.canPop) navigator.popUntilRoot()
             }
             LaunchedEffect(pendingScreen) {
-                pendingScreen?.let {
+                pendingScreen?.let { screen ->
                     pendingScreen = null
-                    navigator.push(it)
+                    navigator.openInTab(screen, reusePendingScreen)
                 }
             }
             SlideTransition(navigator)

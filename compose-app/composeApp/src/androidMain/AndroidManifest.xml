@@ -6,11 +6,13 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Voice messages; asked on the first press of the chat's mic. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Android 13+: asked once after sign-in (MainActivity). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name="com.doubleclick.marktinhome.app.BaseApp"
         android:allowBackup="true"
-        android:label="MarktInHome"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <meta-data
@@ -19,6 +21,7 @@
         <activity
             android:name="com.doubleclick.marktinhome.MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|mnc|colorMode|density|fontScale|fontWeightAdjustment|keyboard|layoutDirection|locale|mcc|navigation|smallestScreenSize|touchscreen|uiMode"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -26,5 +29,28 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Push notifications (FCM). Pushes that arrive while the app is open reach this service;
+            in the background Android shows them itself, in the backend's channel (chat / orders),
+            with these defaults. Without google-services.json Firebase never starts and nothing
+            here runs.
+        -->
+        <service
+            android:name="com.doubleclick.marktinhome.push.MarktMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="chat" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
     </application>
 </manifest>

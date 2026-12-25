@@ -50,7 +50,7 @@ class IncomingOrdersViewModel(
             OrderUpdates.changes.collect { change ->
                 when (change) {
                     is OrderUpdates.Change.Decided -> applyDecided(change.order)
-                    OrderUpdates.Change.AlreadyHandled -> load(keepVisibleItems = true)
+                    OrderUpdates.Change.AlreadyHandled, OrderUpdates.Change.Pushed -> load(keepVisibleItems = true)
                 }
             }
         }

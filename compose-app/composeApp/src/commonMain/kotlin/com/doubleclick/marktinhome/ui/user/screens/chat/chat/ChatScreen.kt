@@ -25,6 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -61,6 +62,9 @@ import org.koin.core.parameter.parametersOf
 
 /** The chat with [userId] (the other person): the messages, newest at the bottom, and the input. */
 class ChatScreen(val userId: Long) : Screen {
+
+    // One key per person: a chat opened over another one (from a notification) gets its own models.
+    override val key: ScreenKey get() = "ChatScreen:$userId"
 
     @Composable
     override fun Content() {

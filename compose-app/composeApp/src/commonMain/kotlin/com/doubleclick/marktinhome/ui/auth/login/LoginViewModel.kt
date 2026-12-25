@@ -8,6 +8,7 @@ import com.doubleclick.domain.model.auth.LoginRequest
 import com.doubleclick.domain.usecase.AuthUseCase
 import com.doubleclick.marktinhome.BaseViewModel
 import com.doubleclick.marktinhome.core.extension.toErrorDisplay
+import com.doubleclick.marktinhome.core.push.PushSync
 import com.doubleclick.marktinhome.core.validation.firstInvalid
 import com.doubleclick.marktinhome.core.validation.isValidEmail
 import kotlinx.coroutines.launch
@@ -69,6 +70,8 @@ class LoginViewModel(
                         } else {
                             // Saved before the screen sees loggedIn: it navigates away at once.
                             settingsManager.saveSession(auth.accessToken, auth.user)
+                            // This device's push token now belongs to this account (no-op without Firebase).
+                            PushSync.registerCurrentToken()
                             updateState { it.copy(isLoading = false, loggedIn = true, password = TextFieldValue()) }
                         }
                     },

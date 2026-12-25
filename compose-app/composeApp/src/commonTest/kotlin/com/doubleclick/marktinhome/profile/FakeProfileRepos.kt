@@ -37,7 +37,10 @@ class FakeUserRepo : UserRepo {
         )
     }
 
+    val devices = mutableListOf<DeviceRequest>()
+
     override suspend fun registerDevice(request: DeviceRequest, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
+        devices += request
         response(RequestState.Loading)
         response(RequestState.Success(ApiBaseResponse()))
     }

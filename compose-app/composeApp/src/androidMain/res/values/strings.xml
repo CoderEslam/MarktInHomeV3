@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Push notifications (Android only: channels and the texts of notifications shown while the app is open). -->
+    <string name="app_name">MarktInHome</string>
+    <string name="notification_channel_chat">Messages</string>
+    <string name="notification_channel_chat_desc">New chat messages</string>
+    <string name="notification_channel_orders">Orders</string>
+    <string name="notification_channel_orders_desc">New orders and order updates</string>
+    <!-- Used only when the push carries no text of its own. -->
+    <string name="notification_chat_title">New message</string>
+    <string name="notification_new_order_title">New order</string>
+    <string name="notification_order_update_title">Order update</string>
+</resources>

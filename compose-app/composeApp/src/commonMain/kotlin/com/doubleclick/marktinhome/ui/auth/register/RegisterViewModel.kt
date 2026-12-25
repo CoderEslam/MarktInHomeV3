@@ -8,6 +8,7 @@ import com.doubleclick.domain.model.auth.RegisterRequest
 import com.doubleclick.domain.usecase.AuthUseCase
 import com.doubleclick.marktinhome.BaseViewModel
 import com.doubleclick.marktinhome.core.extension.toErrorDisplay
+import com.doubleclick.marktinhome.core.push.PushSync
 import com.doubleclick.marktinhome.core.validation.firstInvalid
 import com.doubleclick.marktinhome.core.validation.isValidEmail
 import com.doubleclick.marktinhome.core.validation.isValidNewPassword
@@ -76,6 +77,8 @@ class RegisterViewModel(
                             updateState { it.copy(isLoading = false, message = "server_error_or_internet_connection_problem") }
                         } else {
                             settingsManager.saveSession(auth.accessToken, auth.user)
+                            // This device's push token now belongs to this account (no-op without Firebase).
+                            PushSync.registerCurrentToken()
                             updateState {
                                 it.copy(isLoading = false, loggedIn = true, password = TextFieldValue(), confirmPassword = TextFieldValue())
                             }

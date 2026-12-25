@@ -14,6 +14,13 @@ class LoggingFilterTest {
     }
 
     @Test
+    fun theDevicePushTokenIsNeverLogged() {
+        // `POST me/devices` carries this device's FCM token in its body.
+        assertFalse(isLoggable("http://10.0.2.2:8080/api/v1/me/devices"))
+        assertTrue(isLoggable("http://10.0.2.2:8080/api/v1/me"))
+    }
+
+    @Test
     fun otherRequestsAreLogged() {
         assertTrue(isLoggable("http://10.0.2.2:8080/api/v1/products?page=1"))
     }

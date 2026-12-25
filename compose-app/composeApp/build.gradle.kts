@@ -9,6 +9,13 @@ plugins {
     alias(libs.plugins.jetBrains.kotlin.plugin.serialization)
 }
 
+// Push needs this app's google-services.json (Firebase project marketinhome-99d25, package
+// com.doubleclick.marktinhome.compose; git-ignored). Without it the app builds and runs with push
+// off (MarktMessagingService.start logs "Push disabled").
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.googleServices.get().pluginId)
+}
+
 kotlin {
     androidTarget {
         @OptIn(ExperimentalKotlinGradlePluginApi::class)
@@ -44,6 +51,9 @@ kotlin {
             implementation(libs.media3.exoplayer)
             implementation(libs.media3.ui)
             implementation(libs.coil.video)
+            // Push notifications (FCM); active only with google-services.json.
+            implementation(project.dependencies.platform(libs.firebase.bom))
+            implementation(libs.firebase.messaging)
         }
 
         iosMain.dependencies {

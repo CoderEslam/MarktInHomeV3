@@ -8,3 +8,5 @@ captures/
 .cxx
 .kotlin/
 *.apk
+# Firebase config of the developer's project: never committed.
+composeApp/google-services.json

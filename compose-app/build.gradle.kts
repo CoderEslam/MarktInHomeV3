@@ -7,4 +7,5 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform) apply false
     alias(libs.plugins.androidKotlinMultiplatformLibrary) apply false
     alias(libs.plugins.jetBrains.kotlin.plugin.serialization) apply false
+    alias(libs.plugins.googleServices) apply false
 }

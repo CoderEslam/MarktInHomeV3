@@ -25,13 +25,15 @@ suspend fun OrderUseCase.decide(
 data class PendingDecision(val orderId: Long, val action: OrderAction)
 
 /**
- * Tells the open seller list what happened on the details screen: an order was decided (replace
- * it) or turned out to be already handled (reload page 1).
+ * Tells the open order lists what changed: an order was decided on the details screen (replace
+ * it), turned out to be already handled (reload page 1), or an order push arrived while the app is
+ * in the foreground (the push is only a hint: the lists reload page 1 from the API).
  */
 object OrderUpdates {
     sealed interface Change {
         data class Decided(val order: Order) : Change
         data object AlreadyHandled : Change
+        data object Pushed : Change
     }
 
     private val _changes = MutableSharedFlow<Change>(extraBufferCapacity = 8)
@@ -43,5 +45,10 @@ object OrderUpdates {
 
     fun alreadyHandled() {
         _changes.tryEmit(Change.AlreadyHandled)
+    }
+
+    /** An ORDER push arrived in the foreground (Android: MarktMessagingService). */
+    fun pushed() {
+        _changes.tryEmit(Change.Pushed)
     }
 }

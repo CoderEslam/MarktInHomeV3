@@ -14,6 +14,8 @@ actual fun getSettings(): Settings {
 
 actual fun deviceName(): String = "iOS ${platform.UIKit.UIDevice.currentDevice.model}"
 
+actual fun pushPlatform(): String = "ios"
+
 actual fun shareText(text: String) {
     val controller = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
     UIApplication.sharedApplication.keyWindow?.rootViewController

@@ -31,13 +31,14 @@ class SessionRevoker(private val client: HttpClient) : TokenRevoker {
 
     override fun revoke(token: String) {
         if (token.isBlank()) return
+        val pushToken = PushRegistration.deviceToken
         scope.launch {
             try {
                 client.post(Constants.LOGOUT) {
                     headers { set(HttpHeaders.Authorization, "Bearer $token") }
-                    // No push token yet: once push is wired, it is passed here so the server stops
-                    // pushing to this device too.
-                    setBody(LogoutRequest(deviceToken = null))
+                    // This device's push token (null without Firebase): the server stops pushing
+                    // the account to this device too.
+                    setBody(LogoutRequest(deviceToken = pushToken))
                 }
             } catch (e: CancellationException) {
                 throw e

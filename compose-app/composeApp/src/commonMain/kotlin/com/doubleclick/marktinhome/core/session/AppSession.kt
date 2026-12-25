@@ -16,6 +16,7 @@ import com.doubleclick.data.SessionExpiry
 import com.doubleclick.data.SessionRevoker
 import com.doubleclick.data.TokenRevoker
 import com.doubleclick.data.SettingsManager
+import com.doubleclick.marktinhome.core.push.PushSync
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.ok
 import com.doubleclick.marktinhome.generated.resources.session_expired_message
@@ -37,11 +38,13 @@ val LocalRestartApp = staticCompositionLocalOf<() -> Unit> {
 /**
  * Logout: asks the server to revoke the token without waiting for it (it runs on the revoker's own
  * scope, so a slow or offline server, or a screen that is already gone, cannot hold the logout
- * back), clears the saved session, then restarts navigation from the start screen.
+ * back), clears the saved session, drops the pending notification tap and the notifications on
+ * screen, then restarts navigation from the start screen.
  */
 fun performLogout(settingsManager: SettingsManager, revoker: TokenRevoker, restartApp: () -> Unit) {
     revoker.revoke(settingsManager.getToken())
     settingsManager.clearSession()
+    PushSync.onSignedOut()
     restartApp()
 }
 
@@ -71,6 +74,7 @@ fun SessionExpiredHandler() {
             // Several calls may fail together; only the first one still finds a session to end.
             if (settingsManager.getString(Constants.TOKEN_KEY).isNotEmpty()) {
                 settingsManager.clearSession()
+                PushSync.onSignedOut()
                 restartApp()
                 showNotice = true
             }

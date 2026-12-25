@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,11 +35,18 @@ import cafe.adriel.voyager.navigator.tab.CurrentTab
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
+import com.doubleclick.marktinhome.core.push.NotificationDestination
+import com.doubleclick.marktinhome.core.push.NotificationPermissionRequester
+import com.doubleclick.marktinhome.core.push.PushNavigation
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.drawer_title
 import com.doubleclick.marktinhome.generated.resources.retry
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.user.screens.cart.rememberCartItemCount
+import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatScreen
+import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
+import com.doubleclick.marktinhome.ui.user.screens.orders.OrderUpdates
+import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrdersScreen
 import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
 import com.doubleclick.marktinhome.ui.user.tabs.CartTab
 import com.doubleclick.marktinhome.ui.user.tabs.GroupsTab
@@ -54,7 +62,8 @@ private val tabs = listOf(HomeTab, CartTab, GroupsTab, ProfileTab)
 
 /**
  * The signed-in app: a bottom bar of tabs (Home, Cart, Groups, Profile) and a categories drawer.
- * Each tab has its own navigator, so screens opened from a tab keep the bottom bar.
+ * Each tab has its own navigator, so screens opened from a tab keep the bottom bar. A tapped
+ * notification opens here: a chat in the Home tab, an orders list in the Profile tab.
  */
 class MainScreen : Screen {
     @Composable
@@ -69,6 +78,31 @@ class MainScreen : Screen {
 
         TabNavigator(HomeTab) {
             val tabNavigator = LocalTabNavigator.current
+            // A tapped notification. MainScreen exists only while someone is signed in, so a tap
+            // that came before sign-in waits in PushNavigation until then (logout drops it).
+            val pushDestination by PushNavigation.pending.collectAsState()
+            LaunchedEffect(pushDestination) {
+                val destination = pushDestination ?: return@LaunchedEffect
+                PushNavigation.pending.value = null
+                when (destination) {
+                    is NotificationDestination.Chat -> {
+                        tabNavigator.current = HomeTab
+                        HomeTab.open(ChatScreen(destination.userId), reuseExisting = true)
+                    }
+                    NotificationDestination.IncomingOrders, NotificationDestination.MyOrders -> {
+                        tabNavigator.current = ProfileTab
+                        ProfileTab.open(
+                            if (destination == NotificationDestination.IncomingOrders) IncomingOrdersScreen() else MyOrdersScreen()
+                        )
+                        // A list already open in the tab reloads (the push is only a hint).
+                        OrderUpdates.pushed()
+                    }
+                }
+            }
+            // Signed in: a good moment to ask for the notification permission (once; a "no" is final).
+            LaunchedEffect(Unit) {
+                NotificationPermissionRequester.requestIfNeeded()
+            }
             ModalNavigationDrawer(
                 drawerState = drawerState,
                 drawerContent = {

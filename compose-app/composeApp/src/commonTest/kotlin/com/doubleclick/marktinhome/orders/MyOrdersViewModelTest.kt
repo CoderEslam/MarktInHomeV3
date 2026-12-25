@@ -10,6 +10,7 @@ import com.doubleclick.marktinhome.checkout.FakeOrderRepo
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersEvent
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersState
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersViewModel
+import com.doubleclick.marktinhome.ui.user.screens.orders.OrderUpdates
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -134,5 +135,17 @@ class MyOrdersViewModelTest {
         gate.complete(Unit)
         assertEquals(listOf(1), repo.myOrdersRequests)
         assertEquals(2, vm.state.value.items.size)
+    }
+
+    @Test
+    fun anOrderPushInTheForegroundReloadsTheList() = runTest {
+        repo.myOrdersResult = { page(1..1, 1, 1, 1) }
+        val vm = open()
+        assertEquals(listOf(1L), vm.state.value.items.map { it.id })
+
+        // The seller decided an order: the push is only a hint, the list reloads from the API.
+        repo.myOrdersResult = { page(1..2, 1, 1, 2) }
+        OrderUpdates.pushed()
+        assertEquals(listOf(1L, 2L), vm.state.value.items.map { it.id })
     }
 }
