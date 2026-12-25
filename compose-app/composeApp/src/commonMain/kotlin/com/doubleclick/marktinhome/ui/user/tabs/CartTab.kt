@@ -17,7 +17,11 @@ import com.doubleclick.marktinhome.ui.components.RootResettableTab
 import com.doubleclick.marktinhome.ui.user.screens.cart.CartScreen
 import org.jetbrains.compose.resources.stringResource
 
-object CartTab : RootResettableTab {
+data object CartTab : RootResettableTab {
+    // The tab navigator saves its tabs with the activity: a restored tab must be this object again
+    // (Java serialization would make a second instance), or the bottom bar shows no tab selected.
+    private fun readResolve(): Any = CartTab
+
     // Bumped when the tab is tapped while already open.
     private var resetRequests by mutableIntStateOf(0)
 

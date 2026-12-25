@@ -46,11 +46,19 @@ class MainActivity : ComponentActivity() {
      * PushNavigation ignores extras that are not one of our pushes.
      */
     private fun handleNotificationTap(intent: Intent?) {
-        val extras = intent?.extras ?: return
-        if (!extras.containsKey("category")) return
-        PushNavigation.onTapped(AndroidNotifications.PUSH_KEYS.associateWith { key -> extras.getString(key) })
-        // Handled once: a re-delivery of this intent must not open the chat again.
-        intent.replaceExtras(Bundle())
+        if (intent == null) return
+        // Reopened from Recents: Android hands back the intent the task started with, a tap already handled.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        try {
+            val extras = intent.extras ?: return
+            if (!extras.containsKey("category")) return
+            PushNavigation.onTapped(AndroidNotifications.PUSH_KEYS.associateWith { key -> extras.getString(key) })
+            // Handled once: a re-delivery of this intent must not open the chat again.
+            intent.replaceExtras(Bundle())
+        } catch (_: RuntimeException) {
+            // Extras another app put in the intent that cannot be read (API 23-32 unparcels them here):
+            // not one of our taps, and never a reason to crash.
+        }
     }
 
     /** Android 13+: asks once, after sign-in (MainScreen calls it); never again after the user answered. */

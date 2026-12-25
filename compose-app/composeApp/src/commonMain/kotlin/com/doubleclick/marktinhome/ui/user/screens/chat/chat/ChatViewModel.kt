@@ -17,8 +17,10 @@ import com.doubleclick.marktinhome.core.chat.OpenChat
 import com.doubleclick.marktinhome.core.extension.screenErrorKey
 import com.doubleclick.marktinhome.core.extension.toErrorDisplay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -47,7 +49,9 @@ class ChatViewModel(
     private var started = false
     private var historyLoaded = false
     private var isOpen = false
+    // The peer's newest message the server confirmed read, and the one being marked now.
     private var lastMarkedId = 0L
+    private var markingId = 0L
     private var conversationId: Long? = null
     private var loadJob: Job? = null
     private var reconnectJob: Job? = null
@@ -123,19 +127,32 @@ class ChatViewModel(
         }
     }
 
-    /** The newest page, merged into what is shown; [showLoading] for the first load (the loading or error view). */
-    private suspend fun loadNewest(showLoading: Boolean) {
+    /**
+     * The newest page, merged into what is shown; [showLoading] for the first load (the loading or error
+     * view). With [replace] it takes the place of every message shown (the unsent bubbles stay), and
+     * older ones load again when scrolled to.
+     */
+    private suspend fun loadNewest(showLoading: Boolean, replace: Boolean = false) {
         chatUseCase.getMessages(userId, before = null, after = null) { response ->
             when (response) {
                 is RequestState.Loading -> if (showLoading) updateState { it.copy(isLoading = true, error = "") }
                 is RequestState.Success -> {
                     val page = response.data.data ?: MessagePage()
+                    if (replace) updateState { it.copy(items = it.items.filter { item -> item.sendState != SendState.SENT }) }
                     onPage(page)
                     // hasMore pages back from the oldest shown: only the first page sets it.
                     val firstPage = !historyLoaded
                     historyLoaded = true
                     updateState {
-                        it.copy(isLoading = false, error = "", hasMore = if (firstPage) page.hasMore else it.hasMore)
+                        it.copy(
+                            isLoading = false,
+                            error = "",
+                            hasMore = when {
+                                replace -> true
+                                firstPage -> page.hasMore
+                                else -> it.hasMore
+                            }
+                        )
                     }
                 }
                 is RequestState.Error -> if (showLoading) updateState {
@@ -172,19 +189,24 @@ class ChatViewModel(
     /**
      * Back after a gap (Rulings 4 and 5): what came after the newest message shown, page after page
      * while there is more (at most [MAX_CATCH_UP_PAGES]), then the newest page again for deletes, and the
-     * peer for presence.
+     * peer for presence. When even that was not all of it, the newest page replaces the list, so no
+     * hidden gap stays between what was caught up and the newest messages.
      */
     private fun reconnect() {
+        // A read that failed while away is sent again.
+        lastMarkedId = 0L
+        markingId = 0L
         reconnectJob?.cancel()
         reconnectJob = screenModelScope.launch {
             launch { loadPeer() }
-            catchUp()
-            loadNewest(showLoading = false)
+            val complete = catchUp()
+            loadNewest(showLoading = false, replace = !complete)
         }
     }
 
-    private suspend fun catchUp() {
-        var after = currentState.items.newestId() ?: return
+    /** False when [MAX_CATCH_UP_PAGES] were not enough to reach the newest message. */
+    private suspend fun catchUp(): Boolean {
+        var after = currentState.items.newestId() ?: return true
         repeat(MAX_CATCH_UP_PAGES) {
             var more = false
             chatUseCase.getMessages(userId, before = null, after = after) { response ->
@@ -196,8 +218,9 @@ class ChatViewModel(
                     if (newest != null) after = maxOf(after, newest)
                 }
             }
-            if (!more) return
+            if (!more) return true
         }
+        return false
     }
 
     private fun onPage(page: MessagePage) {
@@ -227,9 +250,18 @@ class ChatViewModel(
         val newest = currentState.items
             .filter { it.sendState == SendState.SENT && it.message.senderId == userId }
             .maxOfOrNull { it.message.id } ?: return
-        if (newest <= lastMarkedId) return
-        lastMarkedId = newest
-        screenModelScope.launch { chatUseCase.markRead(userId, newest) {} }
+        if (newest <= maxOf(lastMarkedId, markingId)) return
+        markingId = newest
+        screenModelScope.launch {
+            chatUseCase.markRead(userId, newest) { response ->
+                when (response) {
+                    is RequestState.Success -> lastMarkedId = maxOf(lastMarkedId, newest)
+                    // Not read on the server: the next trigger (a message, coming back) tries again.
+                    is RequestState.Error -> if (markingId == newest) markingId = lastMarkedId
+                    else -> Unit
+                }
+            }
+        }
     }
 
     // Sending.
@@ -301,67 +333,83 @@ class ChatViewModel(
         upload(localKey)
     }
 
-    /** Uploads the file of [localKey], then sends it; a failed upload leaves the bubble FAILED, for Retry. */
+    /**
+     * Uploads the file of [localKey], then sends it; a failed upload leaves the bubble FAILED, for Retry.
+     * Leaving the chat during "Uploading…" does not lose the message: the upload and the send finish
+     * on their own (what they change on a screen that is gone is never shown).
+     */
     private fun upload(localKey: String) {
         val file = uploads[localKey] ?: return
         if (!sending.add(localKey)) return
         setSendState(localKey, SendState.SENDING)
         screenModelScope.launch {
-            var url: String? = null
-            try {
-                uploadUseCase.upload(file.bytes, file.fileName, file.mimeType) { response ->
-                    when (response) {
-                        is RequestState.Success -> url = response.data.data?.url?.takeIf { it.isNotEmpty() }
-                        // A 422 on `file` (too large, wrong type) has no field here: its text is the message.
-                        is RequestState.Error -> updateState {
-                            it.copy(message = response.toErrorDisplay(displayedFields = emptySet()).message.screenErrorKey())
+            withContext(NonCancellable) {
+                var url: String? = null
+                try {
+                    uploadUseCase.upload(file.bytes, file.fileName, file.mimeType) { response ->
+                        when (response) {
+                            is RequestState.Success -> url = response.data.data?.url?.takeIf { it.isNotEmpty() }
+                            // A 422 on `file` (too large, wrong type) has no field here: its text is the message.
+                            is RequestState.Error -> updateState {
+                                it.copy(message = response.toErrorDisplay(displayedFields = emptySet()).message.screenErrorKey())
+                            }
+                            else -> Unit
                         }
-                        else -> Unit
                     }
+                } finally {
+                    sending.remove(localKey)
                 }
-            } finally {
-                sending.remove(localKey)
+                val uploaded = url
+                if (uploaded == null) {
+                    setSendState(localKey, SendState.FAILED)
+                    return@withContext
+                }
+                // The bytes are not needed any more: from here on Retry only sends again.
+                uploads.remove(localKey)
+                val request = file.request.copy(mediaUrl = uploaded)
+                pending[localKey] = request
+                updateState {
+                    it.copy(items = it.items.map { item ->
+                        if (item.localKey == localKey && item.sendState != SendState.SENT) {
+                            item.copy(message = item.message.copy(mediaUrl = uploaded))
+                        } else item
+                    })
+                }
+                // Sent in this same coroutine: a new one on the screen's scope would not start once it is gone.
+                if (sending.add(localKey)) sendPending(localKey, request)
             }
-            val uploaded = url
-            if (uploaded == null) {
-                setSendState(localKey, SendState.FAILED)
-                return@launch
-            }
-            // The bytes are not needed any more: from here on Retry only sends again.
-            uploads.remove(localKey)
-            pending[localKey] = file.request.copy(mediaUrl = uploaded)
-            updateState {
-                it.copy(items = it.items.map { item ->
-                    if (item.localKey == localKey && item.sendState != SendState.SENT) {
-                        item.copy(message = item.message.copy(mediaUrl = uploaded))
-                    } else item
-                })
-            }
-            deliver(localKey)
         }
     }
 
-    /** Sends the pending request of [localKey]; a failure leaves the bubble FAILED, for Retry. */
+    /**
+     * Sends the pending request of [localKey]; a failure leaves the bubble FAILED, for Retry. Leaving
+     * the chat right after Send does not cancel it.
+     */
     private fun deliver(localKey: String) {
         val request = pending[localKey] ?: return
         if (!sending.add(localKey)) return
         setSendState(localKey, SendState.SENDING)
         screenModelScope.launch {
-            try {
-                chatUseCase.send(userId, request) { response ->
-                    when (response) {
-                        is RequestState.Success -> {
-                            val message = response.data.data
-                            if (message == null) setSendState(localKey, SendState.FAILED)
-                            else merge(listOf(if (message.clientId == null) message.copy(clientId = localKey) else message))
-                        }
-                        is RequestState.Error -> setSendState(localKey, SendState.FAILED)
-                        else -> Unit
+            withContext(NonCancellable) { sendPending(localKey, request) }
+        }
+    }
+
+    /** `POST` of [request]; [sending] already holds [localKey]. */
+    private suspend fun sendPending(localKey: String, request: SendMessageRequest) {
+        try {
+            chatUseCase.send(userId, request) { response ->
+                when (response) {
+                    is RequestState.Success -> {
+                        val message = response.data.data
+                        if (message == null) setSendState(localKey, SendState.FAILED)
+                        else merge(listOf(if (message.clientId == null) message.copy(clientId = localKey) else message))
                     }
+                    is RequestState.Error -> setSendState(localKey, SendState.FAILED)
+                    else -> Unit
                 }
-            } finally {
-                sending.remove(localKey)
             }
+        } finally {
+            sending.remove(localKey)
         }
     }
 

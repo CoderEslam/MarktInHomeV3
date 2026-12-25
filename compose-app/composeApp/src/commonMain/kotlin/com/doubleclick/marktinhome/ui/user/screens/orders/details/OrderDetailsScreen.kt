@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.core.screen.ScreenKey
+import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -32,6 +34,7 @@ import com.doubleclick.domain.model.map.LatLng
 import com.doubleclick.data.json
 import com.doubleclick.domain.model.order.Order
 import com.doubleclick.domain.model.order.orderStatus
+import com.doubleclick.marktinhome.core.extension.formatLocalDateTime
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.address
@@ -63,7 +66,6 @@ import com.doubleclick.marktinhome.ui.user.openChat
 import com.doubleclick.marktinhome.ui.user.screens.orders.OrderDecisionButtons
 import com.doubleclick.marktinhome.ui.user.screens.orders.OrderDecisionDialog
 import com.doubleclick.marktinhome.ui.user.screens.orders.OrderStatusBadge
-import com.doubleclick.marktinhome.ui.user.screens.orders.formatOrderDate
 import dev.glint.compose.text.RollingNumber
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.parameter.parametersOf
@@ -78,6 +80,10 @@ class OrderDetailsScreen(
     private val orderJson: String,
     private val asSeller: Boolean
 ) : Screen {
+
+    // Its own key per copy (stored, so it survives the saved state): the same screen open in two
+    // tabs, or twice in one, must not share its models.
+    override val key: ScreenKey = uniqueScreenKey
 
     @Composable
     override fun Content() {
@@ -118,13 +124,13 @@ class OrderDetailsScreen(
                         }
                     }
                     Text(
-                        stringResource(Res.string.order_placed_on, formatOrderDate(shown.createdAt)),
+                        stringResource(Res.string.order_placed_on, formatLocalDateTime(shown.createdAt)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     shown.decidedAt?.let {
                         Text(
-                            stringResource(Res.string.order_decided_on, formatOrderDate(it)),
+                            stringResource(Res.string.order_decided_on, formatLocalDateTime(it)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

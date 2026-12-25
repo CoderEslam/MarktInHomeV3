@@ -42,7 +42,10 @@ class StoryViewerViewModel(
             StoryViewerEvent.Previous -> previous()
             StoryViewerEvent.Pause -> updateState { it.copy(isHeld = true) }
             StoryViewerEvent.Resume -> updateState { it.copy(isHeld = false) }
+            StoryViewerEvent.AskDelete -> askDelete()
+            StoryViewerEvent.CancelDelete -> updateState { it.copy(confirmDeleteId = null) }
             StoryViewerEvent.Delete -> delete()
+            StoryViewerEvent.Close -> updateState { it.copy(closed = true) }
             StoryViewerEvent.Tick -> tick()
             StoryViewerEvent.Retry -> load()
             StoryViewerEvent.Shown -> updateState { it.copy(isShown = true) }
@@ -89,6 +92,8 @@ class StoryViewerViewModel(
     }
 
     private fun next() {
+        // The indexes change when the delete ends: moving now could skip or repeat a story.
+        if (currentState.isDeleting) return
         val user = currentState.currentUser ?: return
         updateState {
             when {
@@ -100,7 +105,7 @@ class StoryViewerViewModel(
     }
 
     private fun previous() {
-        if (currentState.currentUser == null) return
+        if (currentState.isDeleting || currentState.currentUser == null) return
         updateState {
             when {
                 it.storyIndex > 0 -> it.copy(storyIndex = it.storyIndex - 1, elapsedMs = 0)
@@ -115,20 +120,35 @@ class StoryViewerViewModel(
         }
     }
 
-    /** `DELETE stories/{id}` for my story on screen; then the next story shows, or the viewer closes. */
-    private fun delete() {
-        if (deleting || currentState.currentUser?.mine != true) return
+    /** Opens "Delete this story?" about my story on screen (the ticker waits while it is open). */
+    private fun askDelete() {
+        if (currentState.currentUser?.mine != true) return
         val story = currentState.currentStory ?: return
+        updateState { it.copy(confirmDeleteId = story.id) }
+    }
+
+    /**
+     * `DELETE stories/{id}` for the story the dialog asked about (the one on screen when it opened, even
+     * if the viewer moved on since); then the story after it shows, or the viewer closes.
+     */
+    private fun delete() {
+        val asked = currentState.confirmDeleteId
+        updateState { it.copy(confirmDeleteId = null) }
+        if (deleting) return
+        val storyId = asked
+            ?: currentState.currentStory?.id?.takeIf { currentState.currentUser?.mine == true }
+            ?: return
+        if (currentState.users.none { user -> user.mine && user.stories.any { it.id == storyId } }) return
         deleting = true
         updateState { it.copy(isDeleting = true, message = "") }
         screenModelScope.launch {
             try {
-                storyUseCase.delete(story.id) { response ->
+                storyUseCase.delete(storyId) { response ->
                     when (response) {
-                        is RequestState.Success -> removeStory(story.id)
+                        is RequestState.Success -> removeStory(storyId)
                         // Already gone (it expired): the same as deleted.
                         is RequestState.Error -> if (response.code == StatusCode.NotFound) {
-                            removeStory(story.id)
+                            removeStory(storyId)
                         } else {
                             val display = response.toErrorDisplay(displayedFields = emptySet())
                             updateState { it.copy(message = display.message.screenErrorKey()) }
@@ -144,10 +164,14 @@ class StoryViewerViewModel(
         }
     }
 
-    /** Drops the story; the indexes then point at the story after it, or the viewer closes. */
+    /**
+     * Drops the story; the indexes then point at the story shown before (when the dropped one came before
+     * it), the story after it, or the viewer closes.
+     */
     private fun removeStory(id: Long) = updateState { state ->
         val owner = state.users.indexOfFirst { user -> user.stories.any { it.id == id } }
         if (owner < 0) return@updateState state
+        val removedIndex = state.users[owner].stories.indexOfFirst { it.id == id }
         val left = state.users[owner].stories.filterNot { it.id == id }
         val users = if (left.isEmpty()) {
             state.users.filterIndexed { index, _ -> index != owner }
@@ -159,6 +183,7 @@ class StoryViewerViewModel(
         when {
             owner < userIndex && left.isEmpty() -> userIndex--
             owner == userIndex && left.isEmpty() -> storyIndex = 0
+            owner == userIndex && removedIndex < storyIndex -> storyIndex--
             owner == userIndex && storyIndex >= left.size -> {
                 userIndex++
                 storyIndex = 0
@@ -168,7 +193,8 @@ class StoryViewerViewModel(
             users = users,
             userIndex = userIndex,
             storyIndex = storyIndex,
-            elapsedMs = if (owner == state.userIndex) 0 else state.elapsedMs,
+            // The story on screen goes on where it was, unless it is the one that went.
+            elapsedMs = if (owner == state.userIndex && removedIndex == state.storyIndex) 0 else state.elapsedMs,
             closed = state.closed || userIndex >= users.size
         )
     }

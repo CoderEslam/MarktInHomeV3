@@ -18,7 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.doubleclick.marktinhome.generated.resources.Res
@@ -89,8 +92,16 @@ fun HomeSearchBar(
                 .padding(start = Dimens.spaceSm)
                 .size(48.dp)
                 .liquidGlass(glass, CircleShape)
-                .semantics { contentDescription = messagesDescription }
-                .clickable(role = Role.Button, onClick = onMessages),
+                .clickable(role = Role.Button, onClick = onMessages)
+                // One announcement with the count: the badge's own digits are not read again.
+                .clearAndSetSemantics {
+                    contentDescription = messagesDescription
+                    role = Role.Button
+                    onClick {
+                        onMessages()
+                        true
+                    }
+                },
             contentAlignment = Alignment.Center
         ) {
             BadgedBox(

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.doubleclick.marktinhome.ui.components.RemoteImage
@@ -32,7 +33,9 @@ fun Avatar(
                 Text(
                     name.trim().take(1).uppercase(),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    // The name is read next to it: the letter alone says nothing.
+                    modifier = Modifier.clearAndSetSemantics {}
                 )
             } else {
                 RemoteImage(url = imageUrl, modifier = Modifier.size(size))

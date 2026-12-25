@@ -20,14 +20,18 @@ import com.doubleclick.marktinhome.ui.components.openInTab
 import com.doubleclick.marktinhome.ui.user.screens.home.HomeScreen
 import org.jetbrains.compose.resources.stringResource
 
-object HomeTab : RootResettableTab {
+data object HomeTab : RootResettableTab {
+    // The tab navigator saves its tabs with the activity: a restored tab must be this object again
+    // (Java serialization would make a second instance), or the bottom bar shows no tab selected.
+    private fun readResolve(): Any = HomeTab
+
     // A screen another part of the shell (the drawer, a notification tap) wants opened inside this tab.
     private var pendingScreen by mutableStateOf<Screen?>(null)
     private var reusePendingScreen = false
 
     /**
-     * Opens [screen] in this tab. With [reuseExisting] (a notification tap), a screen with the same
-     * key already in the tab is shown again instead of stacking a second copy.
+     * Opens [screen] in this tab. With [reuseExisting] (a notification tap), the same chat already in
+     * the tab is shown again instead of stacking a second copy.
      */
     fun open(screen: Screen, reuseExisting: Boolean = false) {
         reusePendingScreen = reuseExisting
@@ -41,6 +45,18 @@ object HomeTab : RootResettableTab {
         resetRequests++
     }
 
+    // Set by the bottom bar when the user switches here from another tab. A first composition without
+    // it (the app starting, or the activity recreated after a picker) keeps the restored stack.
+    private var returnToRoot = false
+
+    /** The user switched to Home from another tab: it shows its first screen again. */
+    fun selectedFromAnotherTab() {
+        returnToRoot = true
+    }
+
+    /** True once after [selectedFromAnotherTab]. */
+    internal fun takeReturnToRoot(): Boolean = returnToRoot.also { returnToRoot = false }
+
     override val options: TabOptions
         @Composable
         get() {
@@ -53,10 +69,12 @@ object HomeTab : RootResettableTab {
     @Composable
     override fun Content() {
         Navigator(HomeScreen()) { navigator ->
-            // The tab keeps its stack while another tab is open, so coming back (or tapping the
-            // tab again) goes to its first screen.
+            // The tab keeps its stack while another tab is open; the user coming back to it from
+            // another tab (or tapping it again) goes to its first screen.
+            val seen = remember { resetRequests }
             LaunchedEffect(resetRequests) {
-                if (navigator.canPop) navigator.popUntilRoot()
+                val returning = takeReturnToRoot()
+                if ((returning || resetRequests != seen) && navigator.canPop) navigator.popUntilRoot()
             }
             LaunchedEffect(pendingScreen) {
                 pendingScreen?.let { screen ->

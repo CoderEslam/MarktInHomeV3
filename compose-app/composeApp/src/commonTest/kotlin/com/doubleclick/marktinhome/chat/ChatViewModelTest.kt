@@ -13,6 +13,7 @@ import com.doubleclick.domain.usecase.ChatUseCase
 import com.doubleclick.domain.usecase.UploadUseCase
 import com.doubleclick.marktinhome.TestScreenModels
 import com.doubleclick.marktinhome.core.chat.OpenChat
+import com.doubleclick.marktinhome.core.media.PickedFile
 import com.doubleclick.marktinhome.profile.FakeUploadRepo
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatEvent
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatState
@@ -46,6 +47,7 @@ class ChatViewModelTest {
         userResult = RequestState.Success(ApiBaseResponse(data = ChatUser(id = PEER, name = "Seller")))
     }
     private val settings = SettingsManager(MapSettings()).apply { saveSession("tok", User(id = ME, name = "Me")) }
+    private val uploadRepo = FakeUploadRepo()
     private val models = TestScreenModels()
 
     @AfterTest
@@ -58,7 +60,7 @@ class ChatViewModelTest {
     /** A non-immediate main dispatcher, like Voyager's `screenModelScope` on a device. */
     private fun TestScope.open(opened: Boolean = true): ChatViewModel {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val vm = models.create { ChatViewModel(ChatUseCase(repo), UploadUseCase(FakeUploadRepo()), settings, PEER) }
+        val vm = models.create { ChatViewModel(ChatUseCase(repo), UploadUseCase(uploadRepo), settings, PEER) }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         runCurrent()
         if (opened) {
@@ -238,15 +240,100 @@ class ChatViewModelTest {
     fun reconnectStopsAfterFivePages() = runTest {
         serveNewest(message(1))
         val vm = open()
+        // Far more was missed than 5 pages: the newest page is 100..102, with a gap before it.
         repo.messagesResult = { _, after ->
-            if (after != null) page(listOf(message(after + 1)), hasMore = true) else page(listOf(message(1)))
+            if (after != null) page(listOf(message(after + 1)), hasMore = true)
+            else page(listOf(message(100), message(101), message(102)), hasMore = true)
         }
         repo.messagesRequests.clear()
 
         emit(ChatSocketEvent.Connected)
 
         assertEquals(listOf(1L, 2L, 3L, 4L, 5L), repo.messagesRequests.mapNotNull { it.second })
-        assertEquals((1L..6L).toList(), vm.ids())
+        // No hidden gap between the catch-up pages and the newest one: the list starts again from the
+        // newest page, and the older messages load when scrolled to.
+        assertEquals(listOf(100L, 101L, 102L), vm.ids())
+        assertTrue(vm.state.value.hasMore)
+        vm.onEvent(ChatEvent.LoadOlder)
+        runCurrent()
+        assertTrue(repo.messagesRequests.contains(100L to null))
+    }
+
+    @Test
+    fun reconnectCapKeepsUnsentBubbles() = runTest {
+        serveNewest(message(1))
+        val vm = open()
+        repo.sendResult = { RequestState.Error("offline") }
+        vm.onEvent(ChatEvent.InputChanged("later"))
+        vm.onEvent(ChatEvent.SendText)
+        runCurrent()
+        repo.messagesResult = { _, after ->
+            if (after != null) page(listOf(message(after + 1)), hasMore = true) else page(listOf(message(100)), hasMore = true)
+        }
+
+        emit(ChatSocketEvent.Connected)
+
+        assertEquals(listOf(100L, 0L), vm.ids())
+        assertEquals(SendState.FAILED, vm.state.value.items.last().sendState)
+    }
+
+    @Test
+    fun aSendLeftBehindStillReachesTheServer() = runTest {
+        val vm = open()
+        echoSends(firstId = 5)
+        repo.sendGate = CompletableDeferred()
+        vm.onEvent(ChatEvent.InputChanged("bye"))
+        vm.onEvent(ChatEvent.SendText)
+        runCurrent()
+
+        // Back right after Send: Voyager disposes the model and cancels its scope.
+        models.disposeAll()
+        runCurrent()
+        repo.sendGate!!.complete(Unit)
+        runCurrent()
+
+        assertEquals("bye", repo.sendsAnswered.single().body)
+    }
+
+    @Test
+    fun anUploadLeftBehindIsStillSent() = runTest {
+        val vm = open()
+        echoSends(firstId = 5)
+        uploadRepo.gate = CompletableDeferred()
+        vm.onEvent(ChatEvent.SendFile(PickedFile(ByteArray(10), "a.pdf", "application/pdf"), MessageType.FILE))
+        runCurrent()
+        assertEquals(1, uploadRepo.uploads.size)
+
+        // Back while "Uploading…".
+        models.disposeAll()
+        runCurrent()
+        uploadRepo.gate!!.complete(Unit)
+        runCurrent()
+
+        val sent = repo.sendsAnswered.single()
+        assertEquals(MessageType.FILE, sent.type)
+        assertEquals("/files/2026/12/a.png", sent.mediaUrl)
+        assertEquals("a.pdf", sent.body)
+    }
+
+    @Test
+    fun aFailedMarkReadIsRetriedOnTheNextTrigger() = runTest {
+        repo.markReadResult = RequestState.Error("offline")
+        serveNewest(message(1))
+        val vm = open()
+        assertEquals(listOf(1L), repo.markReadRequests)
+
+        repo.markReadResult = RequestState.Success(ApiBaseResponse())
+        vm.onEvent(ChatEvent.Closed)
+        vm.onEvent(ChatEvent.Opened)
+        runCurrent()
+        assertEquals(listOf(1L, 1L), repo.markReadRequests)
+
+        // Done once it succeeded.
+        vm.onEvent(ChatEvent.Closed)
+        vm.onEvent(ChatEvent.Opened)
+        runCurrent()
+        assertEquals(listOf(1L, 1L), repo.markReadRequests)
     }
 
     @Test

@@ -44,6 +44,8 @@ import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.core.screen.ScreenKey
+import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -96,6 +98,10 @@ private val StarColor = Color(0xFFFFB400)
 
 /** The product page. [productId] is the numeric id; the backend accepts legacy ids too. */
 class ProductScreen(val productId: Long) : Screen {
+
+    // Its own key per copy (stored, so it survives the saved state): the same screen open in two
+    // tabs, or twice in one, must not share its models.
+    override val key: ScreenKey = uniqueScreenKey
 
     @Composable
     override fun Content() {

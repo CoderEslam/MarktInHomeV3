@@ -20,7 +20,11 @@ import com.doubleclick.marktinhome.ui.components.openInTab
 import com.doubleclick.marktinhome.ui.user.screens.profile.ProfileScreen
 import org.jetbrains.compose.resources.stringResource
 
-object ProfileTab : RootResettableTab {
+data object ProfileTab : RootResettableTab {
+    // The tab navigator saves its tabs with the activity: a restored tab must be this object again
+    // (Java serialization would make a second instance), or the bottom bar shows no tab selected.
+    private fun readResolve(): Any = ProfileTab
+
     // A screen a notification tap wants opened inside this tab (an orders list).
     private var pendingScreen by mutableStateOf<Screen?>(null)
 

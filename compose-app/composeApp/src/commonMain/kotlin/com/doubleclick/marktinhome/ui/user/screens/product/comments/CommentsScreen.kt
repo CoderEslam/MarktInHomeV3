@@ -31,11 +31,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.core.screen.ScreenKey
+import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.doubleclick.domain.model.catalog.Comment
 import com.doubleclick.domain.model.user.UserRef
+import com.doubleclick.marktinhome.core.extension.formatLocalDateTime
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.comment_counter
@@ -57,6 +60,10 @@ import org.koin.core.parameter.parametersOf
 
 /** The comments of one product with a box to write a new one. */
 class CommentsScreen(val productId: Long) : Screen {
+
+    // Its own key per copy (stored, so it survives the saved state): the same screen open in two
+    // tabs, or twice in one, must not share its models.
+    override val key: ScreenKey = uniqueScreenKey
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
@@ -166,7 +173,7 @@ private fun CommentRow(comment: Comment) {
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceSm), verticalAlignment = Alignment.CenterVertically) {
                 Text(comment.user.name, style = MaterialTheme.typography.titleSmall)
                 Text(
-                    shortDate(comment.createdAt),
+                    formatLocalDateTime(comment.createdAt),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -175,9 +182,6 @@ private fun CommentRow(comment: Comment) {
         }
     }
 }
-
-/** "2026-12-25T10:30:00.000Z" -> "2026-12-25 10:30" (UTC, as sent). */
-internal fun shortDate(createdAt: String): String = createdAt.replace('T', ' ').take(16)
 
 private val SkeletonComments: List<Comment> = List(5) {
     Comment(

@@ -27,9 +27,21 @@ import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
 import com.doubleclick.marktinhome.ui.user.screens.profile.ProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.profile.editProfile.EditProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.search.SearchScreen
+import com.doubleclick.marktinhome.ui.user.screens.chat.media.ImageViewerScreen
+import com.doubleclick.marktinhome.ui.user.screens.chat.media.VideoPlayerScreen
+import com.doubleclick.marktinhome.ui.user.screens.chat.stories.viewer.StoryViewerScreen
+import com.doubleclick.marktinhome.ui.user.tabs.CartTab
+import com.doubleclick.marktinhome.ui.user.tabs.GroupsTab
+import com.doubleclick.marktinhome.ui.user.tabs.HomeTab
+import com.doubleclick.marktinhome.ui.user.tabs.ProfileTab
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -48,8 +60,16 @@ class ScreenSerializationTest {
         ProductScreen(productId = 3), CommentsScreen(productId = 3),
         ProductsScreen(query = "shoe", parentCategoryId = 1, childCategoryId = 2, trademarkId = 3, sort = "TOP_DEALS"),
         ProfileScreen(), EditProfileScreen(), SearchScreen(),
-        ConversationsScreen(), ChatUsersScreen(), ChatScreen(userId = 7)
+        ConversationsScreen(), ChatUsersScreen(), ChatScreen(userId = 7), StoryViewerScreen(startUserId = 7),
+        ImageViewerScreen(url = "/files/a.jpg"), VideoPlayerScreen(url = "/files/a.mp4")
     )
+
+    private fun <T : Any> roundTrip(value: T): T {
+        val bytes = ByteArrayOutputStream()
+        ObjectOutputStream(bytes).use { it.writeObject(value) }
+        @Suppress("UNCHECKED_CAST")
+        return ObjectInputStream(ByteArrayInputStream(bytes.toByteArray())).use { it.readObject() } as T
+    }
 
     @Test
     fun everyPushedScreenSerializes() {
@@ -57,6 +77,37 @@ class ScreenSerializationTest {
             val bytes = ByteArrayOutputStream()
             ObjectOutputStream(bytes).use { it.writeObject(screen) }
             assertTrue(bytes.size() > 0, "${screen::class.simpleName} wrote nothing")
+        }
+    }
+
+    /**
+     * The tab navigator keeps its tabs in the saved state too: a tab restored after the activity was
+     * recreated must be the tab itself, or the bottom bar shows none selected.
+     */
+    @Test
+    fun everyTabRestoresAsTheSameTab() {
+        listOf(HomeTab, CartTab, GroupsTab, ProfileTab).forEach { tab ->
+            assertSame(tab, roundTrip(tab), "${tab::class.simpleName} came back as another instance")
+        }
+    }
+
+    /**
+     * Voyager keys a screen's models by the screen's key: two copies of one screen (in two tabs, or
+     * one over the other) must not share them, and a restored screen must find its own again.
+     */
+    @Test
+    fun screensThatCanBeOpenTwiceHaveTheirOwnKeys() {
+        val twice: List<() -> Screen> = listOf(
+            { ConversationsScreen() }, { ChatScreen(userId = 7) }, { ChatUsersScreen() },
+            { StoryViewerScreen(startUserId = 7) }, { ProductScreen(productId = 3) }, { ProductsScreen(query = "shoe") },
+            { CommentsScreen(productId = 3) }, { OrderDetailsScreen(json().encodeToString(Order(id = 5)), asSeller = true) },
+            { ImageViewerScreen(url = "/files/a.jpg") }, { VideoPlayerScreen(url = "/files/a.mp4") }
+        )
+        twice.forEach { create ->
+            val first = create()
+            val second = create()
+            assertNotEquals(first.key, second.key, "two ${first::class.simpleName} share one key")
+            assertEquals(first.key, roundTrip(first).key, "${first::class.simpleName}'s key changed when restored")
         }
     }
 }

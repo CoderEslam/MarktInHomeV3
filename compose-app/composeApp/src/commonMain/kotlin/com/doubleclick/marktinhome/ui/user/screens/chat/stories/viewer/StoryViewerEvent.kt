@@ -5,11 +5,16 @@ sealed interface StoryViewerEvent {
     data object Next : StoryViewerEvent
     /** The previous story; before a person's first one, the previous person's last. */
     data object Previous : StoryViewerEvent
-    /** Held down, or a dialog opened: the story stays. */
+    /** Held down: the story stays until the finger lifts. */
     data object Pause : StoryViewerEvent
     data object Resume : StoryViewerEvent
-    /** Deletes the story on screen, when it is mine (the screen asks first). */
+    /** Delete was tapped on my story: "Delete this story?" asks about the story on screen now. */
+    data object AskDelete : StoryViewerEvent
+    data object CancelDelete : StoryViewerEvent
+    /** Deletes the story [AskDelete] asked about (without one, the story on screen), when it is mine. */
     data object Delete : StoryViewerEvent
+    /** The close button: the screen pops once, through [StoryViewerState.closed]. */
+    data object Close : StoryViewerEvent
     /** One step of the ticker. */
     data object Tick : StoryViewerEvent
     data object Retry : StoryViewerEvent

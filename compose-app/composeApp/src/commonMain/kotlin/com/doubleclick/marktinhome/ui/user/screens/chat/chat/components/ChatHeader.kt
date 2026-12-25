@@ -24,7 +24,7 @@ import com.doubleclick.marktinhome.generated.resources.chat_typing
 import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.user.screens.chat.components.Avatar
-import com.doubleclick.marktinhome.ui.user.screens.chat.formatChatTime
+import com.doubleclick.marktinhome.ui.user.screens.chat.formatLastSeen
 import org.jetbrains.compose.resources.stringResource
 
 /** The chat's top bar: the peer's avatar and name, and "typing…", "Online" or "last seen <time>" under it. */
@@ -34,7 +34,7 @@ fun ChatHeader(peer: ChatUser?, peerTyping: Boolean, onBack: () -> Unit, modifie
     val status = when {
         peerTyping -> stringResource(Res.string.chat_typing)
         peer?.online == true -> stringResource(Res.string.chat_online)
-        peer?.lastSeenAt != null -> stringResource(Res.string.chat_last_seen, formatChatTime(peer.lastSeenAt.orEmpty()))
+        peer?.lastSeenAt != null -> stringResource(Res.string.chat_last_seen, formatLastSeen(peer.lastSeenAt.orEmpty()))
         else -> null
     }
     TopAppBar(

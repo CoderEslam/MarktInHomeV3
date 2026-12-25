@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.navigator.CurrentScreen
@@ -43,8 +44,9 @@ fun App() {
             modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
             // Bumped on logout: a new key recreates the root Navigator, disposing every
-            // screen model of the previous session.
-            var session by remember { mutableIntStateOf(0) }
+            // screen model of the previous session. Saved, so a recreated activity finds the
+            // navigator state it saved under the same key.
+            var session by rememberSaveable { mutableIntStateOf(0) }
             val settingsManager = koinInject<SettingsManager>()
             CompositionLocalProvider(LocalRestartApp provides { session++ }) {
                 key(session) {

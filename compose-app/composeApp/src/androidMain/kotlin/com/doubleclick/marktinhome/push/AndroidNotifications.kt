@@ -1,6 +1,7 @@
 package com.doubleclick.marktinhome.push
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -53,12 +54,19 @@ object AndroidNotifications {
                     CHANNEL_CHAT,
                     context.getString(R.string.notification_channel_chat),
                     NotificationManager.IMPORTANCE_HIGH
-                ).apply { description = context.getString(R.string.notification_channel_chat_desc) },
+                ).apply {
+                    description = context.getString(R.string.notification_channel_chat_desc)
+                    // The lock screen shows that a message came, not its text.
+                    lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                },
                 NotificationChannel(
                     CHANNEL_ORDERS,
                     context.getString(R.string.notification_channel_orders),
                     NotificationManager.IMPORTANCE_HIGH
-                ).apply { description = context.getString(R.string.notification_channel_orders_desc) },
+                ).apply {
+                    description = context.getString(R.string.notification_channel_orders_desc)
+                    lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                },
             )
         )
     }

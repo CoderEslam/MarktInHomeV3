@@ -1,5 +1,6 @@
 package com.doubleclick.marktinhome.core.media
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -34,5 +35,14 @@ actual fun rememberPdfPicker(onPicked: (PickedFile) -> Unit, onFailed: (String) 
             }
         }
     }
-    return remember(launcher) { MediaPicker { launcher.launch(arrayOf(PDF)) } }
+    return remember(launcher) {
+        MediaPicker {
+            try {
+                launcher.launch(arrayOf(PDF))
+            } catch (_: ActivityNotFoundException) {
+                // No document picker on the device.
+                latestFailed("file_pick_failed")
+            }
+        }
+    }
 }

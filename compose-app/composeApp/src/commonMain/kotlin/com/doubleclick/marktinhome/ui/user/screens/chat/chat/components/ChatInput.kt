@@ -34,7 +34,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The attach button, the text box and Send; while the box is empty the mic takes Send's place (hold to
- * record a voice message). [onMessage] gets the recorder's problems as string-resource keys.
+ * record a voice message). [onMessage] gets the recorder's problems as string-resource keys,
+ * [onRecordingStarted] is told when a recording starts, and nothing can be sent while not [enabled].
  */
 @Composable
 fun ChatInput(
@@ -44,7 +45,9 @@ fun ChatInput(
     onAttach: () -> Unit,
     onVoice: (PickedFile) -> Unit,
     onMessage: (String) -> Unit,
-    modifier: Modifier = Modifier
+    onRecordingStarted: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val recorder = rememberVoiceRecorder()
     var recording by remember { mutableStateOf(false) }
@@ -58,28 +61,32 @@ fun ChatInput(
             if (recording) {
                 RecordingBar(recorder, Modifier.weight(1f).heightIn(min = 56.dp).padding(start = Dimens.spaceMd))
             } else {
-                IconButton(onClick = onAttach) {
+                IconButton(onClick = onAttach, enabled = enabled) {
                     Icon(AppIcons.Attach, contentDescription = stringResource(Res.string.chat_attach))
                 }
                 OutlinedTextField(
                     value = value,
                     onValueChange = onValueChange,
                     modifier = Modifier.weight(1f),
+                    enabled = enabled,
                     placeholder = { Text(stringResource(Res.string.chat_input_hint)) },
                     shape = RoundedCornerShape(24.dp),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     maxLines = 5
                 )
             }
-            if (value.isBlank()) {
+            if (value.isBlank() && enabled) {
                 VoiceRecordButton(
                     recorder = recorder,
                     onRecorded = onVoice,
-                    onRecordingChange = { recording = it },
+                    onRecordingChange = {
+                        recording = it
+                        if (it) onRecordingStarted()
+                    },
                     onMessage = onMessage
                 )
             } else {
-                FilledIconButton(onClick = onSend) {
+                FilledIconButton(onClick = onSend, enabled = enabled) {
                     Icon(AppIcons.Send, contentDescription = stringResource(Res.string.chat_send))
                 }
             }

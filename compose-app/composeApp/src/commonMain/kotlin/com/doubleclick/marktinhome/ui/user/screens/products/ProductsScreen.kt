@@ -2,6 +2,8 @@ package com.doubleclick.marktinhome.ui.user.screens.products
 
 import androidx.compose.runtime.Composable
 import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.core.screen.ScreenKey
+import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.doubleclick.domain.model.catalog.ProductQuery
@@ -22,6 +24,10 @@ class ProductsScreen(
     private val trademarkId: Long? = null,
     private val sort: String = ProductSort.NEWEST.name
 ) : Screen {
+
+    // Its own key per copy (stored, so it survives the saved state): the same screen open in two
+    // tabs, or twice in one, must not share its models.
+    override val key: ScreenKey = uniqueScreenKey
 
     @Composable
     override fun Content() {

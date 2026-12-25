@@ -6,6 +6,7 @@ import com.doubleclick.domain.model.chat.ContactCard
 import com.doubleclick.domain.model.chat.Message
 import com.doubleclick.domain.model.chat.MessageReply
 import com.doubleclick.domain.model.chat.MessageType
+import com.doubleclick.marktinhome.core.extension.formatLocalDateTime
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.message_preview_deleted
 import com.doubleclick.marktinhome.generated.resources.message_preview_location
@@ -72,3 +73,25 @@ fun formatChatTime(
     }
 
 private fun Int.pad(length: Int) = toString().padStart(length, '0')
+
+/** A bubble's time: always `HH:mm` in the device's local time (the date divider above carries the day). */
+fun formatBubbleTime(iso: String, zone: TimeZone = TimeZoneContext.System.currentTimeZone()): String =
+    try {
+        val local = Instant.parse(iso).toLocalDateTime(zone)
+        "${local.hour.pad(2)}:${local.minute.pad(2)}"
+    } catch (_: IllegalArgumentException) {
+        iso
+    }
+
+/** The peer's "last seen": `HH:mm` today, `yyyy-MM-dd HH:mm` before, in the device's local time. */
+fun formatLastSeen(
+    iso: String,
+    now: Instant = Clock.System.now(),
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone()
+): String =
+    try {
+        if (Instant.parse(iso).toLocalDateTime(zone).date == now.toLocalDateTime(zone).date) formatBubbleTime(iso, zone)
+        else formatLocalDateTime(iso, zone)
+    } catch (_: IllegalArgumentException) {
+        iso
+    }

@@ -45,7 +45,7 @@ import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatMessageUi
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.SendState
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.parseContact
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.parseLocation
-import com.doubleclick.marktinhome.ui.user.screens.chat.formatChatTime
+import com.doubleclick.marktinhome.ui.user.screens.chat.formatBubbleTime
 import com.doubleclick.marktinhome.ui.user.screens.chat.previewText
 import org.jetbrains.compose.resources.stringResource
 
@@ -120,7 +120,7 @@ fun MessageBubble(
                         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs)
                     ) {
                         Text(
-                            formatChatTime(message.createdAt),
+                            formatBubbleTime(message.createdAt),
                             style = MaterialTheme.typography.labelSmall,
                             color = content.copy(alpha = 0.7f)
                         )

@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.doubleclick.domain.model.order.Order
 import com.doubleclick.domain.model.order.orderStatus
+import com.doubleclick.marktinhome.core.extension.formatLocalDateTime
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.order_from_buyer
 import com.doubleclick.marktinhome.generated.resources.order_from_seller
@@ -75,7 +76,7 @@ fun OrderCard(
                 }
             }
             Text(
-                stringResource(Res.string.order_placed_on, formatOrderDate(order.createdAt)),
+                stringResource(Res.string.order_placed_on, formatLocalDateTime(order.createdAt)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

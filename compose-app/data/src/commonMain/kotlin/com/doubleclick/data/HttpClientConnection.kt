@@ -74,7 +74,9 @@ fun createHttpClient(settingsManager: SettingsManager, engine: HttpClientEngine?
 fun createHttpClientSendFile(settingsManager: SettingsManager): HttpClient {
     return HttpClient {
         install(HttpTimeout) {
-            requestTimeoutMillis = 60_000
+            // Only uploads use this client: a 50 MB video on a slow line takes minutes. A stalled one
+            // still fails after the socket timeout.
+            requestTimeoutMillis = 600_000
             connectTimeoutMillis = 60_000
             socketTimeoutMillis = 60_000
         }

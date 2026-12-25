@@ -29,8 +29,10 @@ data class StoryViewerState(
     val isLoading: Boolean = true,
     /** Resource key or ServerMessage text of a failed load, shown with Retry. */
     val error: String = "",
-    /** Held down (or a dialog is open): the ticker waits. */
+    /** Held down by a finger: the ticker waits. */
     val isHeld: Boolean = false,
+    /** My story "Delete this story?" is asking about; while it is open the ticker waits. */
+    val confirmDeleteId: Long? = null,
     /** The screen is resumed; while it is not, the ticker waits. */
     val isShown: Boolean = true,
     /** My story's delete is in flight: the ticker waits, further deletes are ignored. */
@@ -52,5 +54,5 @@ data class StoryViewerState(
 
     /** Whether the ticker runs. */
     val isPlaying: Boolean
-        get() = currentStory != null && !closed && !isHeld && isShown && !isDeleting
+        get() = currentStory != null && !closed && !isHeld && confirmDeleteId == null && isShown && !isDeleting
 }

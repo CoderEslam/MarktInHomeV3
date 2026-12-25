@@ -84,6 +84,9 @@ class FakeChatRepo : ChatRepo {
         { RequestState.Success(ApiBaseResponse(data = Message())) }
     val sendRequests = mutableListOf<SendMessageRequest>()
 
+    /** Sends that got their answer (a send cancelled while it waited never does). */
+    val sendsAnswered = mutableListOf<SendMessageRequest>()
+
     /** When set, send waits here (after Loading) so a test can hold a send open. */
     var sendGate: CompletableDeferred<Unit>? = null
 
@@ -91,15 +94,17 @@ class FakeChatRepo : ChatRepo {
         sendRequests += request
         response(RequestState.Loading)
         sendGate?.await()
+        sendsAnswered += request
         response(sendResult(request))
     }
 
+    var markReadResult: RequestState<ApiBaseResponse<Unit?>> = RequestState.Success(ApiBaseResponse())
     val markReadRequests = mutableListOf<Long>()
 
     override suspend fun markRead(userId: Long, lastMessageId: Long, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
         markReadRequests += lastMessageId
         response(RequestState.Loading)
-        response(RequestState.Success(ApiBaseResponse()))
+        response(markReadResult)
     }
 
     var deleteResult: RequestState<ApiBaseResponse<Unit?>> = RequestState.Success(ApiBaseResponse())

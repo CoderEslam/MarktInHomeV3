@@ -26,6 +26,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.ScreenKey
+import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -63,8 +64,9 @@ import org.koin.core.parameter.parametersOf
 /** The chat with [userId] (the other person): the messages, newest at the bottom, and the input. */
 class ChatScreen(val userId: Long) : Screen {
 
-    // One key per person: a chat opened over another one (from a notification) gets its own models.
-    override val key: ScreenKey get() = "ChatScreen:$userId"
+    // Its own key per copy (stored, so it survives the saved state): the same chat open in two tabs,
+    // or over another chat, must not share its models. A notification finds an open chat by [userId].
+    override val key: ScreenKey = uniqueScreenKey
 
     @Composable
     override fun Content() {
@@ -86,7 +88,14 @@ class ChatScreen(val userId: Long) : Screen {
             }
         )
 
-        ChatOpenEffect(onOpened = { viewModel.onEvent(ChatEvent.Opened) }, onClosed = { viewModel.onEvent(ChatEvent.Closed) })
+        ChatOpenEffect(
+            onOpened = { viewModel.onEvent(ChatEvent.Opened) },
+            onClosed = {
+                // In the background (or gone): the voice message stops too.
+                player.pause()
+                viewModel.onEvent(ChatEvent.Closed)
+            }
+        )
         // The list is reversed, so its end is the top: older messages load as it comes into view.
         LoadMoreWhenNearEnd(
             listState,
@@ -183,7 +192,11 @@ class ChatScreen(val userId: Long) : Screen {
                 onSend = { viewModel.onEvent(ChatEvent.SendText) },
                 onAttach = { media.attaching = true },
                 onVoice = { viewModel.onEvent(ChatEvent.SendFile(it, MessageType.VOICE)) },
-                onMessage = { viewModel.onEvent(ChatEvent.ShowMessage(it)) }
+                onMessage = { viewModel.onEvent(ChatEvent.ShowMessage(it)) },
+                // One thing at a time: a voice message playing stops for the recording.
+                onRecordingStarted = player::pause,
+                // The first load failed: what is sent would be hidden behind the error until Retry.
+                enabled = state.error.isEmpty()
             )
         }
 

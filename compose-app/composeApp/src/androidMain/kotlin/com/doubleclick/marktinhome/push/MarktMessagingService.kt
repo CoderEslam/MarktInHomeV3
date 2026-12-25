@@ -38,7 +38,7 @@ class MarktMessagingService : FirebaseMessagingService() {
         Log.d(TAG, "push received: category=${data["category"]} action=${data["action"]}")
         main.post {
             // A process started by a push has no UI yet, so Koin may not be up (idempotent).
-            initializeKoin()
+            startKoinSafely()
             val event = PushPayload.parse(data) ?: return@post
             // A seller's list or a buyer's orders on screen reload (the push is only a hint).
             if (event is OrderPush) OrderUpdates.pushed()
@@ -50,8 +50,17 @@ class MarktMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         main.post {
-            initializeKoin()
+            startKoinSafely()
             PushSync.onNewToken(token)
+        }
+    }
+
+    /** Like ResturantKMP's `runCatching { initializeKoin() }`: a push is never a reason to crash. */
+    private fun startKoinSafely() {
+        try {
+            initializeKoin()
+        } catch (_: RuntimeException) {
+            // Started by another entry point at the same moment, or not startable here.
         }
     }
 

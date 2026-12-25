@@ -37,9 +37,12 @@ private class AndroidVoiceRecorder : VoiceRecorder {
         cancel()
         // A recording the app was killed during is left behind: none is in use now.
         context.cacheDir.listFiles { f -> f.name.startsWith("voice") && f.name.endsWith(".m4a") }?.forEach { it.delete() }
-        val out = File.createTempFile("voice", ".m4a", context.cacheDir)
-        val created = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
+        var out: File? = null
+        var created: MediaRecorder? = null
         try {
+            // Both can fail (no cache space, no recorder on the device): no recording, not a crash.
+            out = File.createTempFile("voice", ".m4a", context.cacheDir)
+            created = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
             created.apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -55,8 +58,8 @@ private class AndroidVoiceRecorder : VoiceRecorder {
                 start()
             }
         } catch (_: Exception) {
-            created.release()
-            out.delete()
+            created?.release()
+            out?.delete()
             return false
         }
         recorder = created

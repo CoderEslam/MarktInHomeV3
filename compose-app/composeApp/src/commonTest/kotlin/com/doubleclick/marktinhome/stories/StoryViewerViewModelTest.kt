@@ -224,6 +224,81 @@ class StoryViewerViewModelTest {
     }
 
     @Test
+    fun nextAndPreviousWaitWhileADeleteRuns() = runTest {
+        val vm = open(ME)
+        repo.deleteGate = CompletableDeferred()
+        vm.onEvent(StoryViewerEvent.Delete)
+        runCurrent()
+
+        send(vm, StoryViewerEvent.Next)
+        send(vm, StoryViewerEvent.Previous)
+        send(vm, StoryViewerEvent.Next)
+        assertEquals(ME to 11L, vm.shown)
+
+        repo.deleteGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(ME to 12L, vm.shown)
+    }
+
+    @Test
+    fun theDialogDeletesTheStoryItAskedAboutWhileOnALaterStory() = runTest {
+        val vm = open(ME)
+        send(vm, StoryViewerEvent.AskDelete)
+        assertEquals(11L, vm.state.value.confirmDeleteId)
+
+        // The dialog holds the story; a finger lifting on the way does not start the ticker.
+        send(vm, StoryViewerEvent.Pause)
+        send(vm, StoryViewerEvent.Resume)
+        advanceTimeBy(STORY_DURATION_MS * 2)
+        runCurrent()
+        assertEquals(ME to 11L, vm.shown)
+
+        // On a later story of mine when Delete is confirmed: the asked one goes, the one shown stays.
+        send(vm, StoryViewerEvent.Next)
+        assertEquals(ME to 12L, vm.shown)
+        send(vm, StoryViewerEvent.Delete)
+
+        assertEquals(listOf(11L), repo.deletes)
+        assertEquals(listOf(12L), vm.state.value.users.first { it.mine }.stories.map { it.id })
+        assertEquals(ME to 12L, vm.shown)
+        assertNull(vm.state.value.confirmDeleteId)
+        assertFalse(vm.state.value.closed)
+    }
+
+    @Test
+    fun cancellingTheDialogDeletesNothingAndPlaysOn() = runTest {
+        val vm = open(ME)
+        send(vm, StoryViewerEvent.AskDelete)
+        send(vm, StoryViewerEvent.CancelDelete)
+
+        assertNull(vm.state.value.confirmDeleteId)
+        advanceTimeBy(STORY_DURATION_MS)
+        runCurrent()
+        assertEquals(ME to 12L, vm.shown)
+        assertTrue(repo.deletes.isEmpty())
+    }
+
+    @Test
+    fun onlyMyStoryCanBeAskedAbout() = runTest {
+        val vm = open(A)
+        send(vm, StoryViewerEvent.AskDelete)
+        assertNull(vm.state.value.confirmDeleteId)
+    }
+
+    @Test
+    fun closeGoesThroughTheClosedFlag() = runTest {
+        val vm = open(A)
+        assertFalse(vm.state.value.closed)
+
+        send(vm, StoryViewerEvent.Close)
+        assertTrue(vm.state.value.closed)
+        // The ticker stops: nothing moves on behind the closing screen.
+        advanceTimeBy(STORY_DURATION_MS * 3)
+        runCurrent()
+        assertEquals(A to 21L, vm.shown)
+    }
+
+    @Test
     fun aFailedDeleteKeepsTheStoryAndShowsAMessage() = runTest {
         repo.deleteResult = RequestState.Error("boom", StatusCode.Unknown)
         val vm = open(ME)

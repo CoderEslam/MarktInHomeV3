@@ -1,5 +1,6 @@
 package com.doubleclick.marktinhome.core.media
 
+import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
@@ -36,7 +37,14 @@ actual fun rememberContactPicker(onPicked: (ContactCard) -> Unit, onFailed: (Str
     }
     return remember(launcher) {
         // Picking from the phone numbers grants read access to the chosen row: no READ_CONTACTS.
-        MediaPicker { launcher.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)) }
+        MediaPicker {
+            try {
+                launcher.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI))
+            } catch (_: ActivityNotFoundException) {
+                // No contacts app on the device.
+                latestFailed("contact_pick_failed")
+            }
+        }
     }
 }
 

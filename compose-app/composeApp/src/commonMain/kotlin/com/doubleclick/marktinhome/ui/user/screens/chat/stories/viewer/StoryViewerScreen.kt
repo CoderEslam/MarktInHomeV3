@@ -24,10 +24,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +42,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.core.screen.ScreenKey
+import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -82,17 +81,21 @@ import org.koin.core.parameter.parametersOf
  */
 class StoryViewerScreen(val startUserId: Long) : Screen {
 
+    // Its own key per copy (stored, so it survives the saved state): the same screen open in two
+    // tabs, or twice in one, must not share its models.
+    override val key: ScreenKey = uniqueScreenKey
+
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val viewModel = koinScreenModel<StoryViewerViewModel> { parametersOf(startUserId) }
         val state by viewModel.state.collectAsState()
-        var confirmDelete by remember { mutableStateOf(false) }
 
         StoryResumedEffect(
             onShown = { viewModel.onEvent(StoryViewerEvent.Shown) },
             onHidden = { viewModel.onEvent(StoryViewerEvent.Hidden) }
         )
+        // The one place that pops: the last story ending and Close both set `closed`.
         LaunchedEffect(state.closed) {
             if (state.closed) navigator.pop()
         }
@@ -116,16 +119,13 @@ class StoryViewerScreen(val startUserId: Long) : Screen {
                         user = user,
                         story = story,
                         state = state,
-                        onDelete = {
-                            viewModel.onEvent(StoryViewerEvent.Pause)
-                            confirmDelete = true
-                        },
-                        onClose = { navigator.pop() }
+                        onDelete = { viewModel.onEvent(StoryViewerEvent.AskDelete) },
+                        onClose = { viewModel.onEvent(StoryViewerEvent.Close) }
                     )
                 }
             }
             if (user == null || story == null || state.isLoading || state.error.isNotEmpty()) {
-                CloseButton(onClick = { navigator.pop() }, modifier = Modifier.align(Alignment.TopEnd))
+                CloseButton(onClick = { viewModel.onEvent(StoryViewerEvent.Close) }, modifier = Modifier.align(Alignment.TopEnd))
             }
             MessageSnackbar(
                 message = state.message.takeIf { it.isNotEmpty() }?.getErrorMessage(isError = true),
@@ -134,17 +134,10 @@ class StoryViewerScreen(val startUserId: Long) : Screen {
             )
         }
 
-        if (confirmDelete) {
+        if (state.confirmDeleteId != null) {
             DeleteStoryDialog(
-                onConfirm = {
-                    confirmDelete = false
-                    viewModel.onEvent(StoryViewerEvent.Delete)
-                    viewModel.onEvent(StoryViewerEvent.Resume)
-                },
-                onDismiss = {
-                    confirmDelete = false
-                    viewModel.onEvent(StoryViewerEvent.Resume)
-                }
+                onConfirm = { viewModel.onEvent(StoryViewerEvent.Delete) },
+                onDismiss = { viewModel.onEvent(StoryViewerEvent.CancelDelete) }
             )
         }
     }

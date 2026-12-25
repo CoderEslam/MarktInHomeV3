@@ -146,10 +146,13 @@ class MainScreen : Screen {
                             NavigationBar {
                                 tabs.forEach { tab ->
                                     NavigationBarItem(
-                                        selected = tabNavigator.current == tab,
+                                        // By key: a tab restored with the activity is compared as the same tab.
+                                        selected = tabNavigator.current.key == tab.key,
                                         onClick = {
-                                            // Tapping the open tab again takes it back to its first screen.
-                                            if (tab == tabNavigator.current) tab.resetToRoot()
+                                            // Tapping the open tab again takes it back to its first screen;
+                                            // so does coming back to Home from another tab.
+                                            if (tab.key == tabNavigator.current.key) tab.resetToRoot()
+                                            else if (tab == HomeTab) HomeTab.selectedFromAnotherTab()
                                             tabNavigator.current = tab
                                         },
                                         icon = {
