@@ -18,6 +18,8 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.core.screen.ScreenKey
+import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -40,6 +42,10 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The buyer's orders, newest first; tap one for its details. */
 class MyOrdersScreen : Screen {
+    // Its own key per copy (stored, so it survives the saved state): the same screen open in two
+    // tabs, or twice in one, must not share its models.
+    override val key: ScreenKey = uniqueScreenKey
+
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable

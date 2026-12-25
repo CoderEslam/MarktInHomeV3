@@ -101,7 +101,8 @@ class ScreenSerializationTest {
             { ConversationsScreen() }, { ChatScreen(userId = 7) }, { ChatUsersScreen() },
             { StoryViewerScreen(startUserId = 7) }, { ProductScreen(productId = 3) }, { ProductsScreen(query = "shoe") },
             { CommentsScreen(productId = 3) }, { OrderDetailsScreen(json().encodeToString(Order(id = 5)), asSeller = true) },
-            { ImageViewerScreen(url = "/files/a.jpg") }, { VideoPlayerScreen(url = "/files/a.mp4") }
+            { ImageViewerScreen(url = "/files/a.jpg") }, { VideoPlayerScreen(url = "/files/a.mp4") },
+            { MyOrdersScreen() }, { IncomingOrdersScreen() }
         )
         twice.forEach { create ->
             val first = create()
