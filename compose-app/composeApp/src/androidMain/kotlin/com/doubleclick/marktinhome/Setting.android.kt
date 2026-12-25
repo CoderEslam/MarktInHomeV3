@@ -1,6 +1,7 @@
 package com.doubleclick.marktinhome
 
 import android.content.Context
+import android.content.Intent
 import com.doubleclick.marktinhome.app.BaseApp
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
@@ -12,3 +13,13 @@ actual fun getSettings(): Settings {
 }
 
 actual fun deviceName(): String = "Android ${android.os.Build.MODEL}".take(100)
+
+actual fun shareText(text: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    // Started from the application context, so the chooser needs its own task.
+    val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    BaseApp.applicationContext().startActivity(chooser)
+}

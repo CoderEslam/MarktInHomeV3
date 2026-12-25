@@ -3,7 +3,9 @@ package com.doubleclick.marktinhome.ui.user
 import cafe.adriel.voyager.navigator.Navigator
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSort
+import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesScreen
 import com.doubleclick.marktinhome.ui.user.screens.product.ProductScreen
+import com.doubleclick.marktinhome.ui.user.screens.product.comments.CommentsScreen
 import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
 import com.doubleclick.marktinhome.ui.user.screens.search.SearchScreen
 
@@ -25,3 +27,7 @@ fun Navigator.openTrademark(trademarkId: Long) =
 fun Navigator.openTopDeals() = openProducts(ProductQuery(sort = ProductSort.TOP_DEALS))
 
 fun Navigator.openSearch() = push(SearchScreen())
+
+fun Navigator.openComments(productId: Long) = push(CommentsScreen(productId))
+
+fun Navigator.openFavorites() = push(FavoritesScreen())

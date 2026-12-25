@@ -25,4 +25,22 @@ data class ProductDetail(
     val myRating: Int? = null,
     val isFavorite: Boolean = false,
     val shareUrl: String = ""
-)
+) {
+    companion object {
+        /** Stand-in content for the loading skeleton (Glint turns it into grey shapes). */
+        val Sample = ProductDetail(
+            id = -1,
+            name = "Product name goes here",
+            descriptionHtml = "A short description of the product with a few lines of text.",
+            price = 99.0,
+            lastPrice = 120.0,
+            discount = 18.0,
+            colors = listOf(ColorOption("Red"), ColorOption("Blue")),
+            sizes = listOf("S", "M", "L"),
+            trademark = Trademark(-1, "Brand"),
+            seller = UserRef(-1, "Seller"),
+            avgRating = 4.0,
+            ratingCount = 12
+        )
+    }
+}

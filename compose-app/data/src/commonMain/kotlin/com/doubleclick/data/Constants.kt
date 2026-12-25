@@ -31,4 +31,5 @@ object Constants {
     const val CATEGORIES = "categories"
     const val PRODUCTS = "products"
     const val FAVORITES = "favorites"
+    const val CART = "cart"
 }

@@ -11,6 +11,7 @@ import compose.icons.feathericons.Menu
 import compose.icons.feathericons.Minus
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Search
+import compose.icons.feathericons.Send
 import compose.icons.feathericons.Share2
 import compose.icons.feathericons.ShoppingCart
 import compose.icons.feathericons.Sliders
@@ -38,4 +39,5 @@ internal object AppIcons {
     val Filter get() = FeatherIcons.Sliders
     val Sort get() = FeatherIcons.Filter
     val Check get() = FeatherIcons.Check
+    val Send get() = FeatherIcons.Send
 }

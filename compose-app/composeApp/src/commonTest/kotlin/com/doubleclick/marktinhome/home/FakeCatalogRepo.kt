@@ -56,31 +56,73 @@ class FakeCatalogRepo : CatalogRepo {
         response(productsResult(query, page))
     }
 
+    // ---- product page, comments, favorites ----
+
+    var productResult: RequestState<ApiBaseResponse<ProductDetail>> =
+        RequestState.Success(ApiBaseResponse(data = ProductDetail()))
+    val productDetailRequests = mutableListOf<String>()
+
     override suspend fun getProduct(id: String, response: (RequestState<ApiBaseResponse<ProductDetail>>) -> Unit) {
-        response(RequestState.Success(ApiBaseResponse(data = ProductDetail())))
+        productDetailRequests += id
+        response(RequestState.Loading)
+        response(productResult)
     }
+
+    var rateResult: RequestState<ApiBaseResponse<Rating>> = RequestState.Success(ApiBaseResponse(data = Rating()))
+    val rateCalls = mutableListOf<Pair<Long, Int>>()
 
     override suspend fun rate(productId: Long, stars: Int, response: (RequestState<ApiBaseResponse<Rating>>) -> Unit) {
-        response(RequestState.Success(ApiBaseResponse(data = Rating())))
+        rateCalls += productId to stars
+        response(RequestState.Loading)
+        response(rateResult)
     }
+
+    var commentsResult: (Long, Int) -> RequestState<ApiPagedResponse<Comment>> = { _, _ -> RequestState.Success(ApiPagedResponse()) }
+    val commentRequests = mutableListOf<Pair<Long, Int>>()
+    var commentsGate: CompletableDeferred<Unit>? = null
 
     override suspend fun getComments(productId: Long, page: Int, response: (RequestState<ApiPagedResponse<Comment>>) -> Unit) {
-        response(RequestState.Success(ApiPagedResponse()))
+        commentRequests += productId to page
+        response(RequestState.Loading)
+        commentsGate?.await()
+        response(commentsResult(productId, page))
     }
+
+    var addCommentResult: RequestState<ApiBaseResponse<Comment>> = RequestState.Success(ApiBaseResponse(data = Comment()))
+    val addedComments = mutableListOf<String>()
 
     override suspend fun addComment(productId: Long, body: String, response: (RequestState<ApiBaseResponse<Comment>>) -> Unit) {
-        response(RequestState.Success(ApiBaseResponse(data = Comment())))
+        addedComments += body
+        response(RequestState.Loading)
+        response(addCommentResult)
     }
+
+    var favoritesResult: RequestState<ApiBaseResponse<List<ProductSummary>>> =
+        RequestState.Success(ApiBaseResponse(data = emptyList()))
+    var favoritesCalls = 0
 
     override suspend fun getFavorites(response: (RequestState<ApiBaseResponse<List<ProductSummary>>>) -> Unit) {
-        response(RequestState.Success(ApiBaseResponse(data = emptyList())))
+        favoritesCalls++
+        response(RequestState.Loading)
+        response(favoritesResult)
     }
 
+    var addFavoriteResult: RequestState<ApiBaseResponse<Unit?>> = RequestState.Success(ApiBaseResponse())
+    var removeFavoriteResult: RequestState<ApiBaseResponse<Unit?>> = RequestState.Success(ApiBaseResponse())
+    var favoriteGate: CompletableDeferred<Unit>? = null
+    val favoriteCalls = mutableListOf<String>()
+
     override suspend fun addFavorite(productId: Long, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
-        response(RequestState.Success(ApiBaseResponse()))
+        favoriteCalls += "add:$productId"
+        response(RequestState.Loading)
+        favoriteGate?.await()
+        response(addFavoriteResult)
     }
 
     override suspend fun removeFavorite(productId: Long, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
-        response(RequestState.Success(ApiBaseResponse()))
+        favoriteCalls += "remove:$productId"
+        response(RequestState.Loading)
+        favoriteGate?.await()
+        response(removeFavoriteResult)
     }
 }

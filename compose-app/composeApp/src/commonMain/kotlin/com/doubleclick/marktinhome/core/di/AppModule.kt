@@ -8,7 +8,14 @@ import com.doubleclick.marktinhome.getSettings
 import com.doubleclick.data.remote.AuthApiService
 import com.doubleclick.data.repo.AuthRepoImpl
 import com.doubleclick.domain.repo.AuthRepo
+import com.doubleclick.data.remote.CartApiService
 import com.doubleclick.data.remote.CatalogApiService
+import com.doubleclick.data.repo.CartRepoImpl
+import com.doubleclick.domain.repo.CartRepo
+import com.doubleclick.domain.usecase.CartUseCase
+import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesViewModel
+import com.doubleclick.marktinhome.ui.user.screens.product.ProductViewModel
+import com.doubleclick.marktinhome.ui.user.screens.product.comments.CommentsViewModel
 import com.doubleclick.data.repo.CatalogRepoImpl
 import com.doubleclick.domain.repo.CatalogRepo
 import com.doubleclick.domain.usecase.CatalogUseCase
@@ -57,6 +64,12 @@ val appModule = module {
     factory { params -> ProductListViewModel(get(), params.get()) }
     factory { params -> CategoryProductsViewModel(get(), params.get()) }
     factory { SearchViewModel(get()) }
+    single { CartApiService(get()) }
+    single<CartRepo> { CartRepoImpl(get()) }
+    single { CartUseCase(get()) }
+    factory { params -> ProductViewModel(get(), get(), params.get()) }
+    factory { params -> CommentsViewModel(get(), params.get()) }
+    factory { FavoritesViewModel(get()) }
     // Per feature, in this order (see ResturantKMP):
     // single { XApiService(get()) }
     // single<XRepo> { XRepoImpl(get()) }

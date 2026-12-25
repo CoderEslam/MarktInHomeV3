@@ -10,27 +10,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
 import com.doubleclick.marktinhome.core.session.rememberLogout
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.log_out
+import com.doubleclick.marktinhome.generated.resources.open_favorites
 import com.doubleclick.marktinhome.generated.resources.profile_placeholder
 import com.doubleclick.marktinhome.theme.Dimens
+import com.doubleclick.marktinhome.ui.user.openFavorites
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Placeholder: Task 9 replaces it with the real profile. The log out button is temporary too
- * (local only, no API call).
+ * (local only, no API call). The Favorites button is temporary as well (Task 9 gives it a proper entry).
  */
 class ProfileScreen : Screen {
     @Composable
     override fun Content() {
         val logout = rememberLogout()
+        val navigator = LocalNavigator.currentOrThrow
         Column(
             modifier = Modifier.fillMaxSize().padding(Dimens.screenPadding),
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceXl, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(stringResource(Res.string.profile_placeholder))
+            OutlinedButton(onClick = { navigator.openFavorites() }) { Text(stringResource(Res.string.open_favorites)) }
             OutlinedButton(onClick = logout) { Text(stringResource(Res.string.log_out)) }
         }
     }
