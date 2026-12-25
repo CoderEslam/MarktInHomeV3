@@ -4,6 +4,14 @@ import com.doubleclick.data.SettingsManager
 import com.doubleclick.data.createHttpClient
 import com.doubleclick.data.createHttpClientSendFile
 import com.doubleclick.marktinhome.getSettings
+import com.doubleclick.data.remote.AuthApiService
+import com.doubleclick.data.repo.AuthRepoImpl
+import com.doubleclick.domain.repo.AuthRepo
+import com.doubleclick.domain.usecase.AuthUseCase
+import com.doubleclick.marktinhome.ui.auth.forgot.ForgotPasswordViewModel
+import com.doubleclick.marktinhome.ui.auth.login.LoginViewModel
+import com.doubleclick.marktinhome.ui.auth.register.RegisterViewModel
+import com.doubleclick.marktinhome.ui.onboarding.OnboardingViewModel
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
@@ -24,6 +32,13 @@ val appModule = module {
     single<HttpClient>(SEND_FILE_CLIENT) {
         createHttpClientSendFile(get())
     }
+    single { AuthApiService(get()) }
+    single<AuthRepo> { AuthRepoImpl(get()) }
+    single { AuthUseCase(get()) }
+    factory { LoginViewModel(get(), get()) }
+    factory { RegisterViewModel(get(), get()) }
+    factory { ForgotPasswordViewModel(get()) }
+    factory { OnboardingViewModel(get()) }
     // Per feature, in this order (see ResturantKMP):
     // single { XApiService(get()) }
     // single<XRepo> { XRepoImpl(get()) }

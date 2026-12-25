@@ -1,0 +1,71 @@
+package com.doubleclick.marktinhome.ui.auth.login
+
+import cafe.adriel.voyager.core.model.screenModelScope
+import com.doubleclick.data.SettingsManager
+import com.doubleclick.domain.RequestState
+import com.doubleclick.domain.model.auth.LoginRequest
+import com.doubleclick.domain.usecase.AuthUseCase
+import com.doubleclick.marktinhome.BaseViewModel
+import com.doubleclick.marktinhome.core.validation.firstInvalid
+import com.doubleclick.marktinhome.core.validation.isValidEmail
+import kotlinx.coroutines.launch
+
+class LoginViewModel(
+    private val authUseCase: AuthUseCase,
+    private val settingsManager: SettingsManager
+) : BaseViewModel<LoginState, LoginEvent>(LoginState()) {
+
+    override fun onEvent(event: LoginEvent) {
+        when (event) {
+            is LoginEvent.Email -> updateState { it.copy(email = event.email, fieldErrors = it.fieldErrors - "email") }
+            is LoginEvent.Password -> updateState { it.copy(password = event.password, fieldErrors = it.fieldErrors - "password") }
+            is LoginEvent.PasswordVisible -> updateState { it.copy(passwordVisible = event.show) }
+            is LoginEvent.Login -> login()
+            is LoginEvent.Message -> updateState { it.copy(message = event.message) }
+        }
+    }
+
+    private fun login() = screenModelScope.launch {
+        if (currentState.isLoading) return@launch
+        val error = firstInvalid(
+            currentState.email.text.isNotBlank() to "email_empty",
+            currentState.email.text.isValidEmail() to "invalid_email",
+            currentState.password.text.isNotEmpty() to "password_empty",
+        )
+        if (error != null) {
+            updateState { it.copy(message = error, failedAttempts = it.failedAttempts + 1) }
+            return@launch
+        }
+        authUseCase.login(
+            LoginRequest(email = currentState.email.text.trim(), password = currentState.password.text)
+        ) { response ->
+            when (response) {
+                is RequestState.Error -> updateState {
+                    val fields = response.fieldErrors.mapValues { (_, messages) -> messages.first() }
+                    it.copy(
+                        isLoading = false,
+                        loggedIn = false,
+                        message = if (fields.isEmpty()) response.message else "",
+                        fieldErrors = fields,
+                        failedAttempts = it.failedAttempts + 1
+                    )
+                }
+
+                else -> response.handelState(
+                    onLoading = { updateState { it.copy(isLoading = true, loggedIn = false, message = "", fieldErrors = emptyMap()) } },
+                    onSuccess = { body ->
+                        val auth = body.data
+                        if (auth == null || auth.accessToken.isEmpty()) {
+                            updateState { it.copy(isLoading = false, message = "server_error_or_internet_connection_problem") }
+                        } else {
+                            // Saved before the screen sees loggedIn: it navigates away at once.
+                            settingsManager.saveSession(auth.accessToken, auth.user)
+                            updateState { it.copy(isLoading = false, loggedIn = true) }
+                        }
+                    },
+                    onError = {}
+                )
+            }
+        }
+    }
+}

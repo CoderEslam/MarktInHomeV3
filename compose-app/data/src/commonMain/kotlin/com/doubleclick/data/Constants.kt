@@ -19,4 +19,11 @@ object Constants {
     const val TOKEN_KEY = "TOKEN_KEY"
     const val USER_KEY = "USER_KEY"
     const val ONBOARDING_DONE_KEY = "ONBOARDING_DONE_KEY"
+
+    // Endpoints, relative to BASE_URL.
+    const val LOGIN = "auth/login"
+    const val REGISTER = "auth/register"
+    const val LOGOUT = "auth/logout"
+    const val FORGOT_PASSWORD = "auth/forgot-password"
+    const val RESET_PASSWORD = "auth/reset-password"
 }
