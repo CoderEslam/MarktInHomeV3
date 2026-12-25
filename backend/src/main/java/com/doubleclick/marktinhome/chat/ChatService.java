@@ -183,8 +183,11 @@ public class ChatService {
         }
         long id = inserted.get(0);
         conversations.touch(conv.getId(), now);
-        reads.advance(conv.getId(), me, id);
         events.publishEvent(new MessageSentEvent(id));
+        // Replying reads everything before it: the other side's ticks update as with read().
+        if (reads.advance(conv.getId(), me, id) > 0) {
+            events.publishEvent(new ConversationReadEvent(conv.getId(), me, id));
+        }
         return toDto(messages.findById(id).orElseThrow());
     }
 

@@ -52,10 +52,13 @@ public class PresenceService {
         registry.onPresenceChange(this::schedule);
     }
 
-    /** Sockets don't survive a restart; runs before the web server accepts any. */
+    /**
+     * Sockets don't survive a restart; runs before the web server accepts any. Whoever was still ONLINE was last
+     * seen around now (the old last_seen_at is from an earlier disconnect).
+     */
     @PostConstruct
     void everyoneOfflineAtStartup() {
-        int n = jdbc.update("update users set status = 'OFFLINE' where status <> 'OFFLINE'");
+        int n = jdbc.update("update users set status = 'OFFLINE', last_seen_at = now() where status = 'ONLINE'");
         if (n > 0) log.info("Presence reset: {} users set OFFLINE at startup", n);
     }
 

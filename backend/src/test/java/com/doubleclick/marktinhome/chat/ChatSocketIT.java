@@ -262,6 +262,27 @@ class ChatSocketIT extends ApiTestBase {
     }
 
     @Test
+    void passwordResetDeletesEveryDeviceTokenOfTheUser() throws Exception {
+        String first = register("a@x.com");
+        String second = restOk("POST", "/api/v1/auth/login", null,
+                "{\"email\":\"a@x.com\",\"password\":\"password123\"}").get("accessToken").asString();
+        String other = register("b@x.com");
+        restOk("POST", "/api/v1/me/devices", first, "{\"token\":\"a-phone\",\"platform\":\"android\"}");
+        restOk("POST", "/api/v1/me/devices", second, "{\"token\":\"a-tablet\",\"platform\":\"android\"}");
+        restOk("POST", "/api/v1/me/devices", other, "{\"token\":\"b-phone\",\"platform\":\"android\"}");
+
+        restOk("POST", "/api/v1/auth/forgot-password", null, "{\"email\":\"a@x.com\"}");
+        org.mockito.ArgumentCaptor<String> code = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(resetCodes).send(eq("a@x.com"), code.capture());
+        restOk("POST", "/api/v1/auth/reset-password", null,
+                "{\"email\":\"a@x.com\",\"code\":\"" + code.getValue() + "\",\"password\":\"newpassword1\"}");
+
+        assertEquals(0, jdbc.queryForObject("select count(*) from device_tokens where user_id = ?",
+                Integer.class, id("a@x.com")));
+        assertEquals(List.of("b-phone"), jdbc.queryForList("select token from device_tokens", String.class));
+    }
+
+    @Test
     void restMessageArrivesLiveOnBothSides() throws Exception {
         String a = register("a@x.com");
         String b = register("b@x.com");
@@ -315,11 +336,13 @@ class ChatSocketIT extends ApiTestBase {
         cb.send("{\"type\":\"read\",\"userId\":" + aId + ",\"lastMessageId\":999999}"); // not in the conversation
         cb.send("{\"type\":\"read\",\"userId\":" + aId + ",\"lastMessageId\":" + msgId + "}");
 
-        JsonNode atA = nextFrame(ca, type("read"));
+        // A's own send also moved A's read pointer; only B's read is of interest here.
+        Predicate<JsonNode> readByB = type("read").and(n -> n.path("userId").asLong() == bId);
+        JsonNode atA = nextFrame(ca, readByB);
         assertEquals(bId, atA.get("userId").asLong());
         assertEquals(msgId, atA.get("lastMessageId").asLong());
         assertTrue(atA.get("conversationId").asLong() > 0);
-        JsonNode atB = nextFrame(cb, type("read"));
+        JsonNode atB = nextFrame(cb, readByB);
         assertEquals(msgId, atB.get("lastMessageId").asLong());
         assertTrue(cb.session().isOpen());
         assertEquals(0, restOk("GET", "/api/v1/conversations/unread-count", b, null).get("conversations").asInt());
@@ -354,7 +377,8 @@ class ChatSocketIT extends ApiTestBase {
         restOk("POST", "/api/v1/auth/logout", a, null);
 
         await().atMost(WAIT).until(() -> !c.session().isOpen());
-        assertThrows(Exception.class, () -> connect(a));
+        Exception e = assertThrows(Exception.class, () -> connect(a));
+        assertTrue(String.valueOf(e.getMessage()).contains("[401]"), String.valueOf(e.getMessage()));
     }
 
     @Test

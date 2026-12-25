@@ -265,7 +265,9 @@ class ChatIT extends ApiTestBase {
                 .andExpect(jsonPath("$.data[0].unreadCount").value(0));
         mvc.perform(get("/api/v1/conversations/unread-count").with(auth(b)))
                 .andExpect(jsonPath("$.data.conversations").value(0));
-        List<ConversationReadEvent> reads = events.stream(ConversationReadEvent.class).toList();
+        // A's sends move A's own pointer too; B's reads are the subject here.
+        List<ConversationReadEvent> reads = events.stream(ConversationReadEvent.class)
+                .filter(e -> e.readerId() == bId).toList();
         assertEquals(1, reads.size());
         assertEquals(bId, reads.get(0).readerId());
         assertEquals(id3, reads.get(0).lastMessageId());
@@ -276,6 +278,23 @@ class ChatIT extends ApiTestBase {
         read(b, aId, foreign)
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.data.errors.lastMessageId").exists());
+    }
+
+    @Test
+    void replyPublishesReadEventForTheSender() throws Exception {
+        String a = register("a@x.com");
+        String b = register("b@x.com");
+        long aId = id("a@x.com");
+        long bId = id("b@x.com");
+        text(a, bId, "one");
+        text(a, bId, "two");
+
+        long reply = text(b, aId, "back");
+
+        List<ConversationReadEvent> byB = events.stream(ConversationReadEvent.class)
+                .filter(e -> e.readerId() == bId).toList();
+        assertEquals(1, byB.size());
+        assertEquals(reply, byB.get(0).lastMessageId());
     }
 
     @Test

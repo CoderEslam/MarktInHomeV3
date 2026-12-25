@@ -194,6 +194,22 @@ class PushIT extends ApiTestBase {
     }
 
     @Test
+    void plainLogoutKeepsTheOtherDevicesTokens() throws Exception {
+        String phone = register("a@x.com");
+        String res = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@x.com\",\"password\":\"password123\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String tablet = json.readTree(res).get("data").get("accessToken").asString();
+        registerDevice(phone, "a-phone");
+        registerDevice(tablet, "a-tablet");
+
+        mvc.perform(post("/api/v1/auth/logout").with(auth(phone))).andExpect(status().isOk());
+
+        assertEquals(List.of("a-phone", "a-tablet"),
+                jdbc.queryForList("select token from device_tokens order by token", String.class));
+    }
+
+    @Test
     void logoutKeepsTokenOfAnotherUser() throws Exception {
         String a = register("a@x.com");
         String b = register("b@x.com");

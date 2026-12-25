@@ -3,6 +3,7 @@ package com.doubleclick.marktinhome.chat.ws;
 import com.doubleclick.marktinhome.security.TokenService;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -25,7 +26,8 @@ class SocketLifecycleTest {
     private static final long SECOND = 1_000_000_000L;
 
     private final List<Long> presenceChanges = new ArrayList<>();
-    private final ChatSocketRegistry registry = new ChatSocketRegistry(JsonMapper.shared(), Duration.ofSeconds(3));
+    private final ChatSocketRegistry registry =
+            new ChatSocketRegistry(JsonMapper.shared(), Duration.ofSeconds(3), Duration.ofMillis(2500));
 
     SocketLifecycleTest() {
         registry.onPresenceChange(presenceChanges::add);
@@ -89,6 +91,33 @@ class SocketLifecycleTest {
         verify(fine, never()).close(any(CloseStatus.class));
         assertTrue(registry.isOnline(7)); // still has a socket
         assertEquals(List.of(7L), presenceChanges); // no offline change
+    }
+
+    @Test
+    void registeringBoundsTomcatBlockingSendTimeout() {
+        NativeWebSocketSession s = mock(NativeWebSocketSession.class);
+        jakarta.websocket.Session nativeSession = mock(jakarta.websocket.Session.class);
+        Map<String, Object> userProperties = new HashMap<>();
+        when(s.getId()).thenReturn("s1");
+        when(s.getNativeSession(jakarta.websocket.Session.class)).thenReturn(nativeSession);
+        when(nativeSession.getUserProperties()).thenReturn(userProperties);
+
+        registry.add(7, s);
+
+        assertEquals(2500L, userProperties.get("org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT"));
+    }
+
+    @Test
+    void registeringANonTomcatSessionStillWorks() {
+        WebSocketSession plain = session("s1", 7); // not a NativeWebSocketSession
+        NativeWebSocketSession noNative = mock(NativeWebSocketSession.class);
+        when(noNative.getId()).thenReturn("s2");
+
+        registry.add(7, plain);
+        registry.add(8, noNative);
+
+        assertTrue(registry.isOnline(7));
+        assertTrue(registry.isOnline(8));
     }
 
     @Test

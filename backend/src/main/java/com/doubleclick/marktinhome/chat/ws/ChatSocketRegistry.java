@@ -9,6 +9,7 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import tools.jackson.databind.ObjectMapper;
 
@@ -34,6 +35,8 @@ public class ChatSocketRegistry {
 
     static final String USER_ID = "userId";
     static final String TOKEN_HASH = "tokenHash";
+    /** Tomcat's per-session override of its blocking-send timeout, in milliseconds (a Long). */
+    static final String BLOCKING_SEND_TIMEOUT = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT";
     private static final int SEND_TIME_LIMIT_MS = 10_000;
     private static final int BUFFER_SIZE_LIMIT = 512 * 1024;
     private static final CloseStatus SIGNED_OUT = CloseStatus.POLICY_VIOLATION.withReason("Signed out.");
@@ -49,11 +52,14 @@ public class ChatSocketRegistry {
     private final Map<Long, Map<String, Socket>> byUser = new ConcurrentHashMap<>();
     private final ObjectMapper json;
     private final long idleTimeoutNanos;
+    private final long sendTimeoutMillis;
     private volatile LongConsumer presenceListener = userId -> { };
 
-    public ChatSocketRegistry(ObjectMapper json, @Value("${app.ws.idle-timeout:PT70S}") Duration idleTimeout) {
+    public ChatSocketRegistry(ObjectMapper json, @Value("${app.ws.idle-timeout:PT70S}") Duration idleTimeout,
+                              @Value("${app.ws.send-timeout:PT3S}") Duration sendTimeout) {
         this.json = json;
         this.idleTimeoutNanos = idleTimeout.toNanos();
+        this.sendTimeoutMillis = sendTimeout.toMillis();
     }
 
     /** Called with a user id whenever their first socket opened or their last one closed. */
@@ -62,6 +68,7 @@ public class ChatSocketRegistry {
     }
 
     void add(long userId, WebSocketSession session) {
+        boundBlockingSends(session);
         Socket socket = new Socket(
                 new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, BUFFER_SIZE_LIMIT),
                 new AtomicLong(System.nanoTime()));
@@ -75,6 +82,23 @@ public class ChatSocketRegistry {
             return sockets;
         });
         if (first[0]) presenceListener.accept(userId);
+    }
+
+    /**
+     * Frames and pings go out on one shared thread each, so a stalled client must not hold it for Tomcat's default
+     * 20 s blocking-send timeout. Ignored for sessions that aren't backed by a Jakarta WebSocket session.
+     */
+    private void boundBlockingSends(WebSocketSession session) {
+        try {
+            if (session instanceof NativeWebSocketSession n) {
+                jakarta.websocket.Session nativeSession = n.getNativeSession(jakarta.websocket.Session.class);
+                if (nativeSession != null) {
+                    nativeSession.getUserProperties().put(BLOCKING_SEND_TIMEOUT, sendTimeoutMillis);
+                }
+            }
+        } catch (RuntimeException e) {
+            log.debug("Could not bound the send timeout of a socket: {}", e.getClass().getSimpleName());
+        }
     }
 
     /** Idempotent: removing a session twice (closed by us, then reported closed by the container) is harmless. */
