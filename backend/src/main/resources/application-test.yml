@@ -7,3 +7,5 @@ app:
     # Short, so the socket tests exercise ping/pong and the silent-socket sweep for real.
     ping-interval: PT0.5S
     idle-timeout: PT3S
+  story-cleanup:
+    enabled: false
