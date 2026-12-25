@@ -35,6 +35,16 @@ class TestEnvelopeController {
         return ApiResponse.ok(body);
     }
 
+    @GetMapping("/param")
+    ApiResponse<Integer> param(@org.springframework.web.bind.annotation.RequestParam int page) {
+        return ApiResponse.ok(page);
+    }
+
+    @GetMapping("/boom")
+    ApiResponse<Object> boom() {
+        throw new IllegalStateException("secret detail");
+    }
+
     @GetMapping("/page")
     ApiResponse<List<String>> page() {
         return ApiResponse.page(new PageImpl<>(List.of("x"), PageRequest.of(0, 20), 41));

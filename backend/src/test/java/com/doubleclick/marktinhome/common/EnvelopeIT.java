@@ -40,6 +40,31 @@ class EnvelopeIT extends ApiTestBase {
     }
 
     @Test
+    void nonNumericParamIs422() throws Exception {
+        mvc.perform(get("/api/v1/test/param").param("page", "abc"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.status").value("error"))
+                .andExpect(jsonPath("$.data.errors.page[0]").exists());
+    }
+
+    @Test
+    void missingRequiredParamIs422() throws Exception {
+        mvc.perform(get("/api/v1/test/param"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.page[0]").exists());
+    }
+
+    @Test
+    void unexpectedExceptionIs500WithoutLeakingDetail() throws Exception {
+        mvc.perform(get("/api/v1/test/boom"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value("error"))
+                .andExpect(jsonPath("$.message").value("Something went wrong"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret detail"))));
+    }
+
+    @Test
     void pageHasSnakeCaseMeta() throws Exception {
         mvc.perform(get("/api/v1/test/page"))
                 .andExpect(status().isOk())

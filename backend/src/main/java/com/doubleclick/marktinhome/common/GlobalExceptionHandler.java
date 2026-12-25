@@ -2,13 +2,18 @@ package com.doubleclick.marktinhome.common;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -45,6 +50,31 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiResponse<Object>> handleUnreadable(HttpMessageNotReadableException e) {
         String message = "The request body is missing or malformed";
         return unprocessable(message, Map.of("errors", Map.of("body", List.of(message))));
+    }
+
+    @ExceptionHandler(TypeMismatchException.class)
+    ResponseEntity<ApiResponse<Object>> handleTypeMismatch(TypeMismatchException e) {
+        String name = e instanceof MethodArgumentTypeMismatchException m ? m.getName() : e.getPropertyName();
+        return fieldError(name != null ? name : "parameter", "Invalid value.");
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    ResponseEntity<ApiResponse<Object>> handleMissingParam(MissingServletRequestParameterException e) {
+        return fieldError(e.getParameterName(), "This field is required.");
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    ResponseEntity<ApiResponse<Object>> handleMissingPart(MissingServletRequestPartException e) {
+        return fieldError(e.getRequestPartName(), "This field is required.");
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    ResponseEntity<ApiResponse<Object>> handleMultipart(MultipartException e) {
+        return fieldError("file", "The upload could not be processed.");
+    }
+
+    private static ResponseEntity<ApiResponse<Object>> fieldError(String field, String message) {
+        return unprocessable(message, Map.of("errors", Map.of(field, List.of(message))));
     }
 
     @ExceptionHandler(Exception.class)
