@@ -20,6 +20,9 @@ class AuthIT extends ApiTestBase {
     @MockitoBean
     ResetCodeSender sender;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
     private String body(String email, String password) {
         return "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
     }
@@ -174,5 +177,35 @@ class AuthIT extends ApiTestBase {
                         .content("{\"email\":\"a@x.com\",\"password\":\"newpassword1\"}"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.data.errors.code[0]").exists());
+    }
+
+    @Test
+    void concurrentWrongGuessesStillCapAtFive() throws Exception {
+        register("a@x.com");
+        forgot();
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(sender).send(eq("a@x.com"), code.capture());
+        String wrong = code.getValue().equals("000000") ? "111111" : "000000";
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(10);
+        try {
+            var futures = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+            for (int i = 0; i < 10; i++) {
+                futures.add(pool.submit(() -> {
+                    mvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                            .content(resetBody(wrong)));
+                    return null;
+                }));
+            }
+            for (var f : futures) {
+                f.get();
+            }
+        } finally {
+            pool.shutdown();
+        }
+        mvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                        .content(resetBody(code.getValue())))
+                .andExpect(status().isUnprocessableContent());
+        Integer attempts = jdbcTemplate.queryForObject("select max(attempts) from password_reset_codes", Integer.class);
+        org.junit.jupiter.api.Assertions.assertTrue(attempts >= 5, "attempts was " + attempts);
     }
 }
