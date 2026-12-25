@@ -70,7 +70,6 @@
     <string name="see_all">See all</string>
     <string name="recent_searches">Recent searches</string>
     <string name="trademarks">Brands</string>
-    <string name="profile_placeholder">Your profile will appear here</string>
     <!-- Product lists and search -->
     <string name="products_title">Products</string>
     <string name="sort">Sort</string>
@@ -194,4 +193,17 @@
     <string name="confirm_cancel_message">The buyer will see it as cancelled. This cannot be undone.</string>
     <string name="confirm_yes">Yes</string>
     <string name="confirm_no">Not now</string>
+    <string name="profile_title">Profile</string>
+    <string name="edit_profile">Edit profile</string>
+    <string name="edit_profile_title">Edit profile</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="change_photo">Change photo</string>
+    <string name="profile_photo">Profile photo</string>
+    <string name="uploading_photo">Uploading photo</string>
+    <string name="logout_confirm_title">Log out?</string>
+    <string name="logout_confirm_message">You will need to sign in again to use your account.</string>
+    <string name="image_pick_failed">That image could not be read. Try another one.</string>
+    <string name="image_too_large">That image is too large to upload.</string>
+    <string name="image_pick_unavailable">Choosing a photo is not available on this device.</string>
 </resources>

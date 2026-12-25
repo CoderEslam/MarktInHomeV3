@@ -11,6 +11,7 @@ import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrder
 import com.doubleclick.marktinhome.ui.user.screens.product.ProductScreen
 import com.doubleclick.marktinhome.ui.user.screens.product.comments.CommentsScreen
 import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
+import com.doubleclick.marktinhome.ui.user.screens.profile.editProfile.EditProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.search.SearchScreen
 
 // Called on a screen's own navigator (`LocalNavigator.currentOrThrow`): the screen opens inside the
@@ -41,3 +42,5 @@ fun Navigator.openMyOrders() = push(MyOrdersScreen())
 fun Navigator.openIncomingOrders() = push(IncomingOrdersScreen())
 
 fun Navigator.openOrder(order: Order, asSeller: Boolean) = push(OrderDetailsScreen(order, asSeller))
+
+fun Navigator.openEditProfile() = push(EditProfileScreen())

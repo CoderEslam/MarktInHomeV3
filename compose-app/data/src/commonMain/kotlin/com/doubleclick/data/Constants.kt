@@ -27,6 +27,9 @@ object Constants {
     const val FORGOT_PASSWORD = "auth/forgot-password"
     const val RESET_PASSWORD = "auth/reset-password"
 
+    const val ME = "me"
+    const val UPLOADS = "uploads"
+
     const val HOME = "home"
     const val CATEGORIES = "categories"
     const val PRODUCTS = "products"

@@ -34,7 +34,7 @@ import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.auth.components.AuthFooterLink
 import com.doubleclick.marktinhome.ui.auth.components.AuthHeader
 import com.doubleclick.marktinhome.ui.auth.components.AuthMessage
-import com.doubleclick.marktinhome.ui.auth.components.AuthTextField
+import com.doubleclick.marktinhome.ui.components.AuthTextField
 import com.doubleclick.marktinhome.ui.components.PrimaryButton
 import org.jetbrains.compose.resources.stringResource
 

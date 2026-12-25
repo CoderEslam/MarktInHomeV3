@@ -33,9 +33,15 @@ class FakeAuthRepo : AuthRepo {
         response(registerResult)
     }
 
+    var logoutResult: RequestState<ApiBaseResponse<Unit?>> = RequestState.Success(ApiBaseResponse())
+    var logoutCalls = 0
+    var logoutGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
     override suspend fun logout(response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
+        logoutCalls++
         response(RequestState.Loading)
-        response(RequestState.Success(ApiBaseResponse()))
+        logoutGate?.await()
+        response(logoutResult)
     }
 
     override suspend fun forgotPassword(request: ForgotPasswordRequest, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {

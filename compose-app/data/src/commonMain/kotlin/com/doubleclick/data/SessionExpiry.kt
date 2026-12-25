@@ -14,8 +14,8 @@ object SessionExpiry {
     private val _events = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val events: SharedFlow<Unit> = _events.asSharedFlow()
 
-    /** Endpoints whose 401 means "wrong credentials", not "session expired". */
-    val AUTH_PATHS = listOf("auth/login", "auth/register", "auth/forgot-password", "auth/reset-password")
+    /** Endpoints whose 401 does not mean "session expired": wrong credentials, or logging out of an already dead session. */
+    val AUTH_PATHS = listOf("auth/login", "auth/register", "auth/forgot-password", "auth/reset-password", "auth/logout")
 
     /**
      * True when a response means the *current* session is no longer valid:

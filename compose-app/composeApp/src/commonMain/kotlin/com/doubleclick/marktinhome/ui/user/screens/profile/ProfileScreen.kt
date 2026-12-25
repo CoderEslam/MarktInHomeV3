@@ -1,49 +1,135 @@
 package com.doubleclick.marktinhome.ui.user.screens.profile
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.doubleclick.marktinhome.core.session.rememberLogout
+import com.doubleclick.marktinhome.core.extension.getErrorMessage
+import com.doubleclick.marktinhome.core.image.rememberImagePicker
+import com.doubleclick.marktinhome.core.session.LocalRestartApp
 import com.doubleclick.marktinhome.generated.resources.Res
+import com.doubleclick.marktinhome.generated.resources.cancel
+import com.doubleclick.marktinhome.generated.resources.edit_profile
 import com.doubleclick.marktinhome.generated.resources.log_out
+import com.doubleclick.marktinhome.generated.resources.logout_confirm_message
+import com.doubleclick.marktinhome.generated.resources.logout_confirm_title
 import com.doubleclick.marktinhome.generated.resources.open_favorites
 import com.doubleclick.marktinhome.generated.resources.open_incoming_orders
 import com.doubleclick.marktinhome.generated.resources.open_my_orders
-import com.doubleclick.marktinhome.generated.resources.profile_placeholder
+import com.doubleclick.marktinhome.generated.resources.profile_title
+import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.theme.Dimens
+import com.doubleclick.marktinhome.ui.components.AppTopBar
+import com.doubleclick.marktinhome.ui.components.MessageSnackbar
+import com.doubleclick.marktinhome.ui.user.openEditProfile
 import com.doubleclick.marktinhome.ui.user.openFavorites
 import com.doubleclick.marktinhome.ui.user.openIncomingOrders
 import com.doubleclick.marktinhome.ui.user.openMyOrders
+import com.doubleclick.marktinhome.ui.user.screens.profile.components.ProfileAvatar
+import com.doubleclick.marktinhome.ui.user.screens.profile.components.ProfileRow
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * Placeholder: Task 9 replaces it with the real profile. The log out button is temporary too
- * (local only, no API call). The Favorites button is temporary as well (Task 9 gives it a proper entry), and so are My orders and Incoming orders.
- */
+/** The Profile tab: the account, the avatar, and the rows that lead to the account's screens. */
 class ProfileScreen : Screen {
+
     @Composable
     override fun Content() {
-        val logout = rememberLogout()
         val navigator = LocalNavigator.currentOrThrow
-        Column(
-            modifier = Modifier.fillMaxSize().padding(Dimens.screenPadding),
-            verticalArrangement = Arrangement.spacedBy(Dimens.spaceXl, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(stringResource(Res.string.profile_placeholder))
-            OutlinedButton(onClick = { navigator.openFavorites() }) { Text(stringResource(Res.string.open_favorites)) }
-            OutlinedButton(onClick = { navigator.openMyOrders() }) { Text(stringResource(Res.string.open_my_orders)) }
-            OutlinedButton(onClick = { navigator.openIncomingOrders() }) { Text(stringResource(Res.string.open_incoming_orders)) }
-            OutlinedButton(onClick = logout) { Text(stringResource(Res.string.log_out)) }
+        val viewModel = koinScreenModel<ProfileViewModel>()
+        val state by viewModel.state.collectAsState()
+        val restartApp = LocalRestartApp.current
+        val picker = rememberImagePicker(
+            onPicked = { viewModel.onEvent(ProfileEvent.AvatarPicked(it)) },
+            onFailed = { viewModel.onEvent(ProfileEvent.Message(it)) }
+        )
+
+        // The session is already cleared; rebuilding the navigation tree disposes every screen model.
+        LaunchedEffect(state.loggedOut) {
+            if (state.loggedOut) restartApp()
+        }
+
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                AppTopBar(title = stringResource(Res.string.profile_title))
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(Dimens.screenPadding),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    ProfileAvatar(
+                        imageUrl = state.user.imageUrl,
+                        name = state.user.name,
+                        isUploading = state.isUploadingAvatar,
+                        onClick = { picker.launch() }
+                    )
+                    Text(
+                        state.user.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = Dimens.spaceMd)
+                    )
+                    Text(state.user.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    state.user.phone?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = Dimens.spaceLg))
+                    ProfileRow(AppIcons.Edit, stringResource(Res.string.edit_profile), onClick = { navigator.openEditProfile() })
+                    ProfileRow(AppIcons.Orders, stringResource(Res.string.open_my_orders), onClick = { navigator.openMyOrders() })
+                    // Any account can sell, so everyone sees the incoming orders.
+                    ProfileRow(AppIcons.IncomingOrders, stringResource(Res.string.open_incoming_orders), onClick = { navigator.openIncomingOrders() })
+                    ProfileRow(AppIcons.Favorite, stringResource(Res.string.open_favorites), onClick = { navigator.openFavorites() })
+                    ProfileRow(
+                        AppIcons.Logout,
+                        stringResource(Res.string.log_out),
+                        onClick = { viewModel.onEvent(ProfileEvent.AskLogout) },
+                        enabled = !state.isLoggingOut,
+                        destructive = true
+                    )
+                }
+            }
+            MessageSnackbar(
+                message = state.message.takeIf { it.isNotEmpty() }?.getErrorMessage(isError = true),
+                onShown = { viewModel.onEvent(ProfileEvent.Message("")) },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+
+        if (state.confirmLogout) {
+            AlertDialog(
+                onDismissRequest = { viewModel.onEvent(ProfileEvent.DismissLogout) },
+                title = { Text(stringResource(Res.string.logout_confirm_title)) },
+                text = { Text(stringResource(Res.string.logout_confirm_message)) },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.onEvent(ProfileEvent.ConfirmLogout) }) {
+                        Text(stringResource(Res.string.log_out), color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.onEvent(ProfileEvent.DismissLogout) }) {
+                        Text(stringResource(Res.string.cancel))
+                    }
+                }
+            )
         }
     }
 }

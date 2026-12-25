@@ -26,7 +26,7 @@ import com.doubleclick.marktinhome.generated.resources.forgot_title
 import com.doubleclick.marktinhome.generated.resources.send_code
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.auth.components.AuthMessage
-import com.doubleclick.marktinhome.ui.auth.components.AuthTextField
+import com.doubleclick.marktinhome.ui.components.AuthTextField
 import com.doubleclick.marktinhome.ui.components.AppTopBar
 import com.doubleclick.marktinhome.ui.components.PrimaryButton
 import org.jetbrains.compose.resources.stringResource

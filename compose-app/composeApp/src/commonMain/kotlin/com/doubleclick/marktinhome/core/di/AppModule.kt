@@ -38,6 +38,16 @@ import com.doubleclick.marktinhome.ui.auth.forgot.ForgotPasswordViewModel
 import com.doubleclick.marktinhome.ui.auth.login.LoginViewModel
 import com.doubleclick.marktinhome.ui.auth.register.RegisterViewModel
 import com.doubleclick.marktinhome.ui.onboarding.OnboardingViewModel
+import com.doubleclick.data.remote.UploadApiService
+import com.doubleclick.data.remote.UserApiService
+import com.doubleclick.data.repo.UploadRepoImpl
+import com.doubleclick.data.repo.UserRepoImpl
+import com.doubleclick.domain.repo.UploadRepo
+import com.doubleclick.domain.repo.UserRepo
+import com.doubleclick.domain.usecase.UploadUseCase
+import com.doubleclick.domain.usecase.UserUseCase
+import com.doubleclick.marktinhome.ui.user.screens.profile.ProfileViewModel
+import com.doubleclick.marktinhome.ui.user.screens.profile.editProfile.EditProfileViewModel
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
@@ -87,6 +97,15 @@ val appModule = module {
     factory { MyOrdersViewModel(get()) }
     factory { IncomingOrdersViewModel(get()) }
     factory { params -> OrderDetailsViewModel(get(), params.get(), params.get()) }
+    single { UserApiService(get()) }
+    single<UserRepo> { UserRepoImpl(get()) }
+    single { UserUseCase(get()) }
+    // Uploads go through the multipart client.
+    single { UploadApiService(get<HttpClient>(SEND_FILE_CLIENT)) }
+    single<UploadRepo> { UploadRepoImpl(get()) }
+    single { UploadUseCase(get()) }
+    factory { ProfileViewModel(get(), get(), get(), get()) }
+    factory { EditProfileViewModel(get(), get()) }
     // Per feature, in this order (see ResturantKMP):
     // single { XApiService(get()) }
     // single<XRepo> { XRepoImpl(get()) }

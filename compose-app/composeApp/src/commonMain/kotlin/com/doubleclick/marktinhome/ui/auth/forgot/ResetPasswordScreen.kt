@@ -29,7 +29,7 @@ import com.doubleclick.marktinhome.generated.resources.reset_subtitle
 import com.doubleclick.marktinhome.generated.resources.reset_title
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.auth.components.AuthMessage
-import com.doubleclick.marktinhome.ui.auth.components.AuthTextField
+import com.doubleclick.marktinhome.ui.components.AuthTextField
 import com.doubleclick.marktinhome.ui.auth.login.LoginScreen
 import com.doubleclick.marktinhome.ui.components.AppTopBar
 import com.doubleclick.marktinhome.ui.components.PrimaryButton

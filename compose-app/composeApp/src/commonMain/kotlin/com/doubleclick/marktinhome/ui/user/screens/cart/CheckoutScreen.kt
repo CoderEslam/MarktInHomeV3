@@ -41,7 +41,7 @@ import com.doubleclick.marktinhome.generated.resources.total
 import com.doubleclick.marktinhome.generated.resources.view_my_orders
 import com.doubleclick.marktinhome.map.LocationPicker
 import com.doubleclick.marktinhome.theme.Dimens
-import com.doubleclick.marktinhome.ui.auth.components.AuthTextField
+import com.doubleclick.marktinhome.ui.components.AuthTextField
 import com.doubleclick.marktinhome.ui.components.AppTopBar
 import com.doubleclick.marktinhome.ui.components.MessageSnackbar
 import com.doubleclick.marktinhome.ui.components.PrimaryButton
