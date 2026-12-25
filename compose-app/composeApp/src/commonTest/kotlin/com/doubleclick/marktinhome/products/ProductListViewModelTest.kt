@@ -202,4 +202,46 @@ class ProductListViewModelTest {
         vm.onEvent(ProductListEvent.ClearMessage)
         assertEquals("", vm.state.value.message)
     }
+
+    /** Page 2 repeats some rows of page 1 (the list shifted between requests): no id is shown twice. */
+    @Test
+    fun overlappingPagesDoNotRepeatRows() = runTest {
+        repo.productsResult = { _, page ->
+            RequestState.Success(
+                ApiPagedResponse(
+                    data = if (page == 1) products(1..20) else products(16..25),
+                    meta = PageMeta(currentPage = page, perPage = 20, total = 25, lastPage = 2)
+                )
+            )
+        }
+        val vm = viewModel()
+        vm.onEvent(ProductListEvent.LoadMore)
+
+        val ids = vm.state.value.items.map { it.id }
+        assertEquals(ids.toSet().size, ids.size)
+        assertEquals((1L..25L).toList(), ids)
+    }
+
+    /** The first sort's response arrives after the sort was changed: its rows never land. */
+    @Test
+    fun aSupersededResponseNeverReplacesTheNewSortsRows() = runTest {
+        val oldGate = CompletableDeferred<Unit>()
+        repo.productsResult = { query, _ ->
+            val ids = if (query.sort == ProductSort.NEWEST) 1..3 else 101..102
+            RequestState.Success(
+                ApiPagedResponse(data = products(ids), meta = PageMeta(currentPage = 1, perPage = 20, total = ids.count(), lastPage = 1))
+            )
+        }
+        repo.productsGateFor = { query, _ -> if (query.sort == ProductSort.NEWEST) oldGate else null }
+        val vm = viewModel()
+        assertTrue(vm.state.value.isLoading)
+
+        vm.onEvent(ProductListEvent.ChangeSort(ProductSort.PRICE_ASC))
+        assertEquals(listOf(101L, 102L), vm.state.value.items.map { it.id })
+
+        oldGate.complete(Unit)
+        assertEquals(listOf(101L, 102L), vm.state.value.items.map { it.id })
+        assertEquals(ProductSort.PRICE_ASC, vm.state.value.sort)
+        assertEquals(2, vm.state.value.total)
+    }
 }

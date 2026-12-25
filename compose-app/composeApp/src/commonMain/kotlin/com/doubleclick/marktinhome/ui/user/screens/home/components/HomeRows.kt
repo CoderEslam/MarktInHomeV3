@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -107,19 +106,6 @@ fun TrademarkRow(trademarks: List<Trademark>, onTrademark: (Long) -> Unit, modif
                     modifier = Modifier.padding(top = Dimens.spaceXs)
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun RecentSearchRow(searches: List<String>, onSearch: (String) -> Unit, modifier: Modifier = Modifier) {
-    LazyRow(
-        modifier,
-        contentPadding = PaddingValues(horizontal = Dimens.screenPadding),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceSm)
-    ) {
-        items(searches) { search ->
-            AssistChip(onClick = { onSearch(search) }, label = { Text(search) })
         }
     }
 }

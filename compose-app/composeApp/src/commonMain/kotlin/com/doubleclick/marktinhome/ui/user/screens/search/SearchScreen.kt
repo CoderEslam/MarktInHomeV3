@@ -37,7 +37,7 @@ import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.components.AppTopBar
 import com.doubleclick.marktinhome.ui.user.openProducts
-import com.doubleclick.marktinhome.ui.user.screens.home.components.RecentSearchRow
+import com.doubleclick.marktinhome.ui.components.RecentSearchRow
 import org.jetbrains.compose.resources.stringResource
 
 /** A text field and the recent searches; submitting opens the results list for the query. */

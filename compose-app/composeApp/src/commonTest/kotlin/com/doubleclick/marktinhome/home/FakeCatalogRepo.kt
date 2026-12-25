@@ -45,10 +45,14 @@ class FakeCatalogRepo : CatalogRepo {
     /** When set, getProducts waits here (after Loading) so a test can hold a request open. */
     var productsGate: CompletableDeferred<Unit>? = null
 
+    /** Per-request gate: a test holds one request open and releases it later (after Loading). */
+    var productsGateFor: (ProductQuery, Int) -> CompletableDeferred<Unit>? = { _, _ -> null }
+
     override suspend fun getProducts(query: ProductQuery, page: Int, response: (RequestState<ApiPagedResponse<ProductSummary>>) -> Unit) {
         productRequests += query to page
         response(RequestState.Loading)
         productsGate?.await()
+        productsGateFor(query, page)?.await()
         response(productsResult(query, page))
     }
 

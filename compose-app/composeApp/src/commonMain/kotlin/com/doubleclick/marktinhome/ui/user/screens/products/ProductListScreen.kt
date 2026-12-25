@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,12 @@ fun Screen.ProductListScreen(
 /**
  * The paged 2-column grid for [query] with [sort] applied (the sort lives in the caller's top
  * bar and is synced into the ViewModel, which reloads from the first page when it changes).
+ *
+ * Hosting several ViewModels of one type: this is a [Screen] extension so the ViewModel can be
+ * created with `rememberScreenModel(tag) { koin.get<T> { parametersOf(..) } }`, one per [query]
+ * (a category tab has its own), all owned by the hosting screen's navigator entry. Voyager
+ * 1.1.0-beta03's `koinScreenModel` has no `tag`, so this is the sanctioned way (later tasks reuse
+ * it, they do not invent another).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,6 +127,11 @@ fun Screen.ProductListContent(
             ) {
                 // Loading from the first composition (the state starts loading): Glint draws the
                 // skeleton only then.
+                // Keyed on the skeleton state and the list: Glint only draws the skeleton when
+                // loading is true from the first composition, so each switch (a new sort, a new
+                // tab's ViewModel, rows arriving) composes a fresh AutoSkeleton instead of
+                // flipping the old one, which would show the stand-in products as real ones.
+                key(viewModel, state.showSkeleton) {
                 AutoSkeleton(loading = state.showSkeleton) {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
@@ -130,7 +142,8 @@ fun Screen.ProductListContent(
                         verticalArrangement = Arrangement.spacedBy(Dimens.spaceMd)
                     ) {
                         items(if (state.showSkeleton) SkeletonProducts else state.items, key = { it.id }) { product ->
-                            ProductCard(product, onClick = { onProduct(product.id) })
+                            // The stand-ins are never clickable, whatever Glint draws.
+                            ProductCard(product, onClick = { onProduct(product.id) }, enabled = !state.showSkeleton)
                         }
                         if (!state.showSkeleton) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -145,6 +158,7 @@ fun Screen.ProductListContent(
                             }
                         }
                     }
+                }
                 }
             }
         }

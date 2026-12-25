@@ -25,8 +25,14 @@ import com.doubleclick.marktinhome.theme.Dimens
 
 /** A product tile; the caller sets its width (a fixed width in a row, the cell in a grid). */
 @Composable
-fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier.clickable(role = Role.Button, onClick = onClick)) {
+fun ProductCard(
+    product: ProductSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** False for the skeleton stand-ins: they must never be tappable. */
+    enabled: Boolean = true
+) {
+    Card(modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)) {
         Box {
             RemoteImage(product.imageUrl, Modifier.fillMaxWidth().height(130.dp))
             if (product.discount > 0) {

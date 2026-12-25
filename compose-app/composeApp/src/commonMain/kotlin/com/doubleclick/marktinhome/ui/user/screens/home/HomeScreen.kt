@@ -46,7 +46,7 @@ import com.doubleclick.marktinhome.ui.user.screens.home.components.AdSlider
 import com.doubleclick.marktinhome.ui.user.screens.home.components.CategoryRow
 import com.doubleclick.marktinhome.ui.user.screens.home.components.HomeSearchBar
 import com.doubleclick.marktinhome.ui.user.screens.home.components.ProductRow
-import com.doubleclick.marktinhome.ui.user.screens.home.components.RecentSearchRow
+import com.doubleclick.marktinhome.ui.components.RecentSearchRow
 import com.doubleclick.marktinhome.ui.user.screens.home.components.SectionHeader
 import com.doubleclick.marktinhome.ui.user.screens.home.components.TrademarkRow
 import dev.glint.compose.loading.AutoSkeleton

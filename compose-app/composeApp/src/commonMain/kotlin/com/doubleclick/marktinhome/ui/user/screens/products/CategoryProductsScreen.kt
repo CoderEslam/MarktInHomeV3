@@ -32,6 +32,9 @@ import org.koin.core.parameter.parametersOf
 /**
  * A parent category: its name in the top bar and, when it has children, a tab row ("All" plus
  * one tab per child), each tab a paged list. The sort menu applies to the open tab.
+ *
+ * A [Screen] extension using `rememberScreenModel(tag)` (see [ProductListContent]): the category
+ * ViewModel and each tab's list ViewModel are different instances hosted by the same screen.
  */
 @Composable
 fun Screen.CategoryProductsScreen(
