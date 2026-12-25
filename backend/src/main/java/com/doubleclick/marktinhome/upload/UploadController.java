@@ -63,7 +63,13 @@ public class UploadController {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        Upload saved = uploads.save(new Upload(me.id(), stored.url(), type, file.getSize()));
+        Upload saved;
+        try {
+            saved = uploads.save(new Upload(me.id(), stored.url(), type, file.getSize()));
+        } catch (RuntimeException e) {
+            storage.delete(stored.key());
+            throw e;
+        }
         return ApiResponse.ok(UploadDto.from(saved));
     }
 

@@ -72,4 +72,46 @@ class UploadIT extends ApiTestBase {
                         .file(new MockMultipartFile("file", "a.png", "image/png", PNG)))
                 .andExpect(status().isUnauthorized());
     }
+
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    UploadRepository uploadRepo;
+
+    private long storedFiles() throws Exception {
+        try (var s = java.nio.file.Files.walk(storageDir)) {
+            return s.filter(java.nio.file.Files::isRegularFile).count();
+        }
+    }
+
+    @Test
+    void largeVideoAccepted() throws Exception {
+        String token = register("up4@x.com");
+        mvc.perform(multipart("/api/v1/uploads")
+                        .file(new MockMultipartFile("file", "a.mp4", "video/mp4", new byte[11 * 1024 * 1024]))
+                        .with(auth(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.contentType").value("video/mp4"));
+    }
+
+    @Test
+    void largeImageRejected() throws Exception {
+        String token = register("up5@x.com");
+        byte[] big = new byte[11 * 1024 * 1024];
+        System.arraycopy(PNG, 0, big, 0, PNG.length);
+        mvc.perform(multipart("/api/v1/uploads")
+                        .file(new MockMultipartFile("file", "a.png", "image/png", big)).with(auth(token)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.file[0]").value("The file is too large."));
+    }
+
+    @Test
+    void failedDbSaveRemovesStoredFile() throws Exception {
+        String token = register("up6@x.com");
+        long before = storedFiles();
+        org.mockito.Mockito.doThrow(new IllegalStateException("db down"))
+                .when(uploadRepo).save(org.mockito.ArgumentMatchers.any(Upload.class));
+        mvc.perform(multipart("/api/v1/uploads")
+                        .file(new MockMultipartFile("file", "a.png", "image/png", PNG)).with(auth(token)))
+                .andExpect(status().is5xxServerError());
+        org.junit.jupiter.api.Assertions.assertEquals(before, storedFiles());
+    }
 }
