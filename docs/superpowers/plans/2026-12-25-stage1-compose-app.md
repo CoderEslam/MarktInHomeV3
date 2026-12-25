@@ -6,7 +6,7 @@
 
 **Architecture:** Three modules copied in shape from `C:\Users\3pillars\StudioProjects\ResturantKMP`: `domain` (models, `RequestState`, repo interfaces, use cases), `data` (Ktor client, `XApiService`, `XRepoImpl`, `SettingsManager`, session handling) and `composeApp` (Voyager screens, `BaseViewModel`s, Koin `appModule`, theme). Call chain: `XApiService` → `XRepo`/`XRepoImpl` → `XUseCase` → `XViewModel` → `XScreen`. Glint adds polish in specific spots only.
 
-**Tech Stack:** Kotlin 2.5.0, Compose Multiplatform 1.13.0 (+ material3 1.13.0), Android Gradle Plugin 8.13.2, Gradle 8.14.3, Voyager 1.1.0-beta03 (navigator, screenmodel, tab-navigator, bottom-sheet-navigator, transitions, koin), Koin 4.2.2, Ktor 3.6.3 (okhttp engine), kotlinx.serialization 1.13.0, multiplatform-settings 1.3.0, Coil 3.7.0 (+ coil-network-ktor3), Glint 0.1.2 (`io.github.isllamm:glint`), Google Maps Compose + play-services-location (Android only).
+**Tech Stack:** Kotlin 2.5.0, Compose Multiplatform 1.11.1 (pinned in Task 1: CMP 1.12+ needs AGP 9.1+), Android Gradle Plugin 8.13.2, Gradle 8.14.3, Voyager 1.1.0-beta03 (navigator, screenmodel, tab-navigator, bottom-sheet-navigator, transitions, koin), Koin 4.2.2, Ktor 3.6.3 (okhttp engine), kotlinx.serialization 1.13.0, multiplatform-settings 1.3.0, Coil 3.4.0 (+ coil-network-ktor3; 3.7 forces Compose 1.13), Glint 0.1.2 (`io.github.isllamm:glint`), Google Maps Compose + play-services-location (Android only).
 
 **Spec:** `docs/superpowers/specs/2026-12-25-marktinhome-rebuild-design.md` (section 8). **API contract:** `docs/superpowers/plans/2026-12-25-stage1-backend.md` (Tasks 3–8 define every endpoint and DTO used here).
 
@@ -14,10 +14,16 @@
 
 - **Reproduce the developer's code, not generic patterns.** Before writing each kind of file, open the matching ResturantKMP file and follow it: `composeApp/.../BaseViewModel.kt`, `App.kt`, `core/di/AppModule.kt`, `core/session/*`, `ui/orders/list/*` (Screen/State/Event/ViewModel), `ui/orders/OrdersPaging.kt`, `data/.../HttpClientConnection.kt`, `SettingsManager.kt`, `SessionExpiry.kt`, `Constants.kt`, `remote/CartApiService.kt`, `remote/ApiErrors.kt`, `repo/CartRepoImpl.kt`, `domain/.../repo/CartRepo.kt`, `usecase/CartUseCase.kt`, `ApiBaseResponse.kt`, `RequestState.kt`, `StatusCode.kt`, `ServerMessage.kt`, and the tests in `composeApp/src/commonTest` (`orders/FakeRepos.kt`'s `TestScreenModels`). Copy the code patterns; **don't copy versions** (ResturantKMP is on Kotlin 2.1).
 - Packages: `com.doubleclick.domain`, `com.doubleclick.data`, `com.doubleclick.marktinhome`. Android `applicationId` is `com.doubleclick.marktinhome.compose`, so it installs next to the old app; `namespace` is `com.doubleclick.marktinhome`.
-- minSdk 23 (Glint), compileSdk 36, targetSdk 36, JVM target 17.
+- minSdk 23 (Glint), compileSdk 37 (okhttp 5 via Ktor needs it; `android.suppressUnsupportedCompileSdk=37`), targetSdk 36, JVM target 17. Install with `adb -s <device> install`, never `installDebug` (it installs on every connected device, including the owner's phone).
 - Every API function has the shape `suspend fun x(args..., response: (RequestState<ApiBaseResponse<T>>) -> Unit)` and emits `RequestState.Loading` first. Paged lists use `ApiPagedResponse<T>` (defined in Task 2).
 - ViewModels extend `BaseViewModel<State, Event>(initialState)`, are registered in Koin with `factory`, and are obtained in screens with Voyager's Koin helpers (`koinScreenModel` / `koinNavigatorScreenModel`, plus `parametersOf` when they take arguments). State is a plain data class (`isLoading`, `error`, `message`, data fields), not `RequestState`.
 - Kotlin models mirror the backend DTOs field for field: `BigDecimal` → `Double`, ids → `Long`, timestamps → `String`. All `@Serializable` with defaults for every field.
+- **API contract facts (from the backend's final review):**
+  - The backend sends explicit JSON `null` for absent optional values (e.g. `imageUrl`, `phone`, `address`, `keywords`, `trademark`, `altPhone`, `latitude`, `longitude`, `decidedAt`, `myRating`). Declare those Kotlin fields nullable (`String? = null`, `Int? = null`, ...). Keep `coerceInputValues = true` in the JSON config as ResturantKMP does.
+  - Timestamps are always `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'` (UTC).
+  - `PUT me` replaces the whole profile: always send the current name, phone, address and imageUrl together.
+  - `POST uploads` accepts images only as jpeg/png/webp (≤ 10 MB). The image picker must re-encode other formats (e.g. HEIC) to JPEG before uploading.
+  - Wrong HTTP methods and content types answer 405/415 in the error envelope (never 401). Only a real 401 means the session is dead.
 - Images: an `imageUrl(raw: String?)` helper returns `raw` when it starts with `http`, otherwise `Constants.HOST.trimEnd('/') + raw`. The backend returns `/files/...` paths for uploads.
 - Glint: every use is opted in module-wide with `dev.glint.compose.core.ExperimentalGlintApi`. Use it only in the places this plan names.
 - All user-visible text lives in `composeApp/src/commonMain/composeResources/values/strings.xml`.
@@ -265,7 +271,7 @@ compose-app/
 
 **Interfaces:**
 - `UserRepo`: `getMe`, `updateMe(UpdateMeRequest)` → `ApiBaseResponse<User>`. `UploadRepo.upload(bytes: ByteArray, fileName: String, mimeType: String)` → `ApiBaseResponse<Upload>`.
-- Profile shows the avatar, name, email and phone, plus rows: Edit profile, My orders, Incoming orders (shown for everyone, since any user can sell), Favorites, Logout. Remove the temporary Favorites button from Task 6. Changing the avatar uploads and then calls `updateMe(imageUrl = upload.url)`. Logout calls `auth/logout`, then (even on failure) clears the session and restarts at Start, using ResturantKMP's `LocalRestartApp` pattern.
+- Profile shows the avatar, name, email and phone, plus rows: Edit profile, My orders, Incoming orders (shown for everyone, since any user can sell), Favorites, Logout. Remove the temporary Favorites button from Task 6. Changing the avatar uploads, then calls `updateMe` with the current name/phone/address plus `imageUrl = upload.url` (PUT replaces the whole profile). Logout calls `auth/logout`, then (even on failure) clears the session and restarts at Start, using ResturantKMP's `LocalRestartApp` pattern.
 
 - [ ] **Step 1: Write failing tests:**
   - `ProfileViewModelTest.avatarUploadThenUpdatesMe`: the upload fake returns `url = "/files/2026/12/a.png"` → `updateMe` is called with that `imageUrl`, and the state user image is updated.
