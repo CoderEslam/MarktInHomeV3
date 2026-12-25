@@ -1,8 +1,10 @@
 package com.doubleclick.data
 
+import com.doubleclick.domain.model.auth.LogoutRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.request.headers
 import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,9 @@ class SessionRevoker(private val client: HttpClient) : TokenRevoker {
             try {
                 client.post(Constants.LOGOUT) {
                     headers { set(HttpHeaders.Authorization, "Bearer $token") }
+                    // No push token yet: once push is wired, it is passed here so the server stops
+                    // pushing to this device too.
+                    setBody(LogoutRequest(deviceToken = null))
                 }
             } catch (e: CancellationException) {
                 throw e

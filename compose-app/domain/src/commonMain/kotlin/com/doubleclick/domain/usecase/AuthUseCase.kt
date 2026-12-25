@@ -17,8 +17,8 @@ class AuthUseCase(private val repo: AuthRepo) {
     suspend fun register(request: RegisterRequest, response: (RequestState<ApiBaseResponse<AuthResponse>>) -> Unit) =
         repo.register(request, response)
 
-    suspend fun logout(response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) =
-        repo.logout(response)
+    suspend fun logout(deviceToken: String?, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) =
+        repo.logout(deviceToken, response)
 
     suspend fun forgotPassword(request: ForgotPasswordRequest, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) =
         repo.forgotPassword(request, response)

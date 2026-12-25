@@ -1,5 +1,6 @@
 package com.doubleclick.marktinhome.core.di
 
+import com.doubleclick.data.ChatSocket
 import com.doubleclick.data.SessionRevoker
 import com.doubleclick.data.SettingsManager
 import com.doubleclick.data.createHttpClient
@@ -49,6 +50,14 @@ import com.doubleclick.domain.usecase.UploadUseCase
 import com.doubleclick.domain.usecase.UserUseCase
 import com.doubleclick.marktinhome.ui.user.screens.profile.ProfileViewModel
 import com.doubleclick.marktinhome.ui.user.screens.profile.editProfile.EditProfileViewModel
+import com.doubleclick.data.remote.ChatApiService
+import com.doubleclick.data.remote.StoryApiService
+import com.doubleclick.data.repo.ChatRepoImpl
+import com.doubleclick.data.repo.StoryRepoImpl
+import com.doubleclick.domain.repo.ChatRepo
+import com.doubleclick.domain.repo.StoryRepo
+import com.doubleclick.domain.usecase.ChatUseCase
+import com.doubleclick.domain.usecase.StoryUseCase
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
@@ -108,6 +117,14 @@ val appModule = module {
     single { SessionRevoker(get()) }
     factory { ProfileViewModel(get(), get(), get()) }
     factory { EditProfileViewModel(get(), get()) }
+    // One live socket for the app; ChatSocketLifecycle opens it while signed in and in the foreground.
+    single { ChatSocket(get()) }
+    single { ChatApiService(get()) }
+    single<ChatRepo> { ChatRepoImpl(get(), get()) }
+    single { ChatUseCase(get()) }
+    single { StoryApiService(get()) }
+    single<StoryRepo> { StoryRepoImpl(get()) }
+    single { StoryUseCase(get()) }
     // Per feature, in this order (see ResturantKMP):
     // single { XApiService(get()) }
     // single<XRepo> { XRepoImpl(get()) }

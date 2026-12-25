@@ -13,7 +13,8 @@ interface AuthRepo {
 
     suspend fun register(request: RegisterRequest, response: (RequestState<ApiBaseResponse<AuthResponse>>) -> Unit)
 
-    suspend fun logout(response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit)
+    /** [deviceToken]: this device's push token, removed with the session (null: none). */
+    suspend fun logout(deviceToken: String?, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit)
 
     suspend fun forgotPassword(request: ForgotPasswordRequest, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit)
 

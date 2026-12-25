@@ -22,8 +22,8 @@ class AuthRepoImpl(private val apiService: AuthApiService) : AuthRepo {
         response: (RequestState<ApiBaseResponse<AuthResponse>>) -> Unit
     ) = apiService.register(request, response)
 
-    override suspend fun logout(response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) =
-        apiService.logout(response)
+    override suspend fun logout(deviceToken: String?, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) =
+        apiService.logout(deviceToken, response)
 
     override suspend fun forgotPassword(
         request: ForgotPasswordRequest,

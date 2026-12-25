@@ -7,6 +7,7 @@ import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.model.auth.AuthResponse
 import com.doubleclick.domain.model.auth.ForgotPasswordRequest
 import com.doubleclick.domain.model.auth.LoginRequest
+import com.doubleclick.domain.model.auth.LogoutRequest
 import com.doubleclick.domain.model.auth.RegisterRequest
 import com.doubleclick.domain.model.auth.ResetPasswordRequest
 import io.ktor.client.HttpClient
@@ -29,9 +30,11 @@ class AuthApiService(private val client: HttpClient) {
         response(client.postApiResponseSync<RegisterRequest, ApiBaseResponse<AuthResponse>>(Constants.REGISTER, request))
     }
 
-    suspend fun logout(response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
+    suspend fun logout(deviceToken: String?, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
         response(RequestState.Loading)
-        response(client.postApiResponseSync<ApiBaseResponse<Unit?>>(Constants.LOGOUT))
+        response(
+            client.postApiResponseSync<LogoutRequest, ApiBaseResponse<Unit?>>(Constants.LOGOUT, LogoutRequest(deviceToken))
+        )
     }
 
     suspend fun forgotPassword(

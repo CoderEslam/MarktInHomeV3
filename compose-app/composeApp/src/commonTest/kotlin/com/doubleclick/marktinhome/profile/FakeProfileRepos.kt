@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome.profile
 
 import com.doubleclick.domain.ApiBaseResponse
 import com.doubleclick.domain.RequestState
+import com.doubleclick.domain.model.device.DeviceRequest
 import com.doubleclick.domain.model.upload.Upload
 import com.doubleclick.domain.model.user.UpdateMeRequest
 import com.doubleclick.domain.model.user.User
@@ -34,6 +35,11 @@ class FakeUserRepo : UserRepo {
                 )
             )
         )
+    }
+
+    override suspend fun registerDevice(request: DeviceRequest, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
+        response(RequestState.Loading)
+        response(RequestState.Success(ApiBaseResponse()))
     }
 }
 

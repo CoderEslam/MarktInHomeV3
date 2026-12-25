@@ -11,13 +11,17 @@ import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.plugins.logging.SIMPLE
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.pingInterval
 import io.ktor.client.request.header
 import io.ktor.client.request.url
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.serialization.kotlinx.KotlinxWebsocketSerializationConverter
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Whether Ktor Logging may log a call. auth requests carry passwords and their answers carry
@@ -121,5 +125,36 @@ fun json(): Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
         coerceInputValues = true
+    }
+}
+
+/**
+ * The live chat socket's client (see ChatSocket). The token goes in the handshake as
+ * `Sec-WebSocket-Protocol: bearer,<token>`, read again on every connect. A ping every 20 s keeps the
+ * connection (and the user's presence) alive and finds a dead one.
+ */
+fun clientWebSocket(settingsManager: SettingsManager): HttpClient {
+    return HttpClient() {
+        if (Constants.DEBUGMODE) {
+            install(Logging) {
+                level = LogLevel.ALL // Choose the level of detail (BODY, HEADERS, INFO, ALL)
+                logger = Logger.SIMPLE // You can also use Logger.DEFAULT or a custom logger
+                sanitizeHeader { it == HttpHeaders.SecWebSocketProtocol } // it carries the token
+            }
+        }
+        install(WebSockets) {
+            contentConverter = KotlinxWebsocketSerializationConverter(Json)
+            pingInterval = 20.seconds
+        }
+        install(DefaultRequest) {
+            val token = settingsManager.getString(Constants.TOKEN_KEY, "")
+            if (token.isNotEmpty()) {
+                header(HttpHeaders.SecWebSocketProtocol, "bearer,$token")
+            }
+            contentType(ContentType.Application.Json)
+        }
+        install(ContentNegotiation) {
+            json(com.doubleclick.data.json())
+        }
     }
 }

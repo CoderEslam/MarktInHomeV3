@@ -39,4 +39,14 @@ object Constants {
     const val CHECKOUT = "orders/checkout"
     const val MY_ORDERS = "orders/mine"
     const val INCOMING_ORDERS = "orders/incoming"
+
+    const val DEVICES = "me/devices"
+    const val CONVERSATIONS = "conversations"
+    const val UNREAD_COUNT = "conversations/unread-count"
+    const val USERS = "users"
+    const val MESSAGES = "messages"
+    const val STORIES = "stories"
+
+    /** The live chat socket: [HOST] with http -> ws (https -> wss), plus "ws". */
+    val SOCKET_URL = HOST.replaceFirst("http", "ws") + "ws"
 }

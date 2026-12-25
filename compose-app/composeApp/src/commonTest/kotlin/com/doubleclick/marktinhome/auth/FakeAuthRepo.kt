@@ -37,7 +37,7 @@ class FakeAuthRepo : AuthRepo {
     var logoutCalls = 0
     var logoutGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
-    override suspend fun logout(response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
+    override suspend fun logout(deviceToken: String?, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
         logoutCalls++
         response(RequestState.Loading)
         logoutGate?.await()
