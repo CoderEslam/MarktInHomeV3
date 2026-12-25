@@ -9,6 +9,7 @@ import com.doubleclick.domain.usecase.CatalogUseCase
 import com.doubleclick.marktinhome.BaseViewModel
 import com.doubleclick.marktinhome.core.extension.screenErrorKey
 import com.doubleclick.marktinhome.core.extension.toErrorDisplay
+import com.doubleclick.marktinhome.ui.user.screens.cart.CartBadgeUpdates
 import kotlinx.coroutines.launch
 
 private const val MAX_QUANTITY = 99
@@ -152,7 +153,10 @@ class ProductViewModel(
             try {
                 cartUseCase.add(request) { response ->
                     when (response) {
-                        is RequestState.Success -> updateState { it.copy(isAddingToCart = false, message = "added_to_cart") }
+                        is RequestState.Success -> {
+                            CartBadgeUpdates.invalidate()
+                            updateState { it.copy(isAddingToCart = false, message = "added_to_cart") }
+                        }
                         // A 422 (your own product, a color or size the product does not offer) shows its text.
                         is RequestState.Error -> updateState {
                             val display = response.toErrorDisplay(displayedFields = emptySet())

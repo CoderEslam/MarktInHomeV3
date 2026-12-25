@@ -70,7 +70,6 @@
     <string name="see_all">See all</string>
     <string name="recent_searches">Recent searches</string>
     <string name="trademarks">Brands</string>
-    <string name="cart_placeholder">Your cart will appear here</string>
     <string name="profile_placeholder">Your profile will appear here</string>
     <!-- Product lists and search -->
     <string name="products_title">Products</string>
@@ -121,4 +120,44 @@
     <string name="favorites_empty">No favorites yet. Tap the heart on a product to save it.</string>
     <string name="open_favorites">Favorites</string>
     <string name="selected">Selected</string>
+
+
+    <!-- Cart, checkout, orders -->
+    <string name="cart_title">Cart</string>
+    <string name="cart_empty">Your cart is empty</string>
+    <string name="cart_empty_hint">Add a product and it will wait for you here.</string>
+    <string name="back_to_home">Back to Home</string>
+    <string name="checkout">Checkout</string>
+    <string name="total">Total</string>
+    <plurals name="cart_items_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="cart_item_color">Color: %1$s</string>
+    <string name="cart_item_size">Size: %1$s</string>
+    <string name="remove_item">Remove %1$s</string>
+    <string name="checkout_title">Checkout</string>
+    <string name="delivery_details">Delivery details</string>
+    <string name="recipient_name">Recipient name</string>
+    <string name="phone">Phone</string>
+    <string name="alt_phone_optional">Alternative phone (optional)</string>
+    <string name="address">Address</string>
+    <string name="place_order">Place order</string>
+    <string name="location_title">Location (optional)</string>
+    <string name="use_my_location">Use my location</string>
+    <string name="clear_location">Clear location</string>
+    <string name="location_picked">Location: %1$s, %2$s</string>
+    <string name="location_hint">Tap the map or drag the pin to set the delivery point.</string>
+    <string name="location_permission_denied">Location permission was denied. You can still type the address.</string>
+    <string name="location_unavailable">Your location is not available right now.</string>
+    <string name="map_unavailable">The map is not available on this device.</string>
+    <string name="map_pin">Delivery point</string>
+    <string name="order_placed_title">Order placed</string>
+    <plurals name="order_placed_message">
+        <item quantity="one">Your order was sent to the seller.</item>
+        <item quantity="other">Your %1$d orders were sent, one to each seller.</item>
+    </plurals>
+    <string name="order_summary_line">Order #%1$d - %2$s</string>
+    <string name="view_my_orders">View my orders</string>
+    <string name="my_orders_title">My orders</string>
 </resources>

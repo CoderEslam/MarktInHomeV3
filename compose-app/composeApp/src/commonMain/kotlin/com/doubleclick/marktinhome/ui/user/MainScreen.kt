@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -38,6 +40,7 @@ import com.doubleclick.marktinhome.generated.resources.drawer_title
 import com.doubleclick.marktinhome.generated.resources.retry
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.components.RootResettableTab
+import com.doubleclick.marktinhome.ui.user.screens.cart.rememberCartItemCount
 import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
 import com.doubleclick.marktinhome.ui.user.tabs.CartTab
 import com.doubleclick.marktinhome.ui.user.tabs.GroupsTab
@@ -63,6 +66,8 @@ class MainScreen : Screen {
         val state by viewModel.state.collectAsState()
         val drawerState = rememberDrawerState(DrawerValue.Closed)
         val scope = rememberCoroutineScope()
+        // Units in the cart, shown on the Cart tab; reloads after every cart change.
+        val cartCount = rememberCartItemCount()
 
         TabNavigator(HomeTab) {
             val tabNavigator = LocalTabNavigator.current
@@ -116,10 +121,16 @@ class MainScreen : Screen {
                                             tabNavigator.current = tab
                                         },
                                         icon = {
-                                            Icon(
-                                                painter = tab.options.icon!!,
-                                                contentDescription = null
-                                            )
+                                            BadgedBox(
+                                                badge = {
+                                                    if (tab == CartTab && cartCount > 0) Badge { Text(cartCount.toString()) }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    painter = tab.options.icon!!,
+                                                    contentDescription = null
+                                                )
+                                            }
                                         },
                                         label = { Text(tab.options.title) }
                                     )

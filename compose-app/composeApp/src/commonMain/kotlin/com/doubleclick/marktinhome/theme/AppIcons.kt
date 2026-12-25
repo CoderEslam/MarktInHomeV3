@@ -7,6 +7,7 @@ import compose.icons.feathericons.Filter
 import compose.icons.feathericons.Heart
 import compose.icons.feathericons.Home
 import compose.icons.feathericons.LogOut
+import compose.icons.feathericons.MapPin
 import compose.icons.feathericons.Menu
 import compose.icons.feathericons.Minus
 import compose.icons.feathericons.Plus
@@ -16,6 +17,7 @@ import compose.icons.feathericons.Share2
 import compose.icons.feathericons.ShoppingCart
 import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.Star
+import compose.icons.feathericons.Trash2
 import compose.icons.feathericons.User
 import compose.icons.feathericons.Users
 import compose.icons.feathericons.X
@@ -40,4 +42,6 @@ internal object AppIcons {
     val Sort get() = FeatherIcons.Filter
     val Check get() = FeatherIcons.Check
     val Send get() = FeatherIcons.Send
+    val Delete get() = FeatherIcons.Trash2
+    val Location get() = FeatherIcons.MapPin
 }

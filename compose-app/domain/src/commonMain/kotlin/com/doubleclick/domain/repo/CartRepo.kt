@@ -5,7 +5,10 @@ import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.model.cart.AddToCartRequest
 import com.doubleclick.domain.model.cart.Cart
 
+/** Every call answers with the whole cart as it is now. */
 interface CartRepo {
-    // Task 7 adds the rest (get, update quantity, remove, clear).
+    suspend fun getCart(response: (RequestState<ApiBaseResponse<Cart>>) -> Unit)
     suspend fun add(request: AddToCartRequest, response: (RequestState<ApiBaseResponse<Cart>>) -> Unit)
+    suspend fun update(itemId: Long, quantity: Int, response: (RequestState<ApiBaseResponse<Cart>>) -> Unit)
+    suspend fun remove(itemId: Long, response: (RequestState<ApiBaseResponse<Cart>>) -> Unit)
 }

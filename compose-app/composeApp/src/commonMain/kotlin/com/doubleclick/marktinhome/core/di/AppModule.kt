@@ -10,7 +10,13 @@ import com.doubleclick.data.repo.AuthRepoImpl
 import com.doubleclick.domain.repo.AuthRepo
 import com.doubleclick.data.remote.CartApiService
 import com.doubleclick.data.remote.CatalogApiService
+import com.doubleclick.data.remote.OrderApiService
 import com.doubleclick.data.repo.CartRepoImpl
+import com.doubleclick.data.repo.OrderRepoImpl
+import com.doubleclick.domain.repo.OrderRepo
+import com.doubleclick.domain.usecase.OrderUseCase
+import com.doubleclick.marktinhome.ui.user.screens.cart.CartViewModel
+import com.doubleclick.marktinhome.ui.user.screens.cart.CheckoutViewModel
 import com.doubleclick.domain.repo.CartRepo
 import com.doubleclick.domain.usecase.CartUseCase
 import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesViewModel
@@ -67,6 +73,11 @@ val appModule = module {
     single { CartApiService(get()) }
     single<CartRepo> { CartRepoImpl(get()) }
     single { CartUseCase(get()) }
+    factory { CartViewModel(get()) }
+    single { OrderApiService(get()) }
+    single<OrderRepo> { OrderRepoImpl(get()) }
+    single { OrderUseCase(get()) }
+    factory { CheckoutViewModel(get(), get()) }
     factory { params -> ProductViewModel(get(), get(), params.get()) }
     factory { params -> CommentsViewModel(get(), params.get()) }
     factory { FavoritesViewModel(get()) }
