@@ -10,8 +10,10 @@ import com.doubleclick.domain.model.chat.MessagePage
 import com.doubleclick.domain.model.chat.MessageType
 import com.doubleclick.domain.model.user.User
 import com.doubleclick.domain.usecase.ChatUseCase
+import com.doubleclick.domain.usecase.UploadUseCase
 import com.doubleclick.marktinhome.TestScreenModels
 import com.doubleclick.marktinhome.core.chat.OpenChat
+import com.doubleclick.marktinhome.profile.FakeUploadRepo
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatEvent
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatState
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatViewModel
@@ -56,7 +58,7 @@ class ChatViewModelTest {
     /** A non-immediate main dispatcher, like Voyager's `screenModelScope` on a device. */
     private fun TestScope.open(opened: Boolean = true): ChatViewModel {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val vm = models.create { ChatViewModel(ChatUseCase(repo), settings, PEER) }
+        val vm = models.create { ChatViewModel(ChatUseCase(repo), UploadUseCase(FakeUploadRepo()), settings, PEER) }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         runCurrent()
         if (opened) {

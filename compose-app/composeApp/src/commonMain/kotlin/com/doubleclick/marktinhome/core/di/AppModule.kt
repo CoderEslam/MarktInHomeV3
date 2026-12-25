@@ -127,7 +127,7 @@ val appModule = module {
     single { ChatUseCase(get()) }
     factory { ConversationsViewModel(get()) }
     factory { ChatUsersViewModel(get()) }
-    factory { params -> ChatViewModel(get(), get(), params.get()) }
+    factory { params -> ChatViewModel(get(), get(), get(), params.get()) }
     single { StoryApiService(get()) }
     single<StoryRepo> { StoryRepoImpl(get()) }
     single { StoryUseCase(get()) }

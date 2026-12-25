@@ -26,17 +26,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
+import com.doubleclick.domain.model.chat.Message
 import com.doubleclick.domain.model.chat.MessageType
+import com.doubleclick.marktinhome.core.media.PlaybackState
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.chat_copy
 import com.doubleclick.marktinhome.generated.resources.chat_delete
 import com.doubleclick.marktinhome.generated.resources.chat_message_options
+import com.doubleclick.marktinhome.generated.resources.chat_open_file
+import com.doubleclick.marktinhome.generated.resources.chat_open_location
+import com.doubleclick.marktinhome.generated.resources.chat_open_photo
+import com.doubleclick.marktinhome.generated.resources.chat_play_video
 import com.doubleclick.marktinhome.generated.resources.chat_reply
 import com.doubleclick.marktinhome.generated.resources.chat_retry_send
 import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatMessageUi
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.SendState
+import com.doubleclick.marktinhome.ui.user.screens.chat.chat.parseContact
+import com.doubleclick.marktinhome.ui.user.screens.chat.chat.parseLocation
 import com.doubleclick.marktinhome.ui.user.screens.chat.formatChatTime
 import com.doubleclick.marktinhome.ui.user.screens.chat.previewText
 import org.jetbrains.compose.resources.stringResource
@@ -44,7 +52,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * One message: mine on the right in the accent color, the peer's on the left. A long press offers
  * Reply and Copy, and Delete on my own; a failed one has "Send again" under it.
- * [quotedAuthor] is the name over a reply's quote ("You" or the peer).
+ * [quotedAuthor] is the name over a reply's quote ("You" or the peer). A photo, video, PDF or location
+ * opens with a tap ([onOpen]); a voice message plays in [playback], the chat's one player.
  */
 @Composable
 fun MessageBubble(
@@ -56,12 +65,18 @@ fun MessageBubble(
     onCopy: () -> Unit,
     onDelete: () -> Unit,
     onRetry: () -> Unit,
+    playback: PlaybackState,
+    onPlayVoice: (String) -> Unit,
+    onPauseVoice: () -> Unit,
+    onOpen: (Message) -> Unit,
+    onCall: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val message = item.message
     // Only a message the server has, and not deleted, can be answered, copied or deleted.
     val hasMenu = item.sendState == SendState.SENT && !message.deleted
     val canCopy = message.type == MessageType.TEXT && !message.body.isNullOrEmpty()
+    val openLabel = openLabel(message)
     var menuOpen by remember { mutableStateOf(false) }
     val container = if (isMine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
     val content = if (isMine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
@@ -86,7 +101,8 @@ fun MessageBubble(
                         enabled = hasMenu,
                         onLongClickLabel = stringResource(Res.string.chat_message_options),
                         onLongClick = { menuOpen = true },
-                        onClick = {}
+                        onClickLabel = openLabel,
+                        onClick = { if (openLabel != null) onOpen(message) }
                     )
             ) {
                 Column(
@@ -97,11 +113,7 @@ fun MessageBubble(
                     message.replyTo?.takeIf { !message.deleted }?.let { reply ->
                         QuotedReply(authorName = quotedAuthor, preview = reply.previewText())
                     }
-                    Text(
-                        message.previewText(),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontStyle = if (message.deleted) FontStyle.Italic else FontStyle.Normal
-                    )
+                    MessageContent(message, playback, onPlayVoice, onPauseVoice, onCall)
                     Row(
                         Modifier.align(Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
@@ -144,5 +156,45 @@ fun MessageBubble(
                 Text(stringResource(Res.string.chat_retry_send), modifier = Modifier.padding(start = Dimens.spaceXs))
             }
         }
+    }
+}
+
+/** What the message shows: the text, or its photo, video, voice, PDF, contact or location. */
+@Composable
+private fun MessageContent(
+    message: Message,
+    playback: PlaybackState,
+    onPlayVoice: (String) -> Unit,
+    onPauseVoice: () -> Unit,
+    onCall: (String) -> Unit
+) {
+    if (!message.deleted) {
+        when (message.type) {
+            MessageType.IMAGE -> return ImageBubble(message.mediaUrl)
+            MessageType.VIDEO -> return VideoBubble(message.mediaUrl)
+            MessageType.VOICE -> return VoiceBubble(message.mediaUrl, playback, onPlayVoice, onPauseVoice)
+            MessageType.FILE -> return FileBubble(message.previewText(), uploading = message.mediaUrl == null)
+            MessageType.CONTACT -> parseContact(message.body)?.let { return ContactBubble(it, onCall) }
+            MessageType.LOCATION -> parseLocation(message.body)?.let { return LocationBubble(it) }
+            else -> Unit
+        }
+    }
+    Text(
+        message.previewText(),
+        style = MaterialTheme.typography.bodyLarge,
+        fontStyle = if (message.deleted) FontStyle.Italic else FontStyle.Normal
+    )
+}
+
+/** What a tap on the bubble does, said for accessibility; null when a tap does nothing. */
+@Composable
+private fun openLabel(message: Message): String? {
+    if (message.deleted) return null
+    return when (message.type) {
+        MessageType.IMAGE -> message.mediaUrl?.let { stringResource(Res.string.chat_open_photo) }
+        MessageType.VIDEO -> message.mediaUrl?.let { stringResource(Res.string.chat_play_video) }
+        MessageType.FILE -> message.mediaUrl?.let { stringResource(Res.string.chat_open_file, message.previewText()) }
+        MessageType.LOCATION -> parseLocation(message.body)?.let { stringResource(Res.string.chat_open_location) }
+        else -> null
     }
 }

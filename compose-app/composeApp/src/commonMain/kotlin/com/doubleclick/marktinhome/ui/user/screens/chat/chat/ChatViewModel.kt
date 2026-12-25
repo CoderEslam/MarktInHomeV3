@@ -4,15 +4,18 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import com.doubleclick.data.SettingsManager
 import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.model.chat.ChatSocketEvent
+import com.doubleclick.domain.model.chat.ContactCard
 import com.doubleclick.domain.model.chat.Message
 import com.doubleclick.domain.model.chat.MessagePage
 import com.doubleclick.domain.model.chat.MessageReply
 import com.doubleclick.domain.model.chat.MessageType
 import com.doubleclick.domain.model.chat.SendMessageRequest
 import com.doubleclick.domain.usecase.ChatUseCase
+import com.doubleclick.domain.usecase.UploadUseCase
 import com.doubleclick.marktinhome.BaseViewModel
 import com.doubleclick.marktinhome.core.chat.OpenChat
 import com.doubleclick.marktinhome.core.extension.screenErrorKey
+import com.doubleclick.marktinhome.core.extension.toErrorDisplay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -22,10 +25,12 @@ import kotlin.uuid.Uuid
 
 /**
  * The chat with [userId]: the history (newest page first, older pages on demand), kept live by the
- * socket, and sending with a pending bubble that a failed send keeps for Retry.
+ * socket, and sending with a pending bubble that a failed send keeps for Retry (a photo, video, voice
+ * message or PDF is uploaded first).
  */
 class ChatViewModel(
     private val chatUseCase: ChatUseCase,
+    private val uploadUseCase: UploadUseCase,
     settingsManager: SettingsManager,
     private val userId: Long
 ) : BaseViewModel<ChatState, ChatEvent>(ChatState(myId = settingsManager.getUser().id)) {
@@ -34,6 +39,10 @@ class ChatViewModel(
     // request again, so the server keeps it as one message.
     private val pending = mutableMapOf<String, SendMessageRequest>()
     private val sending = mutableSetOf<String>()
+
+    // Every file not uploaded yet (or whose upload failed, for Retry), by localKey. Once uploaded it
+    // moves to [pending] with its URL, so Retry after a failed send does not upload it again.
+    private val uploads = mutableMapOf<String, PendingUpload>()
 
     private var started = false
     private var historyLoaded = false
@@ -62,7 +71,11 @@ class ChatViewModel(
         when (event) {
             is ChatEvent.InputChanged -> onInput(event.text)
             ChatEvent.SendText -> sendText()
-            is ChatEvent.Retry -> deliver(event.localKey)
+            is ChatEvent.SendImage -> sendMedia(event.image.bytes, event.image.fileName, event.image.mimeType, MessageType.IMAGE)
+            is ChatEvent.SendFile -> sendMedia(event.file.bytes, event.file.fileName, event.file.mimeType, event.type)
+            is ChatEvent.SendContact -> sendContact(event.card)
+            is ChatEvent.SendLocation -> sendNow(MessageType.LOCATION, locationBody(event.lat, event.lng))
+            is ChatEvent.Retry -> if (event.localKey in uploads) upload(event.localKey) else deliver(event.localKey)
             ChatEvent.LoadOlder -> loadOlder()
             is ChatEvent.ReplyTo -> updateState { it.copy(replyTo = event.message) }
             ChatEvent.CancelReply -> updateState { it.copy(replyTo = null) }
@@ -71,6 +84,7 @@ class ChatViewModel(
             ChatEvent.Closed -> close()
             ChatEvent.Reload -> load()
             ChatEvent.ClearMessage -> updateState { it.copy(message = "") }
+            is ChatEvent.ShowMessage -> updateState { it.copy(message = event.key) }
         }
     }
 
@@ -228,10 +242,30 @@ class ChatViewModel(
         send(SendMessageRequest(type = MessageType.TEXT, body = body, replyToId = replyTo?.id, clientId = newClientId()), replyTo)
     }
 
+    /** A CONTACT or LOCATION message: nothing to upload, so it is sent at once. */
+    private fun sendNow(type: MessageType, body: String) {
+        val replyTo = currentState.replyTo
+        updateState { it.copy(replyTo = null) }
+        send(SendMessageRequest(type = type, body = body, replyToId = replyTo?.id, clientId = newClientId()), replyTo)
+    }
+
+    private fun sendContact(card: ContactCard) {
+        val body = contactBody(card)
+        if (body == null) updateState { it.copy(message = "chat_contact_no_phone") }
+        else sendNow(MessageType.CONTACT, body)
+    }
+
     /** Shows [request] at once as a pending bubble and sends it (every kind of message goes through here). */
     private fun send(request: SendMessageRequest, replyTo: Message?) {
         val localKey = request.clientId ?: return
         pending[localKey] = request
+        showPending(request, replyTo)
+        deliver(localKey)
+    }
+
+    /** Adds the pending bubble of [request] (its localKey is the clientId) under the others. */
+    private fun showPending(request: SendMessageRequest, replyTo: Message?) {
+        val localKey = request.clientId ?: return
         val bubble = Message(
             senderId = currentState.myId,
             type = request.type,
@@ -242,7 +276,69 @@ class ChatViewModel(
             clientId = localKey
         )
         updateState { it.copy(items = it.items + ChatMessageUi(bubble, SendState.SENDING, localKey)) }
-        deliver(localKey)
+    }
+
+    /**
+     * An IMAGE, VIDEO, VOICE or FILE message: checked against the backend's limits first, shown as
+     * "Uploading…", uploaded, then sent with the uploaded URL (a FILE with its name as the body).
+     */
+    private fun sendMedia(bytes: ByteArray, fileName: String, mimeType: String, type: MessageType) {
+        mediaProblem(type, mimeType, bytes.size)?.let { key ->
+            updateState { it.copy(message = key) }
+            return
+        }
+        val replyTo = currentState.replyTo
+        updateState { it.copy(replyTo = null) }
+        val request = SendMessageRequest(
+            type = type,
+            body = if (type == MessageType.FILE) fileBody(fileName) else null,
+            replyToId = replyTo?.id,
+            clientId = newClientId()
+        )
+        val localKey = request.clientId ?: return
+        uploads[localKey] = PendingUpload(bytes, fileName, mimeType, request)
+        showPending(request, replyTo)
+        upload(localKey)
+    }
+
+    /** Uploads the file of [localKey], then sends it; a failed upload leaves the bubble FAILED, for Retry. */
+    private fun upload(localKey: String) {
+        val file = uploads[localKey] ?: return
+        if (!sending.add(localKey)) return
+        setSendState(localKey, SendState.SENDING)
+        screenModelScope.launch {
+            var url: String? = null
+            try {
+                uploadUseCase.upload(file.bytes, file.fileName, file.mimeType) { response ->
+                    when (response) {
+                        is RequestState.Success -> url = response.data.data?.url?.takeIf { it.isNotEmpty() }
+                        // A 422 on `file` (too large, wrong type) has no field here: its text is the message.
+                        is RequestState.Error -> updateState {
+                            it.copy(message = response.toErrorDisplay(displayedFields = emptySet()).message.screenErrorKey())
+                        }
+                        else -> Unit
+                    }
+                }
+            } finally {
+                sending.remove(localKey)
+            }
+            val uploaded = url
+            if (uploaded == null) {
+                setSendState(localKey, SendState.FAILED)
+                return@launch
+            }
+            // The bytes are not needed any more: from here on Retry only sends again.
+            uploads.remove(localKey)
+            pending[localKey] = file.request.copy(mediaUrl = uploaded)
+            updateState {
+                it.copy(items = it.items.map { item ->
+                    if (item.localKey == localKey && item.sendState != SendState.SENT) {
+                        item.copy(message = item.message.copy(mediaUrl = uploaded))
+                    } else item
+                })
+            }
+            deliver(localKey)
+        }
     }
 
     /** Sends the pending request of [localKey]; a failure leaves the bubble FAILED, for Retry. */
@@ -357,6 +453,14 @@ class ChatViewModel(
 
     @OptIn(ExperimentalUuidApi::class)
     private fun newClientId(): String = Uuid.random().toString()
+
+    /** A picked or recorded file and the message it becomes once uploaded. */
+    private class PendingUpload(
+        val bytes: ByteArray,
+        val fileName: String,
+        val mimeType: String,
+        val request: SendMessageRequest
+    )
 
     companion object {
         const val TYPING_THROTTLE_MS = 3_000L

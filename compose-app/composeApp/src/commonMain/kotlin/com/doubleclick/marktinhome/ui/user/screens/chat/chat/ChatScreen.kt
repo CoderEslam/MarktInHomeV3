@@ -29,6 +29,9 @@ import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.doubleclick.domain.model.chat.Message
+import com.doubleclick.domain.model.chat.MessageType
+import com.doubleclick.marktinhome.core.media.ExternalTarget
+import com.doubleclick.marktinhome.core.media.rememberMediaPlayer
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.chat_empty
@@ -42,10 +45,12 @@ import com.doubleclick.marktinhome.ui.components.LoadMoreWhenNearEnd
 import com.doubleclick.marktinhome.ui.components.LoadingView
 import com.doubleclick.marktinhome.ui.components.MessageSnackbar
 import com.doubleclick.marktinhome.ui.components.PagingFooter
+import com.doubleclick.marktinhome.ui.user.screens.chat.chat.components.AttachSheet
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.components.ChatHeader
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.components.ChatInput
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.components.DateDivider
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.components.DeleteMessageDialog
+import com.doubleclick.marktinhome.ui.user.screens.chat.chat.components.LocatingBar
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.components.MessageBubble
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.components.ReplyBar
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.components.chatDay
@@ -66,6 +71,16 @@ class ChatScreen(val userId: Long) : Screen {
         val clipboard = LocalClipboard.current
         val scope = rememberCoroutineScope()
         var deleting by remember { mutableStateOf<Message?>(null) }
+        val player = rememberMediaPlayer()
+        val playback by player.state.collectAsState()
+        val media = rememberChatMedia(
+            onEvent = viewModel::onEvent,
+            onOpen = { screen ->
+                // The voice message stops: one thing plays at a time.
+                player.pause()
+                navigator.push(screen)
+            }
+        )
 
         ChatOpenEffect(onOpened = { viewModel.onEvent(ChatEvent.Opened) }, onClosed = { viewModel.onEvent(ChatEvent.Closed) })
         // The list is reversed, so its end is the top: older messages load as it comes into view.
@@ -120,7 +135,12 @@ class ChatScreen(val userId: Long) : Screen {
                                             scope.launch { clipboard.setClipEntry(plainTextClipEntry(message.body.orEmpty())) }
                                         },
                                         onDelete = { deleting = message },
-                                        onRetry = { viewModel.onEvent(ChatEvent.Retry(row.item.localKey)) }
+                                        onRetry = { viewModel.onEvent(ChatEvent.Retry(row.item.localKey)) },
+                                        playback = playback,
+                                        onPlayVoice = player::play,
+                                        onPauseVoice = player::pause,
+                                        onOpen = media::open,
+                                        onCall = { media.external(ExternalTarget.Dial(it)) }
                                     )
                                 }
                             }
@@ -152,11 +172,19 @@ class ChatScreen(val userId: Long) : Screen {
                     onCancel = { viewModel.onEvent(ChatEvent.CancelReply) }
                 )
             }
+            if (media.locating) LocatingBar()
             ChatInput(
                 value = state.input,
                 onValueChange = { viewModel.onEvent(ChatEvent.InputChanged(it)) },
-                onSend = { viewModel.onEvent(ChatEvent.SendText) }
+                onSend = { viewModel.onEvent(ChatEvent.SendText) },
+                onAttach = { media.attaching = true },
+                onVoice = { viewModel.onEvent(ChatEvent.SendFile(it, MessageType.VOICE)) },
+                onMessage = { viewModel.onEvent(ChatEvent.ShowMessage(it)) }
             )
+        }
+
+        if (media.attaching) {
+            AttachSheet(onPick = media::attach, onDismiss = { media.attaching = false })
         }
 
         deleting?.let { message ->

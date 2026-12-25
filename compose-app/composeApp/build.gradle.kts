@@ -40,6 +40,10 @@ kotlin {
             implementation(libs.maps.compose)
             implementation(libs.play.services.maps)
             implementation(libs.play.services.location)
+            // Chat media: playback, and a video's first frame as its thumbnail.
+            implementation(libs.media3.exoplayer)
+            implementation(libs.media3.ui)
+            implementation(libs.coil.video)
         }
 
         iosMain.dependencies {

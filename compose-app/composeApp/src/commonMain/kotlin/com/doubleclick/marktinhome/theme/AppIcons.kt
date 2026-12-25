@@ -10,16 +10,23 @@ import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Copy
 import compose.icons.feathericons.CornerUpLeft
 import compose.icons.feathericons.Edit2
+import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Filter
 import compose.icons.feathericons.Heart
 import compose.icons.feathericons.Home
+import compose.icons.feathericons.Image
 import compose.icons.feathericons.Inbox
 import compose.icons.feathericons.LogOut
 import compose.icons.feathericons.MapPin
 import compose.icons.feathericons.MessageCircle
 import compose.icons.feathericons.Menu
+import compose.icons.feathericons.Mic
 import compose.icons.feathericons.Minus
 import compose.icons.feathericons.Package
+import compose.icons.feathericons.Paperclip
+import compose.icons.feathericons.Pause
+import compose.icons.feathericons.Phone
+import compose.icons.feathericons.Play
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.RotateCw
 import compose.icons.feathericons.Search
@@ -31,6 +38,7 @@ import compose.icons.feathericons.Star
 import compose.icons.feathericons.Trash2
 import compose.icons.feathericons.User
 import compose.icons.feathericons.Users
+import compose.icons.feathericons.Video
 import compose.icons.feathericons.X
 
 /** One place to pick icons (Feather set, as in ResturantKMP). */
@@ -67,4 +75,12 @@ internal object AppIcons {
     val Sending get() = FeatherIcons.Clock
     val NotSent get() = FeatherIcons.AlertCircle
     val Resend get() = FeatherIcons.RotateCw
+    val Attach get() = FeatherIcons.Paperclip
+    val Mic get() = FeatherIcons.Mic
+    val Play get() = FeatherIcons.Play
+    val Pause get() = FeatherIcons.Pause
+    val File get() = FeatherIcons.FileText
+    val Phone get() = FeatherIcons.Phone
+    val Photo get() = FeatherIcons.Image
+    val Video get() = FeatherIcons.Video
 }

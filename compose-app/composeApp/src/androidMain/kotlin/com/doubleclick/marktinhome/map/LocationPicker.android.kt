@@ -177,14 +177,9 @@ private fun PickerMap(location: LatLng?, onLocationChange: (LatLng?) -> Unit, mo
     }
 }
 
-private fun Double.toCoordinate(): String {
-    val micro = kotlin.math.round(this * 1_000_000).toLong()
-    val sign = if (micro < 0) "-" else ""
-    val abs = kotlin.math.abs(micro)
-    return "$sign${abs / 1_000_000}.${(abs % 1_000_000).toString().padStart(6, '0')}"
-}
+private fun Double.toCoordinate(): String = formatCoordinate(this)
 
-private fun hasLocationPermission(context: Context): Boolean =
+internal fun hasLocationPermission(context: Context): Boolean =
     listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).any {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
@@ -196,7 +191,7 @@ private val LOOKUP_TIMEOUT = 15.seconds
 
 /** A fresh fix from the fused provider, else the last known one; `null` when there is none. */
 @SuppressLint("MissingPermission")
-private suspend fun currentPoint(context: Context): LatLng? {
+internal suspend fun currentPoint(context: Context): LatLng? {
     if (!hasLocationPermission(context)) return null
     val client = LocationServices.getFusedLocationProviderClient(context)
     return try {
