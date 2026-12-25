@@ -1,0 +1,127 @@
+package com.doubleclick.marktinhome.auth;
+
+import com.doubleclick.marktinhome.support.ApiTestBase;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.http.MediaType;
+
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class AuthIT extends ApiTestBase {
+
+    @MockitoBean
+    ResetCodeSender sender;
+
+    private String body(String email, String password) {
+        return "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
+    }
+
+    @Test
+    void registerReturnsTokenAndUser() throws Exception {
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"A\",\"email\":\"A@X.com \",\"password\":\"password123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.data.expiresIn").value(7776000))
+                .andExpect(jsonPath("$.data.user.email").value("a@x.com"))
+                .andExpect(jsonPath("$.data.user.role").value("USER"));
+    }
+
+    @Test
+    void duplicateEmailIs422() throws Exception {
+        register("a@x.com");
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"A\",\"email\":\"A@x.com\",\"password\":\"password123\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.email[0]").value("This email is already registered."));
+    }
+
+    @Test
+    void loginWrongPasswordIs401WithMessage() throws Exception {
+        register("a@x.com");
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("a@x.com", "wrongpass1")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value("error"))
+                .andExpect(jsonPath("$.message").value("Email or password is incorrect."));
+    }
+
+    @Test
+    void meNeedsToken() throws Exception {
+        mvc.perform(get("/api/v1/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value("error"));
+    }
+
+    @Test
+    void revokedTokenGets401Envelope() throws Exception {
+        register("a@x.com");
+        String token = json.readTree(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("a@x.com", "password123")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .get("data").get("accessToken").asString();
+        mvc.perform(post("/api/v1/auth/logout").with(auth(token))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").doesNotExist());
+        mvc.perform(get("/api/v1/me").with(auth(token)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("Please sign in again."));
+    }
+
+    @Test
+    void updateMeChangesProfile() throws Exception {
+        String token = register("a@x.com");
+        mvc.perform(put("/api/v1/me").with(auth(token)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"New Name\",\"phone\":\"0100\",\"address\":\"Cairo\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("New Name"));
+        mvc.perform(get("/api/v1/me").with(auth(token)))
+                .andExpect(jsonPath("$.data.name").value("New Name"))
+                .andExpect(jsonPath("$.data.phone").value("0100"))
+                .andExpect(jsonPath("$.data.address").value("Cairo"));
+    }
+
+    @Test
+    void resetPasswordFlow() throws Exception {
+        String oldToken = register("a@x.com");
+        mvc.perform(post("/api/v1/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@x.com\"}"))
+                .andExpect(status().isOk());
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(sender).send(eq("a@x.com"), code.capture());
+
+        String reset = "{\"email\":\"a@x.com\",\"code\":\"" + code.getValue() + "\",\"password\":\"newpassword1\"}";
+        mvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(reset))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/me").with(auth(oldToken))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("a@x.com", "newpassword1")))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(reset))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.code[0]").value("The code is invalid or has expired."));
+    }
+
+    @Test
+    void forgotPasswordForUnknownEmailStill200() throws Exception {
+        mvc.perform(post("/api/v1/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"nobody@x.com\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void adminEmailGetsAdminRole() throws Exception {
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"B\",\"email\":\"Boss@x.com\",\"password\":\"password123\"}"))
+                .andExpect(jsonPath("$.data.user.role").value("ADMIN"));
+    }
+}

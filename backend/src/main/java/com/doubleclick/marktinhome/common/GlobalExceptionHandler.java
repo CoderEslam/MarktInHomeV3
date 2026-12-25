@@ -10,6 +10,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -38,6 +40,11 @@ public class GlobalExceptionHandler {
         e.getBindingResult().getGlobalErrors().forEach(ge ->
                 errors.computeIfAbsent(ge.getObjectName(), k -> new ArrayList<>()).add(ge.getDefaultMessage()));
         return unprocessable("The given data was invalid", Map.of("errors", errors));
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    ResponseEntity<ApiResponse<Object>> handleUnknownRoute(Exception e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error("Not found.", null));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

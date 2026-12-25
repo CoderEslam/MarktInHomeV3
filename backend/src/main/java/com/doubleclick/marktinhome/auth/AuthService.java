@@ -1,0 +1,129 @@
+package com.doubleclick.marktinhome.auth;
+
+import com.doubleclick.marktinhome.auth.dto.*;
+import com.doubleclick.marktinhome.common.ApiException;
+import com.doubleclick.marktinhome.security.TokenService;
+import com.doubleclick.marktinhome.user.Role;
+import com.doubleclick.marktinhome.user.User;
+import com.doubleclick.marktinhome.user.UserDto;
+import com.doubleclick.marktinhome.user.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+public class AuthService {
+
+    private static final long EXPIRES_IN = TokenService.LIFETIME.toSeconds();
+    private static final Duration CODE_LIFETIME = Duration.ofMinutes(15);
+    private static final String BAD_CODE = "The code is invalid or has expired.";
+
+    private final UserRepository users;
+    private final PasswordResetCodeRepository codes;
+    private final TokenService tokens;
+    private final PasswordEncoder encoder;
+    private final ResetCodeSender sender;
+    private final Set<String> adminEmails;
+    private final SecureRandom random = new SecureRandom();
+
+    public AuthService(UserRepository users, PasswordResetCodeRepository codes, TokenService tokens,
+                       PasswordEncoder encoder, ResetCodeSender sender,
+                       @Value("${app.admin-emails:}") String adminEmails) {
+        this.users = users;
+        this.codes = codes;
+        this.tokens = tokens;
+        this.encoder = encoder;
+        this.sender = sender;
+        this.adminEmails = Arrays.stream(adminEmails.split(","))
+                .map(s -> s.trim().toLowerCase(Locale.ROOT)).filter(s -> !s.isEmpty())
+                .collect(Collectors.toSet());
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    @Transactional
+    public void promoteConfiguredAdmins() {
+        if (adminEmails.isEmpty()) {
+            return;
+        }
+        users.findNonAdminsByLowerEmails(List.copyOf(adminEmails)).forEach(u -> u.setRole(Role.ADMIN));
+    }
+
+    @Transactional
+    public AuthResponse register(RegisterRequest req) {
+        String email = normalize(req.email());
+        if (users.findByEmailIgnoreCase(email).isPresent()) {
+            throw duplicate();
+        }
+        User u = new User();
+        u.setName(req.name().trim());
+        u.setEmail(email);
+        u.setPhone(req.phone());
+        u.setPasswordHash(encoder.encode(req.password()));
+        u.setRole(adminEmails.contains(email) ? Role.ADMIN : Role.USER);
+        try {
+            u = users.saveAndFlush(u);
+        } catch (DataIntegrityViolationException e) {
+            throw duplicate();
+        }
+        return respond(u, null);
+    }
+
+    @Transactional
+    public AuthResponse login(LoginRequest req) {
+        User u = users.findByEmailIgnoreCase(normalize(req.email())).orElse(null);
+        if (u == null || u.getPasswordHash() == null || !encoder.matches(req.password(), u.getPasswordHash())) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Email or password is incorrect.");
+        }
+        return respond(u, req.deviceName());
+    }
+
+    @Transactional
+    public void forgotPassword(String rawEmail) {
+        String email = normalize(rawEmail);
+        users.findByEmailIgnoreCase(email).ifPresent(u -> {
+            String code = String.format("%06d", random.nextInt(1_000_000));
+            codes.save(new PasswordResetCode(u.getId(), encoder.encode(code), Instant.now().plus(CODE_LIFETIME)));
+            sender.send(email, code);
+        });
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest req) {
+        User u = users.findByEmailIgnoreCase(normalize(req.email()))
+                .orElseThrow(() -> ApiException.unprocessable("code", BAD_CODE));
+        Instant now = Instant.now();
+        PasswordResetCode match = codes.findByUserIdAndUsedAtIsNull(u.getId()).stream()
+                .filter(c -> c.getExpiresAt().isAfter(now) && encoder.matches(req.code(), c.getCodeHash()))
+                .findFirst()
+                .orElseThrow(() -> ApiException.unprocessable("code", BAD_CODE));
+        match.setUsedAt(now);
+        u.setPasswordHash(encoder.encode(req.password()));
+        tokens.revokeAll(u.getId());
+    }
+
+    private AuthResponse respond(User u, String deviceName) {
+        return new AuthResponse(tokens.issue(u, deviceName), "Bearer", EXPIRES_IN, UserDto.of(u));
+    }
+
+    private static ApiException duplicate() {
+        return ApiException.unprocessable("email", "This email is already registered.");
+    }
+
+    private static String normalize(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+}

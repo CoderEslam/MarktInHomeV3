@@ -9,7 +9,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
 import java.util.List;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -36,5 +41,22 @@ public abstract class ApiTestBase {
             String list = String.join(", ", tables.stream().map(t -> "\"" + t + "\"").toList());
             jdbc.execute("TRUNCATE " + list + " RESTART IDENTITY CASCADE");
         }
+    }
+
+    /** Registers a user (name "Test User", password "password123") and returns the bearer token. */
+    protected String register(String email) throws Exception {
+        String body = json.writeValueAsString(java.util.Map.of(
+                "name", "Test User", "email", email, "password", "password123"));
+        String res = mvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(res).get("data").get("accessToken").asString();
+    }
+
+    protected RequestPostProcessor auth(String token) {
+        return request -> {
+            request.addHeader("Authorization", "Bearer " + token);
+            return request;
+        };
     }
 }

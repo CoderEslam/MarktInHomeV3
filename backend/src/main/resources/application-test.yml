@@ -2,3 +2,4 @@ app:
   embedded-db:
     port: 0
     data-dir: ""
+  admin-emails: boss@x.com
