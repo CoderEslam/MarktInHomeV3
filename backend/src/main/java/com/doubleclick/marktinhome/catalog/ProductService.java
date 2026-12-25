@@ -86,7 +86,7 @@ public class ProductService {
     }
 
     /** Summaries in the order of the given ids; first images come from a single IN query. */
-    List<ProductSummaryDto> summaries(List<Long> orderedIds) {
+    public List<ProductSummaryDto> summaries(List<Long> orderedIds) {
         if (orderedIds.isEmpty()) {
             return List.of();
         }
@@ -95,7 +95,7 @@ public class ProductService {
         return summariesOf(orderedIds.stream().map(byId::get).filter(Objects::nonNull).toList());
     }
 
-    List<ProductSummaryDto> summariesOf(List<Product> list) {
+    public List<ProductSummaryDto> summariesOf(List<Product> list) {
         if (list.isEmpty()) {
             return List.of();
         }
