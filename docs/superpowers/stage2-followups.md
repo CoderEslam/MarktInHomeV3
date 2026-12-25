@@ -98,7 +98,7 @@ Added to the "before any deployment" list (not changed):
 
 **Owner decision still open:** the local backend listens on every network interface, and the seeded admin account has a known password (`password123`). Anyone on the same Wi-Fi could reach it if Windows Firewall allows Java. Binding it to this PC only (`server.address: 127.0.0.1` in `application-dev.yml`) keeps the emulator and USB phones working, but stops access over Wi-Fi by IP address.
 
-## App (done: commits ee5e7a9..285901d, 303 tests passing)
+## App (done: commits ee5e7a9..8a8267c, 306 tests passing)
 
 Six tasks: the chat data layer and live connection; the chat list, people search and entry points; the chat screen; media messages; stories; push notifications. Then a whole-app review and one fix wave. The app is Kotlin Compose Multiplatform, built on the owner's eslam-skill patterns (stage 1 code and ResturantKMP were the reference for every task and every review).
 
@@ -132,8 +132,12 @@ Six tasks: the chat data layer and live connection; the chat list, people search
 - Notification taps: a malformed intent can't crash the app; reopening from Recents doesn't replay a tap; background notifications hide message text on the lock screen (new installs).
 - Accessibility: the Home messages button and the avatar letter are read correctly.
 
+### Fixed after the fix wave, at the owner's request (8a8267c)
+- **`MyOrdersScreen` could be open twice** (from "View my orders" after checkout in the Cart tab, and from Profile) and was missed by the unique-key fix, so closing one copy left the other dead. Both orders lists now have their own key, and a notification tap still reuses an orders list that is already open. Checked on the Realme: after closing the checkout copy, the Profile copy refreshed and showed the new order.
+
+Final verification on 8a8267c, run by the controller with `--rerun-tasks`: app 306 tests, 0 failures; backend 164 tests, 0 failures.
+
 ### Still open after the fix wave
-- **Important: `MyOrdersScreen` can be open twice** (from "View my orders" after checkout in the Cart tab, and from Profile) and was missed by the unique-key fix. Closing one copy leaves the other dead: it stops refreshing until it is reopened. The fix is two lines: give it a unique key, and match the orders lists by class in `opensSameAs`.
 - **Minor: "back to Home" is inconsistent.** The drawer and the empty cart's "back to home" button switch to Home without resetting it, so the category list or Home opens on top of whatever Home was left on. A notification tap also opens on top of the current Home stack; that one is intended.
 - Minor: a send could in theory be cancelled before it starts (a one-frame window); a send that fails after the chat was left fails silently; the 30-second "stable connection" rule in the reconnect logic has no test; `ChatSocketTest` doesn't close its test clients.
 - Minor: the lock-screen setting reaches existing installs only after a reinstall.
@@ -155,7 +159,7 @@ Six tasks: the chat data layer and live connection; the chat list, people search
 
 ### Things that happened during the build
 - **The backend went down twice.** First the system stopped it because the PC ran critically low on memory. Then a cleanup command I had told a builder to run (`gradlew --stop`) stopped its process. It now runs as a standalone jar, which builds can't stop.
-- **Test data left in the local dev database:** extra conversations from tests ("Fix Wave", "Admin", `media-a`/`media-b@test.local`), order #108 (pending, from a test account to Seller), and one unrevoked test sign-in token for the seller. Deleting `backend/data/pg` resets the whole dev database.
+- **Test data left in the local dev database:** extra conversations from tests ("Fix Wave", "Admin", `media-a`/`media-b@test.local`), orders #108 and #109 (pending, to Seller), and one unrevoked test sign-in token for the seller. Deleting `backend/data/pg` resets the whole dev database.
 - **The Samsung asked to save the test login in Samsung Pass;** it was declined (Cancel).
 - **The Realme's clock runs one hour ahead** of real Cairo time, so times in the app look one hour behind the phone's clock. The app's conversion is right.
 
