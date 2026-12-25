@@ -64,12 +64,16 @@ class CheckoutViewModel(
                                 updateState { it.copy(placedOrders = orders) }
                             }
                         }
-                        is RequestState.Error -> updateState {
-                            val display = response.toErrorDisplay(FORM_FIELDS)
-                            it.copy(
-                                message = display.message.takeIf { m -> m.isNotEmpty() }?.screenErrorKey().orEmpty(),
-                                fieldErrors = display.fieldErrors
-                            )
+                        is RequestState.Error -> {
+                            // "Your cart is empty." (422): the badge still shows items that are gone.
+                            if ("cart" in response.fieldErrors) CartBadgeUpdates.invalidate()
+                            updateState {
+                                val display = response.toErrorDisplay(FORM_FIELDS)
+                                it.copy(
+                                    message = display.message.takeIf { m -> m.isNotEmpty() }?.screenErrorKey().orEmpty(),
+                                    fieldErrors = display.fieldErrors
+                                )
+                            }
                         }
                         else -> Unit
                     }

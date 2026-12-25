@@ -39,7 +39,7 @@ kotlin {
             dependencies {
                 implementation(project(":domain"))
                 implementation(libs.kotlinx.coroutines.core)
-                implementation(compose.runtime)
+                implementation(libs.compose.runtime)
                 implementation(libs.kotlinx.atomicfu)
                 implementation(libs.multiplatform.settings)
                 implementation(libs.multiplatform.settings.coroutines)

@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Revokes a session token on the server when the user logs out. */
 fun interface TokenRevoker {
@@ -29,10 +30,14 @@ class SessionRevoker(private val client: HttpClient) : TokenRevoker {
     override fun revoke(token: String) {
         if (token.isBlank()) return
         scope.launch {
-            runCatching {
+            try {
                 client.post(Constants.LOGOUT) {
                     headers { set(HttpHeaders.Authorization, "Bearer $token") }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline or already revoked: nothing to do.
             }
         }
     }

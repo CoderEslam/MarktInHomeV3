@@ -2,7 +2,7 @@ package com.doubleclick.marktinhome.ui.user.screens.products
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,7 +72,7 @@ fun Screen.CategoryProductsScreen(
                 val tabs = listOf<Long?>(null) + category.children.map { it.id }
                 val tab = selectedTab.coerceIn(0, tabs.lastIndex)
                 if (category.children.isNotEmpty()) {
-                    ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
+                    PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
                         tabs.forEachIndexed { index, childId ->
                             Tab(
                                 selected = index == tab,

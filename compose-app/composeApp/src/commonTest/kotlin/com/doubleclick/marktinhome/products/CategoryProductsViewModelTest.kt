@@ -56,7 +56,7 @@ class CategoryProductsViewModelTest {
 
     @Test
     fun anUnknownCategoryIsAnError() = runTest {
-        val vm = open(-1)
+        val vm = open(999)
         assertNull(vm.state.value.category)
         assertEquals("server_error_or_internet_connection_problem", vm.state.value.error)
     }

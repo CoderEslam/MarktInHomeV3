@@ -10,6 +10,7 @@ import com.doubleclick.domain.model.catalog.ProductSummary
 import com.doubleclick.domain.usecase.CartUseCase
 import com.doubleclick.marktinhome.TestScreenModels
 import com.doubleclick.marktinhome.product.FakeCartRepo
+import com.doubleclick.marktinhome.ui.user.screens.cart.CartBadgeUpdates
 import com.doubleclick.marktinhome.ui.user.screens.cart.CartEvent
 import com.doubleclick.marktinhome.ui.user.screens.cart.CartViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -61,7 +62,7 @@ class CartViewModelTest {
     private fun TestScope.open(): CartViewModel {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val vm = models.create { CartViewModel(CartUseCase(repo)) }
-        (backgroundScope as CoroutineScope).launch { vm.state.collect {} }
+        backgroundScope.launch { vm.state.collect {} }
         runCurrent()
         return vm
     }
@@ -79,6 +80,22 @@ class CartViewModelTest {
         assertFalse(vm.state.value.isLoading)
         assertEquals(2, vm.state.value.cart.items.size)
         assertEquals(30.0, vm.state.value.cart.total)
+    }
+
+    @Test
+    fun everyAnsweredLoadReloadsTheBadge() = runTest {
+        repo.getResult = ok(cart(item(1, 2)))
+        val start = CartBadgeUpdates.changes.value
+        val vm = open()
+        assertEquals(start + 1, CartBadgeUpdates.changes.value)
+
+        vm.onEvent(CartEvent.Refresh)
+        runCurrent()
+        assertEquals(start + 2, CartBadgeUpdates.changes.value)
+
+        vm.onEvent(CartEvent.Resume)
+        runCurrent()
+        assertEquals(start + 3, CartBadgeUpdates.changes.value)
     }
 
     @Test

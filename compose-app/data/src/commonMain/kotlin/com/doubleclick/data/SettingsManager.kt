@@ -163,7 +163,7 @@ class SettingsManager(private val settings: Settings) {
                 this
             ) else this
         } catch (e: Exception) {
-            println(e.message)
+            // Never print the message: a decode error can echo the JSON (PII).
             return null
         }
     }

@@ -44,20 +44,20 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Title with an optional "See all" action. */
 @Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier, onSeeAll: (() -> Unit)? = null) {
+fun SectionHeader(title: String, modifier: Modifier = Modifier, enabled: Boolean = true, onSeeAll: (() -> Unit)? = null) {
     Row(
         modifier.fillMaxWidth().padding(horizontal = Dimens.screenPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         if (onSeeAll != null) {
-            TextButton(onClick = onSeeAll) { Text(stringResource(Res.string.see_all)) }
+            TextButton(onClick = onSeeAll, enabled = enabled) { Text(stringResource(Res.string.see_all)) }
         }
     }
 }
 
 @Composable
-fun CategoryRow(categories: List<ParentCategory>, onCategory: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun CategoryRow(categories: List<ParentCategory>, onCategory: (Long) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     LazyRow(
         modifier,
         contentPadding = PaddingValues(horizontal = Dimens.screenPadding),
@@ -65,7 +65,7 @@ fun CategoryRow(categories: List<ParentCategory>, onCategory: (Long) -> Unit, mo
     ) {
         items(categories, key = { it.id }) { category ->
             Column(
-                Modifier.width(72.dp).clickable(role = Role.Button) { onCategory(category.id) },
+                Modifier.width(72.dp).clickable(enabled = enabled, role = Role.Button) { onCategory(category.id) },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 RemoteImage(category.imageUrl, Modifier.size(64.dp).clip(CircleShape))
@@ -82,7 +82,7 @@ fun CategoryRow(categories: List<ParentCategory>, onCategory: (Long) -> Unit, mo
 }
 
 @Composable
-fun TrademarkRow(trademarks: List<Trademark>, onTrademark: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun TrademarkRow(trademarks: List<Trademark>, onTrademark: (Long) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     LazyRow(
         modifier,
         contentPadding = PaddingValues(horizontal = Dimens.screenPadding),
@@ -90,7 +90,7 @@ fun TrademarkRow(trademarks: List<Trademark>, onTrademark: (Long) -> Unit, modif
     ) {
         items(trademarks, key = { it.id }) { trademark ->
             Column(
-                Modifier.width(72.dp).clickable(role = Role.Button) { onTrademark(trademark.id) },
+                Modifier.width(72.dp).clickable(enabled = enabled, role = Role.Button) { onTrademark(trademark.id) },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 RemoteImage(
@@ -111,12 +111,12 @@ fun TrademarkRow(trademarks: List<Trademark>, onTrademark: (Long) -> Unit, modif
 }
 
 @Composable
-fun ProductRow(products: List<ProductSummary>, onProduct: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun ProductRow(products: List<ProductSummary>, onProduct: (Long) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     LazyRow(
         modifier,
         contentPadding = PaddingValues(horizontal = Dimens.screenPadding),
         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceMd)
     ) {
-        items(products, key = { it.id }) { product -> ProductCard(product, onClick = { onProduct(product.id) }, modifier = Modifier.width(150.dp)) }
+        items(products, key = { it.id }) { product -> ProductCard(product, onClick = { onProduct(product.id) }, modifier = Modifier.width(150.dp), enabled = enabled) }
     }
 }

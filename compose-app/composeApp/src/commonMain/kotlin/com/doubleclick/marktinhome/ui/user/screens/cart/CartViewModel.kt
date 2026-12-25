@@ -64,6 +64,8 @@ class CartViewModel(
                         }
                         is RequestState.Success -> {
                             loadedOnce = true
+                            // The badge may have drifted (a change made elsewhere, another device): reload it.
+                            CartBadgeUpdates.invalidate()
                             val answered = response.data.data ?: Cart()
                             updateState {
                                 it.copy(

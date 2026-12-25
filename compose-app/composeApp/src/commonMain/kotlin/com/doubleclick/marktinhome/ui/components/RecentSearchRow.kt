@@ -12,14 +12,14 @@ import com.doubleclick.marktinhome.theme.Dimens
 
 /** Recent-search chips (Home and Search). */
 @Composable
-fun RecentSearchRow(searches: List<String>, onSearch: (String) -> Unit, modifier: Modifier = Modifier) {
+fun RecentSearchRow(searches: List<String>, onSearch: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     LazyRow(
         modifier,
         contentPadding = PaddingValues(horizontal = Dimens.screenPadding),
         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceSm)
     ) {
         items(searches) { search ->
-            AssistChip(onClick = { onSearch(search) }, label = { Text(search) })
+            AssistChip(onClick = { onSearch(search) }, enabled = enabled, label = { Text(search) })
         }
     }
 }

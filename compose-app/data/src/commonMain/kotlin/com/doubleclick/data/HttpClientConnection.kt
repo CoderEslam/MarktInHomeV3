@@ -2,6 +2,7 @@ package com.doubleclick.data
 
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.DefaultRequest
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
@@ -24,8 +25,9 @@ import kotlinx.serialization.json.Json
  */
 fun isLoggable(url: String): Boolean = !url.contains("/auth/")
 
-fun createHttpClient(settingsManager: SettingsManager): HttpClient {
-    return HttpClient {
+/** [engine] is for tests (a MockEngine); the app uses the platform default. */
+fun createHttpClient(settingsManager: SettingsManager, engine: HttpClientEngine? = null): HttpClient {
+    val configure: HttpClientConfig<*>.() -> Unit = {
         install(HttpTimeout) {
             requestTimeoutMillis = 60_000
             connectTimeoutMillis = 30_000
@@ -51,11 +53,15 @@ fun createHttpClient(settingsManager: SettingsManager): HttpClient {
         install(DefaultRequest) {
             // Services call relative paths such as "products".
             url(Constants.BASE_URL)
-            header("Authorization", "Bearer ${settingsManager.getString(Constants.TOKEN_KEY, "")}")
+            // Only when signed in, and never on top of a header the call set itself (logout passes the
+            // token it is revoking: appending a second, empty one made the server see "Bearer tok,Bearer ").
+            val token = settingsManager.getString(Constants.TOKEN_KEY, "")
+            if (token.isNotEmpty() && !headers.contains(HttpHeaders.Authorization)) header(HttpHeaders.Authorization, "Bearer $token")
             contentType(ContentType.Application.Json)
         }
         installSessionExpiry(settingsManager)
     }
+    return if (engine == null) HttpClient(configure) else HttpClient(engine, configure)
 }
 
 // Multipart / file upload client: no default JSON content type (the multipart body brings its own).
@@ -80,7 +86,10 @@ fun createHttpClientSendFile(settingsManager: SettingsManager): HttpClient {
         }
         install(DefaultRequest) {
             url(Constants.BASE_URL)
-            header("Authorization", "Bearer ${settingsManager.getString(Constants.TOKEN_KEY, "")}")
+            // Only when signed in, and never on top of a header the call set itself (logout passes the
+            // token it is revoking: appending a second, empty one made the server see "Bearer tok,Bearer ").
+            val token = settingsManager.getString(Constants.TOKEN_KEY, "")
+            if (token.isNotEmpty() && !headers.contains(HttpHeaders.Authorization)) header(HttpHeaders.Authorization, "Bearer $token")
         }
         installSessionExpiry(settingsManager)
     }

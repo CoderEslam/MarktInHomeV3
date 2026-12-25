@@ -16,7 +16,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -105,6 +107,21 @@ class CommentsViewModelTest {
         assertEquals(3, vm.state.value.items.size)
         assertEquals("", vm.state.value.body)
         assertFalse(vm.state.value.isSending)
+    }
+
+    @Test
+    fun sendingTwiceBeforeTheCoroutineRunsPostsOnce() = runTest {
+        backendWith(1)
+        val vm = open()
+        // From here launches are queued, so isSending is still false when the second tap arrives.
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        repo.addCommentResult = RequestState.Success(ApiBaseResponse(data = Comment(id = 99, body = "Nice")))
+        vm.onEvent(CommentsEvent.BodyChanged("Nice"))
+        vm.onEvent(CommentsEvent.Send)
+        vm.onEvent(CommentsEvent.Send)
+        runCurrent()
+
+        assertEquals(listOf("Nice"), repo.addedComments)
     }
 
     @Test

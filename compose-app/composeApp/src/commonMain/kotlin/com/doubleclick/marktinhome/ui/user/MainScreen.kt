@@ -33,13 +33,11 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.CurrentTab
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
-import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.drawer_title
 import com.doubleclick.marktinhome.generated.resources.retry
 import com.doubleclick.marktinhome.theme.Dimens
-import com.doubleclick.marktinhome.ui.components.RootResettableTab
 import com.doubleclick.marktinhome.ui.user.screens.cart.rememberCartItemCount
 import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
 import com.doubleclick.marktinhome.ui.user.tabs.CartTab
@@ -99,7 +97,7 @@ class MainScreen : Screen {
                                     onClick = {
                                         scope.launch { drawerState.close() }
                                         tabNavigator.current = HomeTab
-                                        HomeTab.open(ProductsScreen(ProductQuery(parentCategoryId = category.id)))
+                                        HomeTab.open(ProductsScreen(parentCategoryId = category.id))
                                     },
                                     modifier = Modifier.padding(horizontal = Dimens.spaceSm)
                                 )
@@ -117,7 +115,7 @@ class MainScreen : Screen {
                                         selected = tabNavigator.current == tab,
                                         onClick = {
                                             // Tapping the open tab again takes it back to its first screen.
-                                            if (tab == tabNavigator.current) (tab as? RootResettableTab)?.resetToRoot()
+                                            if (tab == tabNavigator.current) tab.resetToRoot()
                                             tabNavigator.current = tab
                                         },
                                         icon = {

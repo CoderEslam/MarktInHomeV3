@@ -1,6 +1,7 @@
 package com.doubleclick.marktinhome.ui.user
 
 import cafe.adriel.voyager.navigator.Navigator
+import com.doubleclick.data.json
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSort
 import com.doubleclick.domain.model.order.Order
@@ -21,7 +22,15 @@ import com.doubleclick.marktinhome.ui.user.screens.search.SearchScreen
 
 fun Navigator.openProduct(productId: Long) = push(ProductScreen(productId))
 
-fun Navigator.openProducts(query: ProductQuery) = push(ProductsScreen(query))
+fun Navigator.openProducts(query: ProductQuery) = push(
+    ProductsScreen(
+        query = query.query,
+        parentCategoryId = query.parentCategoryId,
+        childCategoryId = query.childCategoryId,
+        trademarkId = query.trademarkId,
+        sort = query.sort.name
+    )
+)
 
 fun Navigator.openCategory(parentCategoryId: Long) =
     openProducts(ProductQuery(parentCategoryId = parentCategoryId))
@@ -41,6 +50,6 @@ fun Navigator.openMyOrders() = push(MyOrdersScreen())
 
 fun Navigator.openIncomingOrders() = push(IncomingOrdersScreen())
 
-fun Navigator.openOrder(order: Order, asSeller: Boolean) = push(OrderDetailsScreen(order, asSeller))
+fun Navigator.openOrder(order: Order, asSeller: Boolean) = push(OrderDetailsScreen(json().encodeToString(order), asSeller))
 
 fun Navigator.openEditProfile() = push(EditProfileScreen())

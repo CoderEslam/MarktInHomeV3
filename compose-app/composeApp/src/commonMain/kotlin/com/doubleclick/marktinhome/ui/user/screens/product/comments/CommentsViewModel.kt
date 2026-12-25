@@ -38,44 +38,49 @@ class CommentsViewModel(
         inFlight = true
         screenModelScope.launch {
             try {
-                catalogUseCase.getComments(productId, page) { response ->
-                    when (response) {
-                        is RequestState.Loading -> updateState {
-                            if (page == 1) it.copy(isLoading = true, error = "")
-                            else it.copy(isLoadingMore = true, loadMoreError = "")
+                    catalogUseCase.getComments(productId, page) { response ->
+                        when (response) {
+                            is RequestState.Loading -> updateState {
+                                if (page == 1) it.copy(isLoading = true, error = "")
+                                else it.copy(isLoadingMore = true, loadMoreError = "")
+                            }
+                            is RequestState.Success -> updateState {
+                                val body = response.data
+                                val rows = if (page == 1) body.data else it.items + body.data
+                                it.copy(
+                                    items = rows.distinctBy { c -> c.id },
+                                    page = page,
+                                    lastPage = body.meta.lastPage,
+                                    total = body.meta.total,
+                                    isLoading = false,
+                                    isLoadingMore = false,
+                                    error = "",
+                                    loadMoreError = ""
+                                )
+                            }
+                            is RequestState.Error -> updateState {
+                                val key = response.message.screenErrorKey()
+                                if (page == 1) it.copy(isLoading = false, error = key)
+                                else it.copy(isLoadingMore = false, loadMoreError = key)
+                            }
+                            RequestState.Idle -> Unit
                         }
-                        is RequestState.Success -> updateState {
-                            val body = response.data
-                            val rows = if (page == 1) body.data else it.items + body.data
-                            it.copy(
-                                items = rows.distinctBy { c -> c.id },
-                                page = page,
-                                lastPage = body.meta.lastPage,
-                                total = body.meta.total,
-                                isLoading = false,
-                                isLoadingMore = false,
-                                error = "",
-                                loadMoreError = ""
-                            )
-                        }
-                        is RequestState.Error -> updateState {
-                            val key = response.message.screenErrorKey()
-                            if (page == 1) it.copy(isLoading = false, error = key)
-                            else it.copy(isLoadingMore = false, loadMoreError = key)
-                        }
-                        RequestState.Idle -> Unit
                     }
-                }
             } finally {
                 inFlight = false
             }
         }
     }
 
+    private var sending = false
+
     private fun send() {
         val text = currentState.body.trim()
-        if (text.isEmpty() || currentState.isSending) return
+        // isSending only turns true inside the coroutine, so two taps before it runs would both pass.
+        if (text.isEmpty() || currentState.isSending || sending) return
+        sending = true
         screenModelScope.launch {
+            try {
             catalogUseCase.addComment(productId, text) { response ->
                 when (response) {
                     is RequestState.Loading -> updateState { it.copy(isSending = true) }
@@ -94,6 +99,9 @@ class CommentsViewModel(
                     }
                     RequestState.Idle -> Unit
                 }
+            }
+            } finally {
+                sending = false
             }
         }
     }

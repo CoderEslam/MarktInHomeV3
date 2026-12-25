@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +27,7 @@ import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.doubleclick.domain.model.map.LatLng
+import com.doubleclick.data.json
 import com.doubleclick.domain.model.order.Order
 import com.doubleclick.domain.model.order.orderStatus
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
@@ -64,11 +66,17 @@ import org.koin.core.parameter.parametersOf
  * One order, read-only. Opened from the seller's list ([asSeller]) it also offers Accept / Cancel
  * while the order is pending, and shows the delivery pin on a map when the buyer picked a location.
  */
-class OrderDetailsScreen(private val order: Order, private val asSeller: Boolean) : Screen {
+class OrderDetailsScreen(
+    // The order as JSON (there is no GET-by-id endpoint): Voyager saves screens as
+    // java.io.Serializable on Android, and Order is not.
+    private val orderJson: String,
+    private val asSeller: Boolean
+) : Screen {
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val order = remember(orderJson) { json().decodeFromString<Order>(orderJson) }
         val viewModel = koinScreenModel<OrderDetailsViewModel> { parametersOf(order, asSeller) }
         val state by viewModel.state.collectAsState()
         val shown = state.order

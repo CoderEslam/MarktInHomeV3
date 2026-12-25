@@ -19,7 +19,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.doubleclick.domain.model.catalog.ProductSummary
+import com.doubleclick.marktinhome.generated.resources.Res
+import com.doubleclick.marktinhome.generated.resources.discount_badge
 import com.doubleclick.marktinhome.theme.Dimens
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 // The image is decorative (contentDescription null): the product name is right under it.
 
@@ -37,7 +41,7 @@ fun ProductCard(
             RemoteImage(product.imageUrl, Modifier.fillMaxWidth().height(130.dp))
             if (product.discount > 0) {
                 Text(
-                    "-${product.discount.toInt()}%",
+                    stringResource(Res.string.discount_badge, product.discount.roundToInt()),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onError,
                     modifier = Modifier

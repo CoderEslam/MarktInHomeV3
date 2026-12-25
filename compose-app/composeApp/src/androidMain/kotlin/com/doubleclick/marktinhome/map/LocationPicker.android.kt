@@ -55,7 +55,6 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng as GoogleLatLng
 import com.google.android.gms.tasks.CancellationTokenSource
-import com.google.maps.android.compose.DragState
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
@@ -63,6 +62,8 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import org.jetbrains.compose.resources.stringResource
 import kotlin.coroutines.resume
 
@@ -153,8 +154,8 @@ private fun PickerMap(location: LatLng?, onLocationChange: (LatLng?) -> Unit, mo
     // follows a START or DRAG counts (else the pin would be "picked" the moment the map shows).
     LaunchedEffect(markerState) {
         var dragging = false
-        snapshotFlow { markerState.dragState }.collect { drag ->
-            if (drag != DragState.END) {
+        snapshotFlow { markerState.isDragging }.collect { drag ->
+            if (drag) {
                 dragging = true
             } else if (dragging) {
                 dragging = false
@@ -191,23 +192,33 @@ private fun hasLocationPermission(context: Context): Boolean =
 private fun mapsAvailable(context: Context): Boolean =
     GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
 
+private val LOOKUP_TIMEOUT = 15.seconds
+
 /** A fresh fix from the fused provider, else the last known one; `null` when there is none. */
 @SuppressLint("MissingPermission")
 private suspend fun currentPoint(context: Context): LatLng? {
     if (!hasLocationPermission(context)) return null
     val client = LocationServices.getFusedLocationProviderClient(context)
     return try {
-        val fresh = suspendCancellableCoroutine<Location?> { continuation ->
-            val cancel = CancellationTokenSource()
-            continuation.invokeOnCancellation { cancel.cancel() }
-            client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cancel.token)
-                .addOnSuccessListener { continuation.resume(it) }
-                .addOnFailureListener { continuation.resume(null) }
+        // A lookup that never answers (no fix indoors, location switched off) must not leave the
+        // button spinning: each step gives up after LOOKUP_TIMEOUT and the caller shows "couldn't get location".
+        val fresh = withTimeoutOrNull(LOOKUP_TIMEOUT) {
+            suspendCancellableCoroutine<Location?> { continuation ->
+                val cancel = CancellationTokenSource()
+                continuation.invokeOnCancellation { cancel.cancel() }
+                client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cancel.token)
+                    .addOnSuccessListener { continuation.resume(it) }
+                    .addOnFailureListener { continuation.resume(null) }
+                    .addOnCanceledListener { continuation.resume(null) }
+            }
         }
-        val location = fresh ?: suspendCancellableCoroutine<Location?> { continuation ->
-            client.lastLocation
-                .addOnSuccessListener { continuation.resume(it) }
-                .addOnFailureListener { continuation.resume(null) }
+        val location = fresh ?: withTimeoutOrNull(LOOKUP_TIMEOUT) {
+            suspendCancellableCoroutine<Location?> { continuation ->
+                client.lastLocation
+                    .addOnSuccessListener { continuation.resume(it) }
+                    .addOnFailureListener { continuation.resume(null) }
+                    .addOnCanceledListener { continuation.resume(null) }
+            }
         }
         location?.let { LatLng(it.latitude, it.longitude) }
     } catch (_: SecurityException) {

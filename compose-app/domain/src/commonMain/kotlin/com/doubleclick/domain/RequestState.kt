@@ -100,7 +100,7 @@ sealed class RequestState<out T>() {
     ) {
         when (this) {
             is Idle -> {
-                onIdle?.invoke()
+                onIdle()
             }
 
             is Loading -> {

@@ -86,7 +86,7 @@ class HomeScreen : Screen {
                     ) { Icon(AppIcons.OpenNavigation, contentDescription = menuDescription) }
                 } else {
                     AutoSkeleton(loading = state.isLoading) {
-                        HomeContent(state.home ?: Home.Sample, navigator)
+                        HomeContent(state.home ?: Home.Sample, navigator, enabled = !state.isLoading)
                     }
                 }
             }
@@ -101,7 +101,7 @@ class HomeScreen : Screen {
 }
 
 @Composable
-private fun HomeContent(home: Home, navigator: Navigator) {
+private fun HomeContent(home: Home, navigator: Navigator, enabled: Boolean) {
     val glass = rememberGlassState()
     val openDrawer = LocalOpenDrawer.current
     Column(
@@ -114,24 +114,24 @@ private fun HomeContent(home: Home, navigator: Navigator) {
             HomeSearchBar(
                 glass = glass,
                 onMenu = openDrawer,
-                onSearch = { navigator.openSearch() },
+                onSearch = { if (enabled) navigator.openSearch() },
                 modifier = Modifier.align(Alignment.TopCenter)
             )
         }
-        CategoryRow(home.categories, onCategory = { navigator.openCategory(it) })
-        SectionHeader(stringResource(Res.string.top_deals), onSeeAll = { navigator.openTopDeals() })
-        ProductRow(home.topDeals, onProduct = { navigator.openProduct(it) })
+        CategoryRow(home.categories, onCategory = { navigator.openCategory(it) }, enabled = enabled)
+        SectionHeader(stringResource(Res.string.top_deals), enabled = enabled, onSeeAll = { navigator.openTopDeals() })
+        ProductRow(home.topDeals, onProduct = { navigator.openProduct(it) }, enabled = enabled)
         if (home.recentSearches.isNotEmpty()) {
             SectionHeader(stringResource(Res.string.recent_searches))
-            RecentSearchRow(home.recentSearches, onSearch = { navigator.openProducts(ProductQuery(query = it)) })
+            RecentSearchRow(home.recentSearches, onSearch = { navigator.openProducts(ProductQuery(query = it)) }, enabled = enabled)
         }
         if (home.trademarks.isNotEmpty()) {
             SectionHeader(stringResource(Res.string.trademarks))
-            TrademarkRow(home.trademarks, onTrademark = { navigator.openTrademark(it) })
+            TrademarkRow(home.trademarks, onTrademark = { navigator.openTrademark(it) }, enabled = enabled)
         }
         home.sections.forEach { section ->
-            SectionHeader(section.category.name, onSeeAll = { navigator.openCategory(section.category.id) })
-            ProductRow(section.products, onProduct = { navigator.openProduct(it) })
+            SectionHeader(section.category.name, enabled = enabled, onSeeAll = { navigator.openCategory(section.category.id) })
+            ProductRow(section.products, onProduct = { navigator.openProduct(it) }, enabled = enabled)
         }
         Box(Modifier.padding(bottom = Dimens.spaceLg))
     }

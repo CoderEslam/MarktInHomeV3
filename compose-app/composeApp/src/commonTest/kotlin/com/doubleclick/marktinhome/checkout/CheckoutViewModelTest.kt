@@ -11,6 +11,7 @@ import com.doubleclick.domain.model.order.Order
 import com.doubleclick.domain.model.user.User
 import com.doubleclick.domain.usecase.OrderUseCase
 import com.doubleclick.marktinhome.TestScreenModels
+import com.doubleclick.marktinhome.ui.user.screens.cart.CartBadgeUpdates
 import com.doubleclick.marktinhome.ui.user.screens.cart.CheckoutEvent
 import com.doubleclick.marktinhome.ui.user.screens.cart.CheckoutViewModel
 import com.russhwolf.settings.MapSettings
@@ -180,6 +181,23 @@ class CheckoutViewModelTest {
 
         assertEquals(ServerMessage.wrap("Your cart is empty."), vm.state.value.message)
         assertTrue(vm.state.value.fieldErrors.isEmpty())
+    }
+
+    @Test
+    fun anEmptyCartAnswerReloadsTheBadge() = runTest {
+        repo.checkoutResult = RequestState.Error(
+            ServerMessage.wrap("Your cart is empty."),
+            StatusCode.UnProcessableEntity,
+            fieldErrors = mapOf("cart" to listOf("Your cart is empty."))
+        )
+        val vm = open()
+        vm.fill()
+        val before = CartBadgeUpdates.changes.value
+
+        vm.onEvent(CheckoutEvent.PlaceOrder)
+        runCurrent()
+
+        assertEquals(before + 1, CartBadgeUpdates.changes.value)
     }
 
     @Test

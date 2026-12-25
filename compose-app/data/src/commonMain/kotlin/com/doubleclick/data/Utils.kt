@@ -19,6 +19,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.content.PartData
 import io.ktor.http.isSuccess
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * No usable HTTP response (connection refused, DNS, CORS, timeout): the same [GENERIC_ERROR_KEY] as
@@ -68,12 +69,14 @@ suspend inline fun <reified Body, reified Response> HttpClient.postApiResponseSy
         try {
             RequestState.Success(response.body())
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             RequestState.Error("Failed to parse response: ${e.message}", response.getStatusCode())
         }
     } else {
         response.toError()
     }
 } catch (e: Exception) {
+    if (e is CancellationException) throw e
     transportError(e)
 }
 
@@ -86,12 +89,14 @@ suspend inline fun <reified Response> HttpClient.postApiResponseSync(
         try {
             RequestState.Success(response.body())
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             RequestState.Error("Failed to parse response: ${e.message}", response.getStatusCode())
         }
     } else {
         response.toError()
     }
 } catch (e: Exception) {
+    if (e is CancellationException) throw e
     transportError(e)
 }
 
@@ -104,12 +109,14 @@ suspend inline fun <reified Response> HttpClient.getApiResponseSync(
         try {
             RequestState.Success(response.body())
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             RequestState.Error("Failed to parse response: ${e.message}", response.getStatusCode())
         }
     } else {
         response.toError()
     }
 } catch (e: Exception) {
+    if (e is CancellationException) throw e
     transportError(e)
 }
 
@@ -122,12 +129,14 @@ suspend inline fun <reified Response> HttpClient.deleteApiResponseSync(
         try {
             RequestState.Success(response.body())
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             RequestState.Error("Failed to parse response: ${e.message}", response.getStatusCode())
         }
     } else {
         response.toError()
     }
 } catch (e: Exception) {
+    if (e is CancellationException) throw e
     transportError(e)
 }
 
@@ -144,12 +153,14 @@ suspend inline fun <reified Body, reified Response> HttpClient.putApiResponseSyn
         try {
             RequestState.Success(response.body())
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             RequestState.Error("Failed to parse response: ${e.message}", response.getStatusCode())
         }
     } else {
         response.toError()
     }
 } catch (e: Exception) {
+    if (e is CancellationException) throw e
     transportError(e)
 }
 
@@ -162,12 +173,14 @@ suspend inline fun <reified Response> HttpClient.putApiResponseSync(
         try {
             RequestState.Success(response.body())
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             RequestState.Error("Failed to parse response: ${e.message}", response.getStatusCode())
         }
     } else {
         response.toError()
     }
 } catch (e: Exception) {
+    if (e is CancellationException) throw e
     transportError(e)
 }
 
@@ -185,11 +198,13 @@ suspend inline fun <reified Response> HttpClient.postMultipartApiResponseSync(
         try {
             RequestState.Success(response.body())
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             RequestState.Error("Failed to parse response: ${e.message}", response.getStatusCode())
         }
     } else {
         response.toError()
     }
 } catch (e: Exception) {
+    if (e is CancellationException) throw e
     transportError(e)
 }
