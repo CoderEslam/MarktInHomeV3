@@ -15,6 +15,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -210,6 +211,28 @@ public class ChatService {
         if (messages.markDeleted(messageId, Timestamps.now()) > 0) {
             events.publishEvent(new MessageDeletedEvent(messageId));
         }
+    }
+
+    // ---- live delivery (after commit) ----
+
+    /** A message as it is now, and the two participants a live frame about it goes to. */
+    public record Delivery(long conversationId, long userAId, long userBId, MessageDto message) {
+    }
+
+    /**
+     * For after-commit listeners. A new transaction, so the committing request's persistence context is never
+     * read: what a frame carries is what was committed (a deleted message has no body or media).
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public Optional<Delivery> delivery(long messageId) {
+        return messages.findById(messageId).flatMap(m -> conversations.findById(m.getConversationId())
+                .map(c -> new Delivery(c.getId(), c.getUserAId(), c.getUserBId(), toDto(m))));
+    }
+
+    /** The participants of a conversation, as [userA, userB]; for after-commit listeners. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public Optional<long[]> participants(long conversationId) {
+        return conversations.findById(conversationId).map(c -> new long[]{c.getUserAId(), c.getUserBId()});
     }
 
     // ---- helpers ----

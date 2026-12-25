@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 public interface ConversationRepository extends JpaRepository<Conversation, Long> {
@@ -19,10 +20,16 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
             + "on conflict (user_a_id, user_b_id) do nothing", nativeQuery = true)
     int insertIfAbsent(long userAId, long userBId);
 
-    @Modifying
+    /** Clears the persistence context so a managed conversation never shows the old last_message_at. */
+    @Modifying(clearAutomatically = true)
     @Query(value = "update conversations set last_message_at = greatest(last_message_at, ?2) where id = ?1",
             nativeQuery = true)
     int touch(long conversationId, Instant at);
+
+    /** Everyone who has a conversation with the user. */
+    @Query(value = "select case when user_a_id = ?1 then user_b_id else user_a_id end from conversations "
+            + "where user_a_id = ?1 or user_b_id = ?1", nativeQuery = true)
+    List<Long> findPartnerIds(long userId);
 
     @Query(value = "select c from Conversation c where (c.userAId = ?1 or c.userBId = ?1) "
             + "and c.lastMessageAt is not null order by c.lastMessageAt desc, c.id desc",

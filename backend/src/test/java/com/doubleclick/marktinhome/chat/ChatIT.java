@@ -10,8 +10,10 @@ import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.ResultActions;
@@ -27,6 +29,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -43,6 +46,7 @@ class ChatIT extends ApiTestBase {
     @Autowired JdbcTemplate jdbc;
     @Autowired ApplicationEvents events;
     @Autowired EntityManagerFactory emf;
+    @Autowired @Qualifier("pushExecutor") ThreadPoolTaskExecutor pushExecutor;
 
     private long id(String email) {
         return users.findByEmailIgnoreCase(email).orElseThrow().getId();
@@ -483,6 +487,9 @@ class ChatIT extends ApiTestBase {
     }
 
     private long statements(String token) throws Exception {
+        // Statistics are global: let the after-commit chat push work of earlier sends finish first.
+        var pool = pushExecutor.getThreadPoolExecutor();
+        await().atMost(java.time.Duration.ofSeconds(5)).until(() -> pool.getCompletedTaskCount() == pool.getTaskCount());
         Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
         boolean was = stats.isStatisticsEnabled();
         stats.setStatisticsEnabled(true);

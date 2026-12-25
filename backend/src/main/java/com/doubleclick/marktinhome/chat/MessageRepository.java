@@ -43,8 +43,11 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
             + "and m.id > coalesce(r.last_read_message_id, 0) group by m.conversation_id", nativeQuery = true)
     List<Object[]> countUnread(Collection<Long> conversationIds, long readerId);
 
-    /** Returns 1 the first time only, so a repeated delete publishes nothing. */
-    @Modifying
+    /**
+     * Returns 1 the first time only, so a repeated delete publishes nothing. Clears the persistence context so
+     * nothing later in the request (after-commit listeners included) reads a stale, undeleted entity.
+     */
+    @Modifying(clearAutomatically = true)
     @Query("update Message m set m.deletedAt = ?2 where m.id = ?1 and m.deletedAt is null")
     int markDeleted(long id, Instant at);
 }

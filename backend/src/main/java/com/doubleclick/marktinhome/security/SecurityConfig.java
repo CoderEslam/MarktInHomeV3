@@ -36,6 +36,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers("/error").permitAll()
+                        // The WebSocket handshake authenticates itself (bearer token in Sec-WebSocket-Protocol).
+                        .requestMatchers(HttpMethod.GET, "/ws").permitAll()
                         .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/trademarks", "/api/v1/ads",

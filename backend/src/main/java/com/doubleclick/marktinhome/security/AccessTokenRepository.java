@@ -10,6 +10,9 @@ public interface AccessTokenRepository extends JpaRepository<AccessToken, Long> 
     @Query("select t from AccessToken t where t.tokenHash = ?1 and t.revokedAt is null and t.expiresAt > ?2")
     Optional<AccessToken> findActive(String tokenHash, Instant now);
 
+    @Query("select t.userId from AccessToken t where t.tokenHash = ?1")
+    Optional<Long> findUserIdByTokenHash(String tokenHash);
+
     @Modifying
     @Query("update AccessToken t set t.revokedAt = ?2 where t.tokenHash = ?1 and t.revokedAt is null")
     int revoke(String tokenHash, Instant now);
