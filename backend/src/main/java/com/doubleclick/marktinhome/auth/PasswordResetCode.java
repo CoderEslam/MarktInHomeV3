@@ -17,6 +17,7 @@ public class PasswordResetCode {
     private Instant expiresAt;
     @Column(name = "used_at")
     private Instant usedAt;
+    private int attempts;
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -31,6 +32,8 @@ public class PasswordResetCode {
     public Long getUserId() { return userId; }
     public String getCodeHash() { return codeHash; }
     public Instant getExpiresAt() { return expiresAt; }
+    public int getAttempts() { return attempts; }
+    public void setAttempts(int attempts) { this.attempts = attempts; }
     public Instant getUsedAt() { return usedAt; }
     public void setUsedAt(Instant usedAt) { this.usedAt = usedAt; }
 }

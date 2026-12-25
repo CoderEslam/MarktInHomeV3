@@ -124,4 +124,55 @@ class AuthIT extends ApiTestBase {
                         .content("{\"name\":\"B\",\"email\":\"Boss@x.com\",\"password\":\"password123\"}"))
                 .andExpect(jsonPath("$.data.user.role").value("ADMIN"));
     }
+
+    private String resetBody(String code) {
+        return "{\"email\":\"a@x.com\",\"code\":\"" + code + "\",\"password\":\"newpassword1\"}";
+    }
+
+    private void forgot() throws Exception {
+        mvc.perform(post("/api/v1/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"a@x.com\"}")).andExpect(status().isOk());
+    }
+
+    @Test
+    void requestingNewCodeInvalidatesOldOne() throws Exception {
+        register("a@x.com");
+        forgot();
+        forgot();
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(sender, org.mockito.Mockito.times(2)).send(eq("a@x.com"), code.capture());
+        mvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                        .content(resetBody(code.getAllValues().get(0))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.code[0]").value("The code is invalid or has expired."));
+        mvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                        .content(resetBody(code.getAllValues().get(1))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void codeBurnsAfterFiveWrongAttempts() throws Exception {
+        register("a@x.com");
+        forgot();
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(sender).send(eq("a@x.com"), code.capture());
+        String wrong = code.getValue().equals("000000") ? "111111" : "000000";
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                            .content(resetBody(wrong)))
+                    .andExpect(status().isUnprocessableContent());
+        }
+        mvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                        .content(resetBody(code.getValue())))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.code[0]").value("The code is invalid or has expired."));
+    }
+
+    @Test
+    void missingCodeIs422() throws Exception {
+        mvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@x.com\",\"password\":\"newpassword1\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.code[0]").exists());
+    }
 }

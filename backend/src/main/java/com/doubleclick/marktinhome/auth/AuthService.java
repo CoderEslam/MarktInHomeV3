@@ -14,7 +14,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -30,6 +32,7 @@ public class AuthService {
 
     private static final long EXPIRES_IN = TokenService.LIFETIME.toSeconds();
     private static final Duration CODE_LIFETIME = Duration.ofMinutes(15);
+    private static final int MAX_ATTEMPTS = 5;
     private static final String BAD_CODE = "The code is invalid or has expired.";
 
     private final UserRepository users;
@@ -38,16 +41,18 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final ResetCodeSender sender;
     private final Set<String> adminEmails;
+    private final TransactionTemplate tx;
     private final SecureRandom random = new SecureRandom();
 
     public AuthService(UserRepository users, PasswordResetCodeRepository codes, TokenService tokens,
-                       PasswordEncoder encoder, ResetCodeSender sender,
+                       PasswordEncoder encoder, ResetCodeSender sender, PlatformTransactionManager txManager,
                        @Value("${app.admin-emails:}") String adminEmails) {
         this.users = users;
         this.codes = codes;
         this.tokens = tokens;
         this.encoder = encoder;
         this.sender = sender;
+        this.tx = new TransactionTemplate(txManager);
         this.adminEmails = Arrays.stream(adminEmails.split(","))
                 .map(s -> s.trim().toLowerCase(Locale.ROOT)).filter(s -> !s.isEmpty())
                 .collect(Collectors.toSet());
@@ -95,24 +100,42 @@ public class AuthService {
     public void forgotPassword(String rawEmail) {
         String email = normalize(rawEmail);
         users.findByEmailIgnoreCase(email).ifPresent(u -> {
+            codes.invalidateAll(u.getId(), Instant.now());
             String code = String.format("%06d", random.nextInt(1_000_000));
             codes.save(new PasswordResetCode(u.getId(), encoder.encode(code), Instant.now().plus(CODE_LIFETIME)));
             sender.send(email, code);
         });
     }
 
-    @Transactional
+    /** Not @Transactional: the attempt counter must commit even when the request ends in a 422. */
     public void resetPassword(ResetPasswordRequest req) {
-        User u = users.findByEmailIgnoreCase(normalize(req.email()))
-                .orElseThrow(() -> ApiException.unprocessable("code", BAD_CODE));
+        Boolean ok = tx.execute(status -> applyReset(req));
+        if (!Boolean.TRUE.equals(ok)) {
+            throw ApiException.unprocessable("code", BAD_CODE);
+        }
+    }
+
+    private boolean applyReset(ResetPasswordRequest req) {
+        User u = users.findByEmailIgnoreCase(normalize(req.email())).orElse(null);
+        if (u == null) {
+            return false;
+        }
         Instant now = Instant.now();
-        PasswordResetCode match = codes.findByUserIdAndUsedAtIsNull(u.getId()).stream()
-                .filter(c -> c.getExpiresAt().isAfter(now) && encoder.matches(req.code(), c.getCodeHash()))
-                .findFirst()
-                .orElseThrow(() -> ApiException.unprocessable("code", BAD_CODE));
-        match.setUsedAt(now);
+        PasswordResetCode c = codes.findFirstByUserIdAndUsedAtIsNullOrderByIdDesc(u.getId()).orElse(null);
+        if (c == null || !c.getExpiresAt().isAfter(now) || c.getAttempts() >= MAX_ATTEMPTS) {
+            return false;
+        }
+        if (!encoder.matches(req.code(), c.getCodeHash())) {
+            c.setAttempts(c.getAttempts() + 1);
+            if (c.getAttempts() >= MAX_ATTEMPTS) {
+                c.setUsedAt(now);
+            }
+            return false;
+        }
+        c.setUsedAt(now);
         u.setPasswordHash(encoder.encode(req.password()));
         tokens.revokeAll(u.getId());
+        return true;
     }
 
     private AuthResponse respond(User u, String deviceName) {
