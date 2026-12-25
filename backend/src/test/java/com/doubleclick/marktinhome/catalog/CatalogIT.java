@@ -97,10 +97,38 @@ class CatalogIT extends ApiTestBase {
                 .andExpect(jsonPath("$.data[0].discount").value(40))
                 .andExpect(jsonPath("$.data[1].discount").value(10))
                 .andExpect(jsonPath("$.data[2].discount").value(0))
-                .andExpect(jsonPath("$.data[0].price").value(10.0))
-                .andExpect(jsonPath("$.data[0].lastPrice").value(6.0));
+                .andExpect(jsonPath("$.data[0].price").value(6.0))
+                .andExpect(jsonPath("$.data[0].lastPrice").value(10.0));
+        var rows = json.readTree(mvc.perform(get("/api/v1/products")).andReturn().getResponse().getContentAsString())
+                .get("data");
+        for (var r : rows) {
+            var price = r.get("price").decimalValue();
+            var last = r.get("lastPrice").decimalValue();
+            org.junit.jupiter.api.Assertions.assertTrue(last.compareTo(price) >= 0);
+            var expected = last.subtract(price).multiply(java.math.BigDecimal.valueOf(100))
+                    .divide(last, 2, java.math.RoundingMode.HALF_UP);
+            org.junit.jupiter.api.Assertions.assertEquals(0, expected.compareTo(r.get("discount").decimalValue()));
+        }
+    }
+
+    @Test
+    void priceSortsUseSellingPrice() throws Exception {
+        User seller = data.user("s@x.com");
+        ChildCategory c = data.child(data.parent("P", 1), "C");
+        // selling prices 50, 80, 100 while original prices are 100, 90, 200 (different order)
+        data.product(seller, c, "mid", "100.00", 50);
+        data.product(seller, c, "low", "90.00", 10);
+        data.product(seller, c, "high", "200.00", 50);
+        data.product(seller, c, "top", "100.00", 0);
         mvc.perform(get("/api/v1/products").param("sort", "price_asc"))
-                .andExpect(status().isOk());
+                .andExpect(jsonPath("$.data[0].price").value(50.0))
+                .andExpect(jsonPath("$.data[1].price").value(81.0))
+                .andExpect(jsonPath("$.data[2].price").value(100.0))
+                .andExpect(jsonPath("$.data[3].price").value(100.0));
+        mvc.perform(get("/api/v1/products").param("sort", "price_desc"))
+                .andExpect(jsonPath("$.data[0].price").value(100.0))
+                .andExpect(jsonPath("$.data[2].price").value(81.0))
+                .andExpect(jsonPath("$.data[3].price").value(50.0));
     }
 
     @Test

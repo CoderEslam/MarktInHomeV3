@@ -111,17 +111,18 @@ public class DevDataSeeder implements ApplicationRunner {
         for (int n = 1; n <= 24; n++) {
             ChildCategory child = allChildren.get((n - 1) % allChildren.size());
             int discount = discounts[n % discounts.length];
-            BigDecimal price = BigDecimal.valueOf(10L + n * 7L).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal original = BigDecimal.valueOf(10L + n * 7L).setScale(2, RoundingMode.HALF_UP);
             Product p = new Product();
             p.setSellerId((n % 2 == 1 ? seller : admin).getId());
             p.setChildCategoryId(child.getId());
             p.setTrademarkId(marks.get(n % marks.size()).getId());
             p.setName(child.getName() + " item " + n);
             p.setDescriptionHtml("<p>A great <b>" + child.getName().toLowerCase() + "</b> pick, item " + n + ".</p>");
-            p.setPrice(price);
-            p.setDiscount(BigDecimal.valueOf(discount));
-            p.setLastPrice(price.multiply(BigDecimal.valueOf(100 - discount))
+            // lastPrice is the original price; price is what the buyer pays after the discount.
+            p.setLastPrice(original);
+            p.setPrice(original.multiply(BigDecimal.valueOf(100 - discount))
                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP));
+            p.setDiscount(BigDecimal.valueOf(discount));
             p.setCondition(n % 5 == 0 ? "USED" : "NEW");
             p.setKeywords(child.getName().toLowerCase() + " demo");
             p.setCreatedAt(Instant.now().minusSeconds(24 - n));

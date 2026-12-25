@@ -58,17 +58,17 @@ public class TestData {
         return ads.save(a);
     }
 
-    /** Product with one image; discount is a percent, lastPrice = price after discount. */
-    public Product product(User seller, ChildCategory child, String name, String price, int discount) {
+    /** Product with one image. originalPrice becomes lastPrice; price = original minus discount percent. */
+    public Product product(User seller, ChildCategory child, String name, String originalPrice, int discount) {
         Product p = new Product();
         p.setSellerId(seller.getId());
         p.setChildCategoryId(child.getId());
         p.setName(name);
         p.setDescriptionHtml("<p>" + name + "</p>");
-        BigDecimal pr = new BigDecimal(price);
-        p.setPrice(pr);
+        BigDecimal original = new BigDecimal(originalPrice).setScale(2, RoundingMode.HALF_UP);
+        p.setLastPrice(original);
+        p.setPrice(original.multiply(BigDecimal.valueOf(100 - discount)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP));
         p.setDiscount(BigDecimal.valueOf(discount));
-        p.setLastPrice(pr.multiply(BigDecimal.valueOf(100 - discount)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP));
         p.setCreatedAt(Instant.now());
         p = products.save(p);
         images.save(new ProductImage(p.getId(), "https://picsum.photos/seed/" + p.getId() + "/600/600", 0));
