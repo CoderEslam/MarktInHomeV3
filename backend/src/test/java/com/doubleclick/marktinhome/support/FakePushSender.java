@@ -14,7 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @TestConfiguration
 public class FakePushSender implements PushSender {
 
-    public record Sent(List<String> tokens, Push push) {
+    public record Sent(List<String> tokens, Push push, String threadName) {
     }
 
     private final List<Sent> sent = new CopyOnWriteArrayList<>();
@@ -29,7 +29,7 @@ public class FakePushSender implements PushSender {
 
     @Override
     public List<String> send(List<String> tokens, Push push) {
-        sent.add(new Sent(new ArrayList<>(tokens), push));
+        sent.add(new Sent(new ArrayList<>(tokens), push, Thread.currentThread().getName()));
         if (failing) throw new IllegalStateException("push down");
         return invalid;
     }

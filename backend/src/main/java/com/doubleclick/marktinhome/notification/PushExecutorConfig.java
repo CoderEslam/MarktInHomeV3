@@ -1,5 +1,6 @@
 package com.doubleclick.marktinhome.notification;
 
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
@@ -16,6 +17,8 @@ public class PushExecutorConfig {
         ex.setMaxPoolSize(4);
         ex.setQueueCapacity(500);
         ex.setThreadNamePrefix("push-");
+        ex.setRejectedExecutionHandler((task, executor) ->
+                LoggerFactory.getLogger(PushExecutorConfig.class).warn("Push queue full; dropping a push task"));
         return ex;
     }
 }

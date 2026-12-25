@@ -8,6 +8,9 @@ import com.doubleclick.marktinhome.support.FakePushSender;
 import com.doubleclick.marktinhome.support.TestData;
 import com.doubleclick.marktinhome.user.UserRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
@@ -26,6 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@ExtendWith(OutputCaptureExtension.class)
 class PushIT extends ApiTestBase {
 
     private static final String CHECKOUT = "{\"recipientName\":\"Ann\",\"phone\":\"0100\",\"address\":\"Street 1\"}";
@@ -90,6 +94,7 @@ class PushIT extends ApiTestBase {
         assertEquals("orders", s.push().channelId());
         assertEquals("New order", s.push().title());
         assertEquals("Test User placed an order of 25.00", s.push().body());
+        assertTrue(s.threadName().startsWith("push-"), s.threadName());
     }
 
     @Test
@@ -148,6 +153,28 @@ class PushIT extends ApiTestBase {
         fake.reportInvalid(List.of("dead"));
         pushService.sendToUser(id("a@x.com"), new Push("ORDER", "t", "b", Map.of(), "orders"));
         assertEquals(List.of("live"), jdbc.queryForList("select token from device_tokens", String.class));
+    }
+
+    @Test
+    void logsNeverContainTokensOrMessageText(CapturedOutput output) throws Exception {
+        String a = register("a@x.com");
+        registerDevice(a, "secret-device-token");
+        fake.failWith(true);
+        pushService.sendToUser(id("a@x.com"), new Push("CHAT", "Secret Title", "Secret Body", Map.of(), "chat"));
+        assertTrue(output.getAll().contains("user=" + id("a@x.com")));
+        assertTrue(!output.getAll().contains("secret-device-token"));
+        assertTrue(!output.getAll().contains("Secret Title"));
+        assertTrue(!output.getAll().contains("Secret Body"));
+    }
+
+    @Test
+    void deviceRegistrationWithoutPlatformKeepsStoredPlatform() throws Exception {
+        String a = register("a@x.com");
+        registerDevice(a, "t1");
+        mvc.perform(post("/api/v1/me/devices").with(auth(a)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"t1\"}"))
+                .andExpect(status().isOk());
+        assertEquals("android", jdbc.queryForObject("select platform from device_tokens where token='t1'", String.class));
     }
 
     @Test

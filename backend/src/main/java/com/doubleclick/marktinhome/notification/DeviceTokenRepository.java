@@ -16,7 +16,7 @@ public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> 
     @Transactional
     @Modifying
     @Query(value = "INSERT INTO device_tokens (user_id, token, platform, updated_at) VALUES (?1, ?2, ?3, now()) "
-            + "ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, updated_at = now()",
+            + "ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = COALESCE(EXCLUDED.platform, device_tokens.platform), updated_at = now()",
             nativeQuery = true)
     void upsert(long userId, String token, String platform);
 

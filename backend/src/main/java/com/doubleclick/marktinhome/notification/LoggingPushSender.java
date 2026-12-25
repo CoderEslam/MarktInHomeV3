@@ -12,7 +12,7 @@ public class LoggingPushSender implements PushSender {
 
     @Override
     public List<String> send(List<String> tokens, Push push) {
-        log.info("Push (not sent, FCM not configured): {} tokens, category={}, title={}", tokens.size(), push.category(), push.title());
+        log.info("Push not sent (FCM not configured): category={}, tokens={}", push.category(), tokens.size());
         return List.of();
     }
 }

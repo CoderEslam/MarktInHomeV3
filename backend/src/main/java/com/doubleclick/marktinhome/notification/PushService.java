@@ -24,12 +24,13 @@ public class PushService {
         try {
             List<String> tokens = devices.findByUserId(userId).stream().map(DeviceToken::getToken).toList();
             if (tokens.isEmpty()) return;
+            log.info("Sending push: category={}, user={}, tokens={}", push.category(), userId, tokens.size());
             List<String> invalid = sender.send(tokens, push);
             if (invalid != null && !invalid.isEmpty()) {
                 devices.deleteByTokenIn(invalid);
             }
         } catch (Exception e) {
-            log.warn("Push to user {} failed", userId, e);
+            log.warn("Push to user {} failed: {}: {}", userId, e.getClass().getSimpleName(), e.getMessage());
         }
     }
 }
