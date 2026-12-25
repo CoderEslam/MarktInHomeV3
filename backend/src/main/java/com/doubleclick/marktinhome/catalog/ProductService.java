@@ -27,10 +27,13 @@ public class ProductService {
     private final ChildCategoryRepository children;
     private final ParentCategoryRepository parents;
     private final UserRepository users;
+    private final ProductRatingRepository ratings;
+    private final FavoriteRepository favorites;
 
     public ProductService(EntityManager em, ProductRepository products, ProductImageRepository images,
                           ProductColorRepository colors, ProductSizeRepository sizes, TrademarkRepository trademarks,
-                          ChildCategoryRepository children, ParentCategoryRepository parents, UserRepository users) {
+                          ChildCategoryRepository children, ParentCategoryRepository parents, UserRepository users,
+                          ProductRatingRepository ratings, FavoriteRepository favorites) {
         this.em = em;
         this.products = products;
         this.images = images;
@@ -40,6 +43,8 @@ public class ProductService {
         this.children = children;
         this.parents = parents;
         this.users = users;
+        this.ratings = ratings;
+        this.favorites = favorites;
     }
 
     /** Filtered, sorted page: one count, one id query, one product IN query, one first-image IN query. */
@@ -120,9 +125,12 @@ public class ProductService {
 
     public ProductDetailDto detail(String idOrLegacy, Long userId) {
         Product p = find(idOrLegacy);
-        // Task 6 fills these from product_ratings and favorites.
         Integer myRating = null;
         boolean favorite = false;
+        if (userId != null) {
+            myRating = ratings.findStars(p.getId(), userId).map(Short::intValue).orElse(null);
+            favorite = favorites.existsByUserIdAndProductId(userId, p.getId());
+        }
         return buildDetail(p, myRating, favorite);
     }
 
