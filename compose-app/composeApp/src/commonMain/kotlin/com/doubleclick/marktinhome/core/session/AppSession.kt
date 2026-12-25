@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.doubleclick.data.Constants
 import com.doubleclick.data.SessionExpiry
+import com.doubleclick.data.SessionRevoker
+import com.doubleclick.data.TokenRevoker
 import com.doubleclick.data.SettingsManager
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.ok
@@ -32,16 +34,24 @@ val LocalRestartApp = staticCompositionLocalOf<() -> Unit> {
     error("LocalRestartApp is provided by App()")
 }
 
-/** Logout: clears the saved session, then restarts navigation from the start screen. */
+/**
+ * Logout: asks the server to revoke the token without waiting for it (it runs on the revoker's own
+ * scope, so a slow or offline server, or a screen that is already gone, cannot hold the logout
+ * back), clears the saved session, then restarts navigation from the start screen.
+ */
+fun performLogout(settingsManager: SettingsManager, revoker: TokenRevoker, restartApp: () -> Unit) {
+    revoker.revoke(settingsManager.getToken())
+    settingsManager.clearSession()
+    restartApp()
+}
+
 @Composable
 fun rememberLogout(): () -> Unit {
     val settingsManager = koinInject<SettingsManager>()
+    val revoker = koinInject<SessionRevoker>()
     val restartApp = LocalRestartApp.current
-    return remember(settingsManager, restartApp) {
-        {
-            settingsManager.clearSession()
-            restartApp()
-        }
+    return remember(settingsManager, revoker, restartApp) {
+        { performLogout(settingsManager, revoker, restartApp) }
     }
 }
 

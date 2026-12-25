@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -26,7 +25,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
 import com.doubleclick.marktinhome.core.image.rememberImagePicker
-import com.doubleclick.marktinhome.core.session.LocalRestartApp
+import com.doubleclick.marktinhome.core.session.rememberLogout
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.cancel
 import com.doubleclick.marktinhome.generated.resources.edit_profile
@@ -57,16 +56,11 @@ class ProfileScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val viewModel = koinScreenModel<ProfileViewModel>()
         val state by viewModel.state.collectAsState()
-        val restartApp = LocalRestartApp.current
+        val logout = rememberLogout()
         val picker = rememberImagePicker(
             onPicked = { viewModel.onEvent(ProfileEvent.AvatarPicked(it)) },
             onFailed = { viewModel.onEvent(ProfileEvent.Message(it)) }
         )
-
-        // The session is already cleared; rebuilding the navigation tree disposes every screen model.
-        LaunchedEffect(state.loggedOut) {
-            if (state.loggedOut) restartApp()
-        }
 
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
@@ -102,7 +96,6 @@ class ProfileScreen : Screen {
                         AppIcons.Logout,
                         stringResource(Res.string.log_out),
                         onClick = { viewModel.onEvent(ProfileEvent.AskLogout) },
-                        enabled = !state.isLoggingOut,
                         destructive = true
                     )
                 }
@@ -120,7 +113,10 @@ class ProfileScreen : Screen {
                 title = { Text(stringResource(Res.string.logout_confirm_title)) },
                 text = { Text(stringResource(Res.string.logout_confirm_message)) },
                 confirmButton = {
-                    TextButton(onClick = { viewModel.onEvent(ProfileEvent.ConfirmLogout) }) {
+                    TextButton(onClick = {
+                        viewModel.onEvent(ProfileEvent.DismissLogout)
+                        logout()
+                    }) {
                         Text(stringResource(Res.string.log_out), color = MaterialTheme.colorScheme.error)
                     }
                 },

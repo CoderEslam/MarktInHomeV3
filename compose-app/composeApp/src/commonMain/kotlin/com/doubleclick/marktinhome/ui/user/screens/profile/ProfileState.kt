@@ -9,10 +9,6 @@ data class ProfileState(
     val isUploadingAvatar: Boolean = false,
     /** The "Log out?" dialog is open. */
     val confirmLogout: Boolean = false,
-    /** The logout request is in flight: further taps are ignored. */
-    val isLoggingOut: Boolean = false,
-    /** The session is cleared: the screen restarts the app at the start screen. */
-    val loggedOut: Boolean = false,
     /** Resource key or ServerMessage text, shown with `getErrorMessage(isError = true)`. */
     val message: String = ""
 )

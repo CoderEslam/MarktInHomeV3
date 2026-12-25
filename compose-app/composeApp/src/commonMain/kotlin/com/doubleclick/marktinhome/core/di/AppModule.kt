@@ -1,5 +1,6 @@
 package com.doubleclick.marktinhome.core.di
 
+import com.doubleclick.data.SessionRevoker
 import com.doubleclick.data.SettingsManager
 import com.doubleclick.data.createHttpClient
 import com.doubleclick.data.createHttpClientSendFile
@@ -104,7 +105,8 @@ val appModule = module {
     single { UploadApiService(get<HttpClient>(SEND_FILE_CLIENT)) }
     single<UploadRepo> { UploadRepoImpl(get()) }
     single { UploadUseCase(get()) }
-    factory { ProfileViewModel(get(), get(), get(), get()) }
+    single { SessionRevoker(get()) }
+    factory { ProfileViewModel(get(), get(), get()) }
     factory { EditProfileViewModel(get(), get()) }
     // Per feature, in this order (see ResturantKMP):
     // single { XApiService(get()) }

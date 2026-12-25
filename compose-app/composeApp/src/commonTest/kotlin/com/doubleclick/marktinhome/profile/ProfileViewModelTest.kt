@@ -1,16 +1,13 @@
 package com.doubleclick.marktinhome.profile
 
-import com.doubleclick.data.Constants
 import com.doubleclick.data.SettingsManager
 import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.ServerMessage
 import com.doubleclick.domain.StatusCode
 import com.doubleclick.domain.model.user.User
-import com.doubleclick.domain.usecase.AuthUseCase
 import com.doubleclick.domain.usecase.UploadUseCase
 import com.doubleclick.domain.usecase.UserUseCase
 import com.doubleclick.marktinhome.TestScreenModels
-import com.doubleclick.marktinhome.auth.FakeAuthRepo
 import com.doubleclick.marktinhome.core.image.PickedImage
 import com.doubleclick.marktinhome.ui.user.screens.profile.ProfileEvent
 import com.doubleclick.marktinhome.ui.user.screens.profile.ProfileViewModel
@@ -35,7 +32,6 @@ class ProfileViewModelTest {
 
     private val users = FakeUserRepo()
     private val uploads = FakeUploadRepo()
-    private val auth = FakeAuthRepo()
     private val settings = SettingsManager(MapSettings())
     private val models = TestScreenModels()
     private val saved = User(id = 7, name = "Ana", email = "a@b.c", phone = "0100", address = "1 Main St", imageUrl = "/files/old.png")
@@ -51,7 +47,7 @@ class ProfileViewModelTest {
     private fun TestScope.open(): ProfileViewModel {
         settings.saveSession("tok", saved)
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        return models.create { ProfileViewModel(UserUseCase(users), UploadUseCase(uploads), AuthUseCase(auth), settings) }
+        return models.create { ProfileViewModel(UserUseCase(users), UploadUseCase(uploads), settings) }
     }
 
     @Test
@@ -134,60 +130,25 @@ class ProfileViewModelTest {
     }
 
     @Test
-    fun logoutClearsSessionEvenIfServerFails() = runTest {
-        auth.logoutResult = RequestState.Error("boom", StatusCode.Unknown)
-        val vm = open()
-
-        vm.onEvent(ProfileEvent.ConfirmLogout)
-        runCurrent()
-
-        assertEquals(1, auth.logoutCalls)
-        assertEquals("", settings.getString(Constants.TOKEN_KEY))
-        assertEquals(User(), settings.getUser())
-        assertTrue(vm.state.value.loggedOut)
-    }
-
-    @Test
-    fun logoutClearsTheSessionWhenTheServerAnswersOk() = runTest {
-        val vm = open()
-
-        vm.onEvent(ProfileEvent.ConfirmLogout)
-        runCurrent()
-
-        assertEquals("", settings.getToken())
-        assertTrue(vm.state.value.loggedOut)
-    }
-
-    @Test
-    fun logoutAsksFirstAndSendsNothingUntilConfirmed() = runTest {
+    fun logoutAsksFirstAndTheDialogCanBeDismissed() = runTest {
         val vm = open()
 
         vm.onEvent(ProfileEvent.AskLogout)
-        runCurrent()
         assertTrue(vm.state.value.confirmLogout)
-        assertEquals(0, auth.logoutCalls)
-        assertEquals("tok", settings.getToken())
 
         vm.onEvent(ProfileEvent.DismissLogout)
         assertFalse(vm.state.value.confirmLogout)
-        assertEquals(0, auth.logoutCalls)
+        assertEquals("tok", settings.getToken())
     }
 
     @Test
-    fun twoLogoutTapsSendOneRequest() = runTest {
+    fun clearingTheSessionNeverShowsABlankProfile() = runTest {
         val vm = open()
-        auth.logoutGate = CompletableDeferred()
-
-        vm.onEvent(ProfileEvent.ConfirmLogout)
-        vm.onEvent(ProfileEvent.ConfirmLogout)
-        runCurrent()
-        assertEquals(1, auth.logoutCalls)
-        assertTrue(vm.state.value.isLoggingOut)
-
-        auth.logoutGate!!.complete(Unit)
         runCurrent()
 
-        assertEquals(1, auth.logoutCalls)
-        assertTrue(vm.state.value.loggedOut)
+        settings.clearSession()
+        runCurrent()
+
+        assertEquals(saved, vm.state.value.user)
     }
 }

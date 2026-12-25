@@ -24,6 +24,11 @@ class SessionExpiryTest {
     }
 
     @Test
+    fun aDeadTokenOnLogoutDoesNotShowTheSessionExpiredNotice() {
+        assertFalse(SessionExpiry.isExpired(401, "$base/auth/logout", "Bearer $token", token))
+    }
+
+    @Test
     fun sessionExpiryOnRevokedToken() {
         assertTrue(SessionExpiry.isExpired(401, "$base/me", "Bearer $token", token))
         assertFalse(SessionExpiry.isExpired(401, "$base/me", "Bearer $token", "other"))
