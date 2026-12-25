@@ -2,7 +2,7 @@ package com.doubleclick.data
 
 import com.doubleclick.data.remote.GENERIC_ERROR_KEY
 import com.doubleclick.data.remote.errorDetails
-import com.doubleclick.data.remote.validationMessage
+import com.doubleclick.data.remote.errorBodyMessage
 import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.ServerMessage
 import com.doubleclick.domain.StatusCode
@@ -39,8 +39,8 @@ internal fun HttpResponse.getStatusCode(): StatusCode =
     StatusCode.entries.find { it.code == status.value } ?: StatusCode.Unknown
 
 /**
- * Builds the user-facing message for a non-2xx response. A 422 carries validation text
- * meant for the user, so it is marked with [ServerMessage]; other errors keep the raw
+ * Builds the user-facing message for a non-2xx response. The backend's message (a 422's
+ * validation text, or the envelope `message` of any other error) is meant for the user, so it is marked with [ServerMessage]; other errors keep the raw
  * body for the caller (UI will replace it with [GENERIC_ERROR_KEY] when it can't be shown).
  */
 @PublishedApi
@@ -50,7 +50,7 @@ internal suspend fun HttpResponse.toErrorMessage(): String = toError().message
 @PublishedApi
 internal suspend fun HttpResponse.toError(): RequestState.Error {
     val raw = runCatching { bodyAsText() }.getOrDefault("")
-    val message = if (status.value == 422) validationMessage(raw)?.let(ServerMessage::wrap) ?: raw else raw
+    val message = errorBodyMessage(status.value, raw)
     val (server, fields) = errorDetails(raw)
     return RequestState.Error(message, getStatusCode(), fields, server)
 }

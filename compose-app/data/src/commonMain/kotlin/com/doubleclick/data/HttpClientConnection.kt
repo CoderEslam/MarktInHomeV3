@@ -29,6 +29,7 @@ fun createHttpClient(settingsManager: SettingsManager): HttpClient {
             install(Logging) {
                 level = LogLevel.ALL // Choose the level of detail (BODY, HEADERS, INFO, ALL)
                 logger = Logger.SIMPLE // You can also use Logger.DEFAULT or a custom logger
+                sanitizeHeader { it == HttpHeaders.Authorization } // tokens never reach logcat
             }
         }
         install(ContentNegotiation) {
@@ -63,6 +64,7 @@ fun createHttpClientSendFile(settingsManager: SettingsManager): HttpClient {
             install(Logging) {
                 level = LogLevel.INFO // not ALL: the body is the file
                 logger = Logger.SIMPLE
+                sanitizeHeader { it == HttpHeaders.Authorization }
             }
         }
         install(ContentNegotiation) {

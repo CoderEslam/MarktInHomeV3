@@ -1,13 +1,14 @@
 package com.doubleclick.data.remote
 
 import com.doubleclick.data.json
+import com.doubleclick.domain.ServerMessage
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 
-// Matches a key handled by String.getErrorMessage() so network/timeout/serialization
+// Matches a key handled by String.getErrorMessage() (composeApp core/extension/String.kt) so network/timeout/serialization
 // failures resolve to a generic, localized message instead of leaving the caller's
 // RequestState stuck on Loading with no feedback at all.
 @PublishedApi
@@ -51,3 +52,15 @@ fun errorDetails(body: String): Pair<String?, Map<String, List<String>>> = runCa
     }.filterValues { it.isNotEmpty() }
     message to fields
 }.getOrDefault(null to emptyMap())
+
+
+/**
+ * The message an error body is reported with: a 422 gets its validation lines, any other status the
+ * envelope's own `message` (e.g. a 409 "This order was already handled."), both marked with
+ * [ServerMessage] so the UI shows them word for word. A body that is not that envelope (HTML, empty)
+ * stays raw, and the UI replaces it with the generic text.
+ */
+fun errorBodyMessage(status: Int, raw: String): String {
+    val text = if (status == 422) validationMessage(raw) else errorDetails(raw).first
+    return text?.let(ServerMessage::wrap) ?: raw
+}
