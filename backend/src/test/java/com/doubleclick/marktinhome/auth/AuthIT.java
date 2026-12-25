@@ -80,6 +80,26 @@ class AuthIT extends ApiTestBase {
                 .andExpect(jsonPath("$.message").value("Please sign in again."));
     }
 
+    /** Logout revokes the token whatever the client sends with it: the body only carries the optional device token. */
+    @Test
+    void logoutRevokesTheTokenWhateverTheBody() throws Exception {
+        String[][] cases = {
+                {MediaType.APPLICATION_FORM_URLENCODED_VALUE, "deviceToken=fcm-1"},
+                {MediaType.TEXT_PLAIN_VALUE, "bye"},
+                {MediaType.APPLICATION_JSON_VALUE, "{not json"},
+                {MediaType.APPLICATION_JSON_VALUE, "[\"fcm-1\"]"},
+                {null, null},
+        };
+        for (int i = 0; i < cases.length; i++) {
+            String token = register("logout" + i + "@x.com");
+            var request = post("/api/v1/auth/logout").with(auth(token));
+            if (cases[i][0] != null) request.contentType(cases[i][0]);
+            if (cases[i][1] != null) request.content(cases[i][1]);
+            mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("success"));
+            mvc.perform(get("/api/v1/me").with(auth(token))).andExpect(status().isUnauthorized());
+        }
+    }
+
     @Test
     void updateMeChangesProfile() throws Exception {
         String token = register("a@x.com");

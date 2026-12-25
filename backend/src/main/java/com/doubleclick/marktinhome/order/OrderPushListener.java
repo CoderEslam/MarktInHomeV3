@@ -43,7 +43,7 @@ public class OrderPushListener {
                             "status", o.getStatus().name()),
                     "orders"));
         } catch (Exception e) {
-            log.warn("Order placed push failed for order {}: {}: {}", event.orderId(), e.getClass().getSimpleName(), e.getMessage());
+            log.warn("Order placed push failed for order {}: {}", event.orderId(), e.getClass().getSimpleName());
         }
     }
 
@@ -61,7 +61,7 @@ public class OrderPushListener {
                             "status", o.getStatus().name()),
                     "orders"));
         } catch (Exception e) {
-            log.warn("Order decided push failed for order {}: {}: {}", event.orderId(), e.getClass().getSimpleName(), e.getMessage());
+            log.warn("Order decided push failed for order {}: {}", event.orderId(), e.getClass().getSimpleName());
         }
     }
 

@@ -30,7 +30,8 @@ public class PushService {
                 devices.deleteByTokenIn(invalid);
             }
         } catch (Exception e) {
-            log.warn("Push to user {} failed: {}: {}", userId, e.getClass().getSimpleName(), e.getMessage());
+            // The class only: a message may carry tokens or user data.
+            log.warn("Push to user {} failed: {}", userId, e.getClass().getSimpleName());
         }
     }
 }
