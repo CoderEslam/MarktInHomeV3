@@ -30,12 +30,14 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
+    implementation("com.google.firebase:firebase-admin:9.12.0")
     runtimeOnly("org.postgresql:postgresql")
     implementation("io.zonky.test:embedded-postgres:2.2.3")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    testImplementation("org.awaitility:awaitility")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

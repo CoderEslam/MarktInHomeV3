@@ -2,9 +2,12 @@ package com.doubleclick.marktinhome.auth;
 
 import com.doubleclick.marktinhome.auth.dto.*;
 import com.doubleclick.marktinhome.common.ApiResponse;
+import com.doubleclick.marktinhome.notification.DeviceTokenRepository;
+import com.doubleclick.marktinhome.security.CurrentUser;
 import com.doubleclick.marktinhome.security.TokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -13,10 +16,12 @@ public class AuthController {
 
     private final AuthService auth;
     private final TokenService tokens;
+    private final DeviceTokenRepository devices;
 
-    public AuthController(AuthService auth, TokenService tokens) {
+    public AuthController(AuthService auth, TokenService tokens, DeviceTokenRepository devices) {
         this.auth = auth;
         this.tokens = tokens;
+        this.devices = devices;
     }
 
     @PostMapping("/register")
@@ -30,7 +35,11 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ApiResponse<Object> logout(HttpServletRequest request) {
+    public ApiResponse<Object> logout(HttpServletRequest request, @AuthenticationPrincipal CurrentUser me,
+                                      @RequestBody(required = false) LogoutRequest body) {
+        if (body != null && body.deviceToken() != null && !body.deviceToken().isBlank() && me != null) {
+            devices.deleteByTokenAndUserId(body.deviceToken().trim(), me.id());
+        }
         String header = request.getHeader("Authorization");
         if (header != null && header.regionMatches(true, 0, "Bearer ", 0, 7)) {
             tokens.revoke(header.substring(7).trim());

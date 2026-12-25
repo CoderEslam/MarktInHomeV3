@@ -17,6 +17,7 @@ import java.util.List;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 @SpringBootTest
+@org.springframework.context.annotation.Import(FakePushSender.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 public abstract class ApiTestBase {
@@ -30,8 +31,12 @@ public abstract class ApiTestBase {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private FakePushSender fakePush;
+
     @BeforeEach
     void truncateAllTables() {
+        fakePush.clear();
         List<String> tables = jdbc.queryForList(
                 "SELECT table_name FROM information_schema.tables "
                         + "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' "

@@ -14,6 +14,7 @@ import com.doubleclick.marktinhome.order.dto.OrderDto;
 import com.doubleclick.marktinhome.order.dto.OrderItemDto;
 import com.doubleclick.marktinhome.user.User;
 import com.doubleclick.marktinhome.user.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -35,11 +36,11 @@ public class OrderService {
     private final ProductRepository products;
     private final ProductService productService;
     private final UserRepository users;
-    private final OrderEvents events;
+    private final ApplicationEventPublisher events;
 
     public OrderService(OrderRepository orders, OrderItemRepository orderItems, CartItemRepository cartItems,
                         ProductRepository products, ProductService productService, UserRepository users,
-                        OrderEvents events) {
+                        ApplicationEventPublisher events) {
         this.orders = orders;
         this.orderItems = orderItems;
         this.cartItems = cartItems;
@@ -108,7 +109,7 @@ public class OrderService {
         }
         cartItems.deleteByIdIn(lockedIds);
         orders.flush();
-        placed.forEach(events::orderPlaced);
+        placed.forEach(o -> events.publishEvent(new OrderPlacedEvent(o.getId())));
         return toDtos(placed, allItems);
     }
 
@@ -143,7 +144,7 @@ public class OrderService {
         o.setStatus(target);
         o.setDecidedAt(Timestamps.now());
         orders.saveAndFlush(o);
-        events.orderDecided(o);
+        events.publishEvent(new OrderDecidedEvent(o.getId()));
         return toDtos(List.of(o), orderItems.findByOrderIdInOrderByIdAsc(List.of(o.getId()))).get(0);
     }
 

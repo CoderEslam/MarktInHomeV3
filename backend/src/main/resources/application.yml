@@ -15,5 +15,7 @@ server:
     max-swallow-size: 64MB
 app:
   admin-emails: ${APP_ADMIN_EMAILS:}
+  fcm:
+    credentials-file: ${APP_FCM_CREDENTIALS_FILE:}
   storage:
     dir: ./storage
