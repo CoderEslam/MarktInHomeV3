@@ -1,0 +1,4 @@
+app:
+  embedded-db:
+    port: 0
+    data-dir: ""

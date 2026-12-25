@@ -1,0 +1,52 @@
+package com.doubleclick.marktinhome.common;
+
+import com.doubleclick.marktinhome.support.ApiTestBase;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class EnvelopeIT extends ApiTestBase {
+
+    @Test
+    void okIsEnveloped() throws Exception {
+        mvc.perform(get("/api/v1/test/ok"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andExpect(jsonPath("$.data.a").value(1))
+                .andExpect(jsonPath("$.message").value(""))
+                .andExpect(jsonPath("$.meta").doesNotExist());
+    }
+
+    @Test
+    void notFoundIsEnveloped() throws Exception {
+        mvc.perform(get("/api/v1/test/missing"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value("error"))
+                .andExpect(jsonPath("$.message").value("Nothing here"));
+    }
+
+    @Test
+    void validationIs422WithFieldErrors() throws Exception {
+        mvc.perform(post("/api/v1/test/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.status").value("error"))
+                .andExpect(jsonPath("$.data.errors.name[0]").exists());
+    }
+
+    @Test
+    void pageHasSnakeCaseMeta() throws Exception {
+        mvc.perform(get("/api/v1/test/page"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0]").value("x"))
+                .andExpect(jsonPath("$.meta.current_page").value(1))
+                .andExpect(jsonPath("$.meta.per_page").value(20))
+                .andExpect(jsonPath("$.meta.total").value(41))
+                .andExpect(jsonPath("$.meta.last_page").value(3));
+    }
+}

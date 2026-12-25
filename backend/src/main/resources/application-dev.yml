@@ -1,0 +1,4 @@
+app:
+  embedded-db:
+    port: 54329
+    data-dir: ./data/pg

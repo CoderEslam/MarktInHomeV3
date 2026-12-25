@@ -1,0 +1,16 @@
+spring:
+  profiles:
+    default: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  servlet:
+    multipart:
+      max-file-size: 50MB
+server:
+  port: 8080
+app:
+  admin-emails: ${APP_ADMIN_EMAILS:}
+  storage:
+    dir: ./storage

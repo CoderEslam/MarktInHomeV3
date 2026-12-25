@@ -1,0 +1,64 @@
+package com.doubleclick.marktinhome.common;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<ApiResponse<Object>> handleApi(ApiException e) {
+        return ResponseEntity.status(e.getStatus()).body(ApiResponse.error(e.getMessage(), e.getData()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ApiResponse<Object>> handleValidation(MethodArgumentNotValidException e) {
+        Map<String, List<String>> errors = new LinkedHashMap<>();
+        e.getBindingResult().getFieldErrors().forEach(fe ->
+                errors.computeIfAbsent(fe.getField(), k -> new ArrayList<>()).add(fe.getDefaultMessage()));
+        e.getBindingResult().getGlobalErrors().forEach(ge ->
+                errors.computeIfAbsent(ge.getObjectName(), k -> new ArrayList<>()).add(ge.getDefaultMessage()));
+        return unprocessable("The given data was invalid", Map.of("errors", errors));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiResponse<Object>> handleTooLarge(MaxUploadSizeExceededException e) {
+        String message = "The file is too large";
+        return unprocessable(message, Map.of("errors", Map.of("file", List.of(message))));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiResponse<Object>> handleUnreadable(HttpMessageNotReadableException e) {
+        String message = "The request body is missing or malformed";
+        return unprocessable(message, Map.of("errors", Map.of("body", List.of(message))));
+    }
+
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ApiResponse<Object>> handleOther(Exception e) throws Exception {
+        if (e instanceof org.springframework.web.ErrorResponse || e instanceof org.springframework.security.core.AuthenticationException
+                || e instanceof org.springframework.security.access.AccessDeniedException) {
+            throw e; // framework-defined statuses (404 route, 405, 401, 403...) keep their own handling
+        }
+        log.error("Unhandled exception", e);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.error("Something went wrong", null));
+    }
+
+    private static ResponseEntity<ApiResponse<Object>> unprocessable(String message, Object data) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(ApiResponse.error(message, data));
+    }
+}
