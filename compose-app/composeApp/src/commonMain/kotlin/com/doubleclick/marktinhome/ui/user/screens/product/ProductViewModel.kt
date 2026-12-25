@@ -1,6 +1,7 @@
 package com.doubleclick.marktinhome.ui.user.screens.product
 
 import cafe.adriel.voyager.core.model.screenModelScope
+import com.doubleclick.data.SettingsManager
 import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.StatusCode
 import com.doubleclick.domain.model.cart.AddToCartRequest
@@ -18,8 +19,9 @@ private const val MAX_QUANTITY = 99
 class ProductViewModel(
     private val catalogUseCase: CatalogUseCase,
     private val cartUseCase: CartUseCase,
+    settingsManager: SettingsManager,
     private val productId: String
-) : BaseViewModel<ProductState, ProductEvent>(ProductState()) {
+) : BaseViewModel<ProductState, ProductEvent>(ProductState(myId = settingsManager.getUser().id)) {
 
     private var loading = false
     private var favoriteInFlight = false

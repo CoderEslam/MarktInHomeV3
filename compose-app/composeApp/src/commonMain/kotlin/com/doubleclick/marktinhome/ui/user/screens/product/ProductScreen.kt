@@ -47,7 +47,6 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.doubleclick.data.SettingsManager
 import com.doubleclick.domain.model.catalog.ColorOption
 import com.doubleclick.domain.model.catalog.ProductDetail
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
@@ -90,7 +89,6 @@ import dev.glint.compose.interaction.pop
 import dev.glint.compose.loading.AutoSkeleton
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 import kotlin.math.roundToInt
 
@@ -105,8 +103,6 @@ class ProductScreen(val productId: Long) : Screen {
         val viewModel = koinScreenModel<ProductViewModel> { parametersOf(productId.toString()) }
         val state by viewModel.state.collectAsState()
         val product = state.product
-        // Hides "Message seller" on my own product.
-        val myId = koinInject<SettingsManager>().getUser().id
 
         Column(Modifier.fillMaxSize()) {
             val favoriteDescription = stringResource(
@@ -160,7 +156,7 @@ class ProductScreen(val productId: Long) : Screen {
                                     interactive = !state.isLoading,
                                     onEvent = viewModel::onEvent,
                                     onOpenComments = { navigator.openComments(it) },
-                                    canMessageSeller = product != null && product.seller.id > 0 && product.seller.id != myId,
+                                    canMessageSeller = state.canMessageSeller,
                                     onMessageSeller = { navigator.openChat(it) }
                                 )
                             }

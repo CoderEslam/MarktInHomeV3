@@ -103,7 +103,7 @@ val appModule = module {
     single<OrderRepo> { OrderRepoImpl(get()) }
     single { OrderUseCase(get()) }
     factory { CheckoutViewModel(get(), get()) }
-    factory { params -> ProductViewModel(get(), get(), params.get()) }
+    factory { params -> ProductViewModel(get(), get(), get(), params.get()) }
     factory { params -> CommentsViewModel(get(), params.get()) }
     factory { FavoritesViewModel(get()) }
     factory { MyOrdersViewModel(get()) }

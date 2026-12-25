@@ -11,6 +11,7 @@ import com.doubleclick.domain.model.chat.MessagePage
 import com.doubleclick.domain.model.chat.SendMessageRequest
 import com.doubleclick.domain.model.chat.UnreadCount
 import com.doubleclick.domain.repo.ChatRepo
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /** Answers every call with the preset result (Loading first, like the real service); [socket] plays the live socket. */
@@ -21,10 +22,16 @@ class FakeChatRepo : ChatRepo {
         { RequestState.Success(ApiPagedResponse()) }
     val conversationsRequests = mutableListOf<Int>()
 
+    /** When set, getConversations waits here (after Loading) so a test can hold a request open. */
+    var conversationsGate: CompletableDeferred<Unit>? = null
+
     override suspend fun getConversations(page: Int, response: (RequestState<ApiPagedResponse<Conversation>>) -> Unit) {
         conversationsRequests += page
+        // The result is taken when the request is sent: a held request answers with what was served then.
+        val result = conversationsResult(page)
         response(RequestState.Loading)
-        response(conversationsResult(page))
+        conversationsGate?.await()
+        response(result)
     }
 
     var unreadCountResult: RequestState<ApiBaseResponse<UnreadCount>> =

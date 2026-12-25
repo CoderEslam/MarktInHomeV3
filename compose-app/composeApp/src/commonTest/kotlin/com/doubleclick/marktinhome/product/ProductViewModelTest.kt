@@ -1,5 +1,6 @@
 package com.doubleclick.marktinhome.product
 
+import com.doubleclick.data.SettingsManager
 import com.doubleclick.domain.ApiBaseResponse
 import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.ServerMessage
@@ -7,9 +8,12 @@ import com.doubleclick.domain.StatusCode
 import com.doubleclick.domain.model.catalog.ColorOption
 import com.doubleclick.domain.model.catalog.ProductDetail
 import com.doubleclick.domain.model.catalog.Rating
+import com.doubleclick.domain.model.user.User
+import com.doubleclick.domain.model.user.UserRef
 import com.doubleclick.domain.usecase.CartUseCase
 import com.doubleclick.domain.usecase.CatalogUseCase
 import com.doubleclick.marktinhome.TestScreenModels
+import com.russhwolf.settings.MapSettings
 import com.doubleclick.marktinhome.home.FakeCatalogRepo
 import com.doubleclick.marktinhome.ui.user.screens.product.ProductEvent
 import com.doubleclick.marktinhome.ui.user.screens.product.ProductState
@@ -36,6 +40,8 @@ class ProductViewModelTest {
 
     private val catalog = FakeCatalogRepo()
     private val cart = FakeCartRepo()
+    // Signed in as user 5.
+    private val settings = SettingsManager(MapSettings()).apply { saveSession("tok", User(id = 5, name = "Me")) }
     private val models = TestScreenModels()
 
     @AfterTest
@@ -63,7 +69,7 @@ class ProductViewModelTest {
     private fun TestScope.open(detail: ProductDetail = product()): ProductViewModel {
         catalog.productResult = RequestState.Success(ApiBaseResponse(data = detail))
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), "7") }
+        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), settings, "7") }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         return vm
     }
@@ -87,7 +93,7 @@ class ProductViewModelTest {
             ServerMessage.wrap("Product not found."), code = StatusCode.NotFound
         )
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), "999") }
+        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), settings, "999") }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
 
         assertEquals(ServerMessage.wrap("Product not found."), vm.state.value.error)
@@ -100,7 +106,7 @@ class ProductViewModelTest {
     fun aNetworkFailureShowsTheGenericKeyAndRetryRecovers() = runTest {
         catalog.productResult = RequestState.Error("Network error: timeout")
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), "7") }
+        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), settings, "7") }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         assertEquals("server_error_or_internet_connection_problem", vm.state.value.error)
         assertFalse(vm.state.value.notFound)
@@ -286,5 +292,14 @@ class ProductViewModelTest {
         // Free again after the answer.
         vm.onEvent(ProductEvent.Rate(3))
         assertEquals(listOf(7L to 5, 7L to 3), catalog.rateCalls)
+    }
+
+    @Test
+    fun messageSellerIsOfferedOnlyOnSomeoneElsesProduct() = runTest {
+        assertTrue(open(product().copy(seller = UserRef(id = 9, name = "Seller"))).state.value.canMessageSeller)
+        models.disposeAll()
+        assertFalse(open(product().copy(seller = UserRef(id = 5, name = "Me"))).state.value.canMessageSeller)
+        models.disposeAll()
+        assertFalse(open(product().copy(seller = UserRef())).state.value.canMessageSeller)
     }
 }

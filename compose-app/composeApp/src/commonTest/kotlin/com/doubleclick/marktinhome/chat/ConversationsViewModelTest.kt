@@ -11,8 +11,10 @@ import com.doubleclick.domain.model.chat.MessageType
 import com.doubleclick.domain.usecase.ChatUseCase
 import com.doubleclick.marktinhome.TestScreenModels
 import com.doubleclick.marktinhome.core.chat.OpenChat
+import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsEvent
 import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsState
 import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -184,5 +186,72 @@ class ConversationsViewModelTest {
         assertEquals(listOf(1, 1), repo.conversationsRequests)
         assertEquals(listOf(200L, 100L), vm.state.value.items.map { it.id })
         assertEquals(5, vm.row(200).unreadCount)
+    }
+
+    @Test
+    fun aFailedRefreshIsShownOnceNotAgainOnEverySocketChange() = runTest {
+        serve(a, b)
+        val vm = open()
+        repo.conversationsResult = { RequestState.Error("boom") }
+        vm.onEvent(ConversationsEvent.Refresh)
+        runCurrent()
+        assertEquals("server_error_or_internet_connection_problem", vm.state.value.message)
+
+        vm.onEvent(ConversationsEvent.ClearMessage)
+        runCurrent()
+        emit(ChatSocketEvent.Presence(userId = 20, online = true, lastSeenAt = null))
+        emit(ChatSocketEvent.Read(conversationId = 200, userId = 1, lastMessageId = 2001))
+        assertEquals("", vm.state.value.message)
+        assertEquals(2, vm.state.value.items.size)
+    }
+
+    @Test
+    fun aMessageDuringARefreshReloadsSoTheStaleResponseCannotWin() = runTest {
+        serve(a, b)
+        val vm = open()
+        // The refresh in flight was sent before the message: its answer is stale.
+        val gate = CompletableDeferred<Unit>()
+        repo.conversationsGate = gate
+        vm.onEvent(ConversationsEvent.Refresh)
+        runCurrent()
+        assertEquals(listOf(1, 1), repo.conversationsRequests)
+
+        val newest = b.copy(
+            lastMessage = message(id = 2002, conversationId = 200, senderId = 20),
+            unreadCount = 3
+        )
+        serve(newest, a)
+        emit(ChatSocketEvent.MessageReceived(message(id = 2002, conversationId = 200, senderId = 20)))
+        assertEquals(listOf(1, 1, 1), repo.conversationsRequests)
+
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(200L, 100L), vm.state.value.items.map { it.id })
+        assertEquals(3, vm.row(200).unreadCount)
+        assertEquals(2002L, vm.row(200).lastMessage?.id)
+    }
+
+    @Test
+    fun theReloadOnReconnectIsSilentButAPullShowsTheSpinner() = runTest {
+        serve(a, b)
+        val vm = open()
+        val gate = CompletableDeferred<Unit>()
+        repo.conversationsGate = gate
+        emit(ChatSocketEvent.Connected)
+        assertEquals(listOf(1, 1), repo.conversationsRequests)
+        assertEquals(false, vm.state.value.isRefreshing)
+        assertEquals(false, vm.state.value.showSkeleton)
+        assertEquals(2, vm.state.value.items.size)
+        gate.complete(Unit)
+        runCurrent()
+
+        val pull = CompletableDeferred<Unit>()
+        repo.conversationsGate = pull
+        vm.onEvent(ConversationsEvent.Refresh)
+        runCurrent()
+        assertTrue(vm.state.value.isRefreshing)
+        pull.complete(Unit)
+        runCurrent()
+        assertEquals(false, vm.state.value.isRefreshing)
     }
 }

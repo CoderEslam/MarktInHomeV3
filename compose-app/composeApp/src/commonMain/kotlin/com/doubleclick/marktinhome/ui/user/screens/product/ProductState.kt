@@ -17,8 +17,17 @@ data class ProductState(
     val isRating: Boolean = false,
     val isAddingToCart: Boolean = false,
     /** One-shot snackbar text (resource key or ServerMessage text), cleared with `ClearMessage`. */
-    val message: String = ""
+    val message: String = "",
+    /** The signed-in user, to tell my own products from others'. */
+    val myId: Long = 0
 ) {
+    /** "Message seller" is offered on someone else's product only. */
+    val canMessageSeller: Boolean
+        get() {
+            val sellerId = product?.seller?.id ?: return false
+            return sellerId > 0 && sellerId != myId
+        }
+
     /** A product that offers colors or sizes needs one of each chosen before it can be added. */
     val canAddToCart: Boolean
         get() {
