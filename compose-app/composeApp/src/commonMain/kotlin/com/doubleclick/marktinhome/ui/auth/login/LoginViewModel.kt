@@ -1,18 +1,21 @@
 package com.doubleclick.marktinhome.ui.auth.login
 
+import androidx.compose.ui.text.input.TextFieldValue
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.doubleclick.data.SettingsManager
 import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.model.auth.LoginRequest
 import com.doubleclick.domain.usecase.AuthUseCase
 import com.doubleclick.marktinhome.BaseViewModel
+import com.doubleclick.marktinhome.core.extension.toErrorDisplay
 import com.doubleclick.marktinhome.core.validation.firstInvalid
 import com.doubleclick.marktinhome.core.validation.isValidEmail
 import kotlinx.coroutines.launch
 
 class LoginViewModel(
     private val authUseCase: AuthUseCase,
-    private val settingsManager: SettingsManager
+    private val settingsManager: SettingsManager,
+    private val deviceName: String? = null
 ) : BaseViewModel<LoginState, LoginEvent>(LoginState()) {
 
     override fun onEvent(event: LoginEvent) {
@@ -21,6 +24,8 @@ class LoginViewModel(
             is LoginEvent.Password -> updateState { it.copy(password = event.password, fieldErrors = it.fieldErrors - "password") }
             is LoginEvent.PasswordVisible -> updateState { it.copy(passwordVisible = event.show) }
             is LoginEvent.Login -> login()
+            // The screen has acted on loggedIn: a later visit must not route again.
+            is LoginEvent.NavigationHandled -> updateState { it.copy(loggedIn = false) }
             is LoginEvent.Message -> updateState { it.copy(message = event.message) }
         }
     }
@@ -37,16 +42,20 @@ class LoginViewModel(
             return@launch
         }
         authUseCase.login(
-            LoginRequest(email = currentState.email.text.trim(), password = currentState.password.text)
+            LoginRequest(
+                email = currentState.email.text.trim(),
+                password = currentState.password.text,
+                deviceName = deviceName
+            )
         ) { response ->
             when (response) {
                 is RequestState.Error -> updateState {
-                    val fields = response.fieldErrors.mapValues { (_, messages) -> messages.first() }
+                    val display = response.toErrorDisplay(setOf("email", "password"))
                     it.copy(
                         isLoading = false,
                         loggedIn = false,
-                        message = if (fields.isEmpty()) response.message else "",
-                        fieldErrors = fields,
+                        message = display.message,
+                        fieldErrors = display.fieldErrors,
                         failedAttempts = it.failedAttempts + 1
                     )
                 }
@@ -60,7 +69,7 @@ class LoginViewModel(
                         } else {
                             // Saved before the screen sees loggedIn: it navigates away at once.
                             settingsManager.saveSession(auth.accessToken, auth.user)
-                            updateState { it.copy(isLoading = false, loggedIn = true) }
+                            updateState { it.copy(isLoading = false, loggedIn = true, password = TextFieldValue()) }
                         }
                     },
                     onError = {}

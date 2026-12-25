@@ -3,6 +3,7 @@ package com.doubleclick.marktinhome.core.di
 import com.doubleclick.data.SettingsManager
 import com.doubleclick.data.createHttpClient
 import com.doubleclick.data.createHttpClientSendFile
+import com.doubleclick.marktinhome.deviceName
 import com.doubleclick.marktinhome.getSettings
 import com.doubleclick.data.remote.AuthApiService
 import com.doubleclick.data.repo.AuthRepoImpl
@@ -35,7 +36,7 @@ val appModule = module {
     single { AuthApiService(get()) }
     single<AuthRepo> { AuthRepoImpl(get()) }
     single { AuthUseCase(get()) }
-    factory { LoginViewModel(get(), get()) }
+    factory { LoginViewModel(get(), get(), deviceName()) }
     factory { RegisterViewModel(get(), get()) }
     factory { ForgotPasswordViewModel(get()) }
     factory { OnboardingViewModel(get()) }

@@ -1,11 +1,13 @@
 package com.doubleclick.marktinhome.ui.auth.register
 
+import androidx.compose.ui.text.input.TextFieldValue
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.doubleclick.data.SettingsManager
 import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.model.auth.RegisterRequest
 import com.doubleclick.domain.usecase.AuthUseCase
 import com.doubleclick.marktinhome.BaseViewModel
+import com.doubleclick.marktinhome.core.extension.toErrorDisplay
 import com.doubleclick.marktinhome.core.validation.firstInvalid
 import com.doubleclick.marktinhome.core.validation.isValidEmail
 import com.doubleclick.marktinhome.core.validation.isValidNewPassword
@@ -25,6 +27,7 @@ class RegisterViewModel(
             is RegisterEvent.ConfirmPassword -> updateState { it.copy(confirmPassword = event.confirmPassword) }
             is RegisterEvent.PasswordVisible -> updateState { it.copy(passwordVisible = event.show) }
             is RegisterEvent.Register -> register()
+            is RegisterEvent.NavigationHandled -> updateState { it.copy(loggedIn = false) }
             is RegisterEvent.Message -> updateState { it.copy(message = event.message) }
         }
     }
@@ -56,12 +59,12 @@ class RegisterViewModel(
         ) { response ->
             when (response) {
                 is RequestState.Error -> updateState {
-                    val fields = response.fieldErrors.mapValues { (_, messages) -> messages.first() }
+                    val display = response.toErrorDisplay(setOf("name", "email", "phone", "password"))
                     it.copy(
                         isLoading = false,
                         loggedIn = false,
-                        message = if (fields.isEmpty()) response.message else "",
-                        fieldErrors = fields
+                        message = display.message,
+                        fieldErrors = display.fieldErrors
                     )
                 }
 
@@ -73,7 +76,9 @@ class RegisterViewModel(
                             updateState { it.copy(isLoading = false, message = "server_error_or_internet_connection_problem") }
                         } else {
                             settingsManager.saveSession(auth.accessToken, auth.user)
-                            updateState { it.copy(isLoading = false, loggedIn = true) }
+                            updateState {
+                                it.copy(isLoading = false, loggedIn = true, password = TextFieldValue(), confirmPassword = TextFieldValue())
+                            }
                         }
                     },
                     onError = {}

@@ -10,11 +10,11 @@ import com.doubleclick.marktinhome.ui.onboarding.OnboardingScreen
 enum class SessionDestination { Main, Onboarding, Login }
 
 /**
- * Signed in (a saved token) -> Main; otherwise Onboarding until it has been finished once, then Login.
+ * Onboarding until it has been finished once; then a saved token -> Main, otherwise Login.
  */
 fun sessionDestination(settingsManager: SettingsManager): SessionDestination = when {
-    settingsManager.getToken().isNotEmpty() -> SessionDestination.Main
     !settingsManager.isOnboardingDone() -> SessionDestination.Onboarding
+    settingsManager.getToken().isNotEmpty() -> SessionDestination.Main
     else -> SessionDestination.Login
 }
 

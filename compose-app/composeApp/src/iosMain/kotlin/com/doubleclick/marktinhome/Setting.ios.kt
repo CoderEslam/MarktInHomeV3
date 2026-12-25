@@ -7,3 +7,5 @@ import platform.Foundation.NSUserDefaults
 actual fun getSettings(): Settings {
     return NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults)
 }
+
+actual fun deviceName(): String = "iOS ${platform.UIKit.UIDevice.currentDevice.model}"

@@ -6,6 +6,7 @@ import com.doubleclick.domain.model.auth.ForgotPasswordRequest
 import com.doubleclick.domain.model.auth.ResetPasswordRequest
 import com.doubleclick.domain.usecase.AuthUseCase
 import com.doubleclick.marktinhome.BaseViewModel
+import com.doubleclick.marktinhome.core.extension.toErrorDisplay
 import com.doubleclick.marktinhome.core.validation.firstInvalid
 import com.doubleclick.marktinhome.core.validation.isValidEmail
 import com.doubleclick.marktinhome.core.validation.isValidNewPassword
@@ -21,7 +22,7 @@ class ForgotPasswordViewModel(
 
     override fun onEvent(event: ForgotPasswordEvent) {
         when (event) {
-            is ForgotPasswordEvent.Email -> updateState { it.copy(email = event.email) }
+            is ForgotPasswordEvent.Email -> updateState { it.copy(email = event.email, fieldErrors = it.fieldErrors - "email") }
             is ForgotPasswordEvent.Code -> updateState { it.copy(code = event.code, fieldErrors = it.fieldErrors - "code") }
             is ForgotPasswordEvent.Password -> updateState { it.copy(password = event.password, fieldErrors = it.fieldErrors - "password") }
             is ForgotPasswordEvent.ConfirmPassword -> updateState { it.copy(confirmPassword = event.confirmPassword) }
@@ -49,8 +50,8 @@ class ForgotPasswordViewModel(
         authUseCase.forgotPassword(ForgotPasswordRequest(currentState.email.text.trim())) { response ->
             when (response) {
                 is RequestState.Error -> updateState {
-                    val fields = response.firstFieldErrors()
-                    it.copy(isLoading = false, message = if (fields.isEmpty()) response.message else "", fieldErrors = fields)
+                    val display = response.toErrorDisplay(setOf("email"))
+                    it.copy(isLoading = false, message = display.message, fieldErrors = display.fieldErrors)
                 }
 
                 else -> response.handelState(
@@ -86,8 +87,8 @@ class ForgotPasswordViewModel(
         ) { response ->
             when (response) {
                 is RequestState.Error -> updateState {
-                    val fields = response.firstFieldErrors()
-                    it.copy(isLoading = false, message = if (fields.isEmpty()) response.message else "", fieldErrors = fields)
+                    val display = response.toErrorDisplay(setOf("code", "password"))
+                    it.copy(isLoading = false, message = display.message, fieldErrors = display.fieldErrors)
                 }
 
                 else -> response.handelState(
@@ -98,7 +99,4 @@ class ForgotPasswordViewModel(
             }
         }
     }
-
-    private fun RequestState.Error.firstFieldErrors(): Map<String, String> =
-        fieldErrors.mapValues { (_, messages) -> messages.first() }
 }

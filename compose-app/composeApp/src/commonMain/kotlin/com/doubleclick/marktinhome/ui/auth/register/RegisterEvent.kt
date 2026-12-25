@@ -10,5 +10,6 @@ sealed interface RegisterEvent {
     data class ConfirmPassword(val confirmPassword: TextFieldValue) : RegisterEvent
     data class PasswordVisible(val show: Boolean) : RegisterEvent
     data object Register : RegisterEvent
+    data object NavigationHandled : RegisterEvent
     data class Message(val message: String) : RegisterEvent
 }

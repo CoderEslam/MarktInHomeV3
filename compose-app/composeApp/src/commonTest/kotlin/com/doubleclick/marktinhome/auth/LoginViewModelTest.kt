@@ -57,6 +57,29 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun navigationHandledResetsLoggedInAndPasswordIsCleared() = runTest {
+        val vm = open()
+        vm.fill()
+        vm.onEvent(LoginEvent.Login)
+        assertTrue(vm.state.value.loggedIn)
+        assertEquals("", vm.state.value.password.text)
+
+        vm.onEvent(LoginEvent.NavigationHandled)
+        assertFalse(vm.state.value.loggedIn)
+        assertEquals("", vm.state.value.password.text)
+    }
+
+    @Test
+    fun loginSendsTheDeviceName() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        val vm = models.create { LoginViewModel(AuthUseCase(repo), settings, "Android Pixel") }
+        vm.fill()
+        vm.onEvent(LoginEvent.Login)
+
+        assertEquals("Android Pixel", repo.logins.single().deviceName)
+    }
+
+    @Test
     fun wrongPasswordShowsMessageAndShakes() = runTest {
         val body = """{"status":"error","data":null,"message":"Email or password is incorrect."}"""
         repo.loginResult = RequestState.Error(body, StatusCode.Unauthorized)

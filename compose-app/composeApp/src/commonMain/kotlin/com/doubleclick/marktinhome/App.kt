@@ -3,6 +3,7 @@ package com.doubleclick.marktinhome
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -20,6 +21,8 @@ import com.doubleclick.marktinhome.core.session.SessionExpiredHandler
 import com.doubleclick.marktinhome.theme.AppTheme
 import com.doubleclick.marktinhome.ui.start.StartScreen
 
+// Voyager's BottomSheetNavigator takes Material 2's experimental sheet API.
+@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun App() {
     try {

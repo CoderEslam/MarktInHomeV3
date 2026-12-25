@@ -77,4 +77,35 @@ class ResetPasswordViewModelTest {
         assertTrue(vm.state.value.done)
         assertEquals("123456", repo.resets.single().code)
     }
+
+    @Test
+    fun errorOnAnUndisplayedFieldFallsBackToTheMessage() = runTest {
+        repo.resetResult = RequestState.Error(
+            ServerMessage.wrap("x"),
+            StatusCode.UnProcessableEntity,
+            fieldErrors = mapOf("email" to listOf("The email is invalid."))
+        )
+        val vm = open()
+        vm.fillReset()
+        vm.onEvent(ForgotPasswordEvent.ResetPassword)
+
+        assertEquals(emptyMap(), vm.state.value.fieldErrors)
+        assertEquals("The email is invalid.", ServerMessage.unwrap(vm.state.value.message))
+    }
+
+    @Test
+    fun changingTheEmailClearsItsFieldError() = runTest {
+        repo.forgotResult = RequestState.Error(
+            ServerMessage.wrap("x"),
+            StatusCode.UnProcessableEntity,
+            fieldErrors = mapOf("email" to listOf("The email must be valid."))
+        )
+        val vm = open()
+        vm.onEvent(ForgotPasswordEvent.Email(TextFieldValue("a@b.co")))
+        vm.onEvent(ForgotPasswordEvent.SendEmail)
+        assertEquals("The email must be valid.", vm.state.value.fieldErrors["email"])
+
+        vm.onEvent(ForgotPasswordEvent.Email(TextFieldValue("a@b.com")))
+        assertEquals(null, vm.state.value.fieldErrors["email"])
+    }
 }

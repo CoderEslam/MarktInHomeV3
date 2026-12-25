@@ -76,6 +76,19 @@ class RegisterViewModelTest {
     }
 
     @Test
+    fun navigationHandledResetsLoggedInAndPasswordsAreCleared() = runTest {
+        val vm = open()
+        vm.fill()
+        vm.onEvent(RegisterEvent.Register)
+        assertTrue(vm.state.value.loggedIn)
+        assertEquals("", vm.state.value.password.text)
+        assertEquals("", vm.state.value.confirmPassword.text)
+
+        vm.onEvent(RegisterEvent.NavigationHandled)
+        assertFalse(vm.state.value.loggedIn)
+    }
+
+    @Test
     fun mismatchedPasswordsAreRejectedWithoutARequest() = runTest {
         val vm = open()
         vm.fill()

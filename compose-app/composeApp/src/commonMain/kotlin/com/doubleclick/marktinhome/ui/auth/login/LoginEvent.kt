@@ -7,5 +7,6 @@ sealed interface LoginEvent {
     data class Password(val password: TextFieldValue) : LoginEvent
     data class PasswordVisible(val show: Boolean) : LoginEvent
     data object Login : LoginEvent
+    data object NavigationHandled : LoginEvent
     data class Message(val message: String) : LoginEvent
 }

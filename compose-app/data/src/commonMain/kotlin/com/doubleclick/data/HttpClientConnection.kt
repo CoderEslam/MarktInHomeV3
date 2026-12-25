@@ -18,6 +18,12 @@ import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
+/**
+ * Whether Ktor Logging may log a call. auth requests carry passwords and their answers carry
+ * the access token, so they are never logged (not even headers).
+ */
+fun isLoggable(url: String): Boolean = !url.contains("/auth/")
+
 fun createHttpClient(settingsManager: SettingsManager): HttpClient {
     return HttpClient {
         install(HttpTimeout) {
@@ -30,6 +36,7 @@ fun createHttpClient(settingsManager: SettingsManager): HttpClient {
                 level = LogLevel.ALL // Choose the level of detail (BODY, HEADERS, INFO, ALL)
                 logger = Logger.SIMPLE // You can also use Logger.DEFAULT or a custom logger
                 sanitizeHeader { it == HttpHeaders.Authorization } // tokens never reach logcat
+                filter { isLoggable(it.url.buildString()) } // no passwords / tokens of auth calls
             }
         }
         install(ContentNegotiation) {
@@ -65,6 +72,7 @@ fun createHttpClientSendFile(settingsManager: SettingsManager): HttpClient {
                 level = LogLevel.INFO // not ALL: the body is the file
                 logger = Logger.SIMPLE
                 sanitizeHeader { it == HttpHeaders.Authorization }
+                filter { isLoggable(it.url.buildString()) }
             }
         }
         install(ContentNegotiation) {

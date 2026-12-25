@@ -51,7 +51,10 @@ class LoginScreen : Screen {
         val state by viewModel.state.collectAsState()
 
         LaunchedEffect(state.loggedIn) {
-            if (state.loggedIn) routeAfterLogin(navigator)
+            if (state.loggedIn) {
+                viewModel.onEvent(LoginEvent.NavigationHandled)
+                routeAfterLogin(navigator)
+            }
         }
 
         Box(Modifier.fillMaxSize()) {
