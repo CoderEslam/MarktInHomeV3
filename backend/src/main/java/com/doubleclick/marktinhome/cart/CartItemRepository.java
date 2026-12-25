@@ -1,6 +1,8 @@
 package com.doubleclick.marktinhome.cart;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -10,6 +12,11 @@ import java.util.Optional;
 public interface CartItemRepository extends JpaRepository<CartItem, Long> {
 
     List<CartItem> findByUserIdOrderByCreatedAtAscIdAsc(Long userId);
+
+    /** Row-locks the user's cart lines (checkout). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from CartItem c where c.userId = ?1 order by c.createdAt, c.id")
+    List<CartItem> lockForUser(Long userId);
 
     Optional<CartItem> findByIdAndUserId(Long id, Long userId);
 
