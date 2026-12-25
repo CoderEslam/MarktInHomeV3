@@ -1,5 +1,7 @@
 package com.doubleclick.marktinhome
 
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.ClipEntry
 import com.russhwolf.settings.NSUserDefaultsSettings
 import com.russhwolf.settings.Settings
 import platform.Foundation.NSUserDefaults
@@ -17,3 +19,6 @@ actual fun shareText(text: String) {
     UIApplication.sharedApplication.keyWindow?.rootViewController
         ?.presentViewController(controller, animated = true, completion = null)
 }
+
+@OptIn(ExperimentalComposeUiApi::class)
+actual fun plainTextClipEntry(text: String): ClipEntry = ClipEntry.withPlainText(text)

@@ -58,6 +58,7 @@ import com.doubleclick.domain.repo.ChatRepo
 import com.doubleclick.domain.repo.StoryRepo
 import com.doubleclick.domain.usecase.ChatUseCase
 import com.doubleclick.domain.usecase.StoryUseCase
+import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatViewModel
 import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsViewModel
 import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersViewModel
 import io.ktor.client.HttpClient
@@ -126,6 +127,7 @@ val appModule = module {
     single { ChatUseCase(get()) }
     factory { ConversationsViewModel(get()) }
     factory { ChatUsersViewModel(get()) }
+    factory { params -> ChatViewModel(get(), get(), params.get()) }
     single { StoryApiService(get()) }
     single<StoryRepo> { StoryRepoImpl(get()) }
     single { StoryUseCase(get()) }

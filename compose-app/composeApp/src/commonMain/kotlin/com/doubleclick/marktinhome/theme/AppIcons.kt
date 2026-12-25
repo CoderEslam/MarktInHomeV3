@@ -1,10 +1,14 @@
 package com.doubleclick.marktinhome.theme
 
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.ArrowLeft
 import compose.icons.feathericons.Camera
 import compose.icons.feathericons.Check
 import compose.icons.feathericons.ChevronRight
+import compose.icons.feathericons.Clock
+import compose.icons.feathericons.Copy
+import compose.icons.feathericons.CornerUpLeft
 import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.Filter
 import compose.icons.feathericons.Heart
@@ -17,6 +21,7 @@ import compose.icons.feathericons.Menu
 import compose.icons.feathericons.Minus
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.Plus
+import compose.icons.feathericons.RotateCw
 import compose.icons.feathericons.Search
 import compose.icons.feathericons.Send
 import compose.icons.feathericons.Share2
@@ -57,4 +62,9 @@ internal object AppIcons {
     val Next get() = FeatherIcons.ChevronRight
     val Messages get() = FeatherIcons.MessageCircle
     val NewChat get() = FeatherIcons.Plus
+    val Reply get() = FeatherIcons.CornerUpLeft
+    val Copy get() = FeatherIcons.Copy
+    val Sending get() = FeatherIcons.Clock
+    val NotSent get() = FeatherIcons.AlertCircle
+    val Resend get() = FeatherIcons.RotateCw
 }

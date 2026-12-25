@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import com.doubleclick.data.json
 import com.doubleclick.domain.model.chat.ContactCard
 import com.doubleclick.domain.model.chat.Message
+import com.doubleclick.domain.model.chat.MessageReply
 import com.doubleclick.domain.model.chat.MessageType
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.message_preview_deleted
@@ -36,6 +37,13 @@ fun Message.previewText(): String {
         MessageType.LOCATION -> stringResource(Res.string.message_preview_location)
         MessageType.UNKNOWN -> stringResource(Res.string.message_preview_unknown)
     }
+}
+
+/** The quoted line of a reply: the backend's preview, or the same text made from its type. */
+@Composable
+fun MessageReply.previewText(): String {
+    if (deleted) return stringResource(Res.string.message_preview_deleted)
+    return preview?.takeIf { it.isNotBlank() } ?: Message(type = type).previewText()
 }
 
 /** The name on a CONTACT message's card; null when the body is not a card. */

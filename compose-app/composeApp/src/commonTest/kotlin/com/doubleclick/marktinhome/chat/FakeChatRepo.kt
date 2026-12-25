@@ -54,13 +54,20 @@ class FakeChatRepo : ChatRepo {
     }
 
     var userResult: RequestState<ApiBaseResponse<ChatUser>> = RequestState.Success(ApiBaseResponse(data = ChatUser()))
+    val userRequests = mutableListOf<Long>()
 
     override suspend fun getUser(id: Long, response: (RequestState<ApiBaseResponse<ChatUser>>) -> Unit) {
+        userRequests += id
         response(RequestState.Loading)
         response(userResult)
     }
 
-    var messagesResult: RequestState<ApiBaseResponse<MessagePage>> = RequestState.Success(ApiBaseResponse(data = MessagePage()))
+    // The chat: each answer is picked per request.
+    var messagesResult: (before: Long?, after: Long?) -> RequestState<ApiBaseResponse<MessagePage>> =
+        { _, _ -> RequestState.Success(ApiBaseResponse(data = MessagePage())) }
+
+    /** (before, after) of each history request, in order. */
+    val messagesRequests = mutableListOf<Pair<Long?, Long?>>()
 
     override suspend fun getMessages(
         userId: Long,
@@ -68,25 +75,40 @@ class FakeChatRepo : ChatRepo {
         after: Long?,
         response: (RequestState<ApiBaseResponse<MessagePage>>) -> Unit
     ) {
+        messagesRequests += before to after
         response(RequestState.Loading)
-        response(messagesResult)
+        response(messagesResult(before, after))
     }
 
-    var sendResult: RequestState<ApiBaseResponse<Message>> = RequestState.Success(ApiBaseResponse(data = Message()))
+    var sendResult: (SendMessageRequest) -> RequestState<ApiBaseResponse<Message>> =
+        { RequestState.Success(ApiBaseResponse(data = Message())) }
+    val sendRequests = mutableListOf<SendMessageRequest>()
+
+    /** When set, send waits here (after Loading) so a test can hold a send open. */
+    var sendGate: CompletableDeferred<Unit>? = null
 
     override suspend fun send(userId: Long, request: SendMessageRequest, response: (RequestState<ApiBaseResponse<Message>>) -> Unit) {
+        sendRequests += request
         response(RequestState.Loading)
-        response(sendResult)
+        sendGate?.await()
+        response(sendResult(request))
     }
+
+    val markReadRequests = mutableListOf<Long>()
 
     override suspend fun markRead(userId: Long, lastMessageId: Long, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
+        markReadRequests += lastMessageId
         response(RequestState.Loading)
         response(RequestState.Success(ApiBaseResponse()))
     }
 
+    var deleteResult: RequestState<ApiBaseResponse<Unit?>> = RequestState.Success(ApiBaseResponse())
+    val deleteRequests = mutableListOf<Long>()
+
     override suspend fun deleteMessage(id: Long, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
+        deleteRequests += id
         response(RequestState.Loading)
-        response(RequestState.Success(ApiBaseResponse()))
+        response(deleteResult)
     }
 
     /** The live socket: a test emits the frames the backend would send. */
@@ -94,7 +116,11 @@ class FakeChatRepo : ChatRepo {
 
     override val socketEvents = socket
 
-    override fun sendTyping(toUserId: Long) = Unit
+    val typingSent = mutableListOf<Long>()
+
+    override fun sendTyping(toUserId: Long) {
+        typingSent += toUserId
+    }
 
     override fun sendRead(userId: Long, lastMessageId: Long) = Unit
 }

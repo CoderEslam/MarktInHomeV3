@@ -1,7 +1,9 @@
 package com.doubleclick.marktinhome
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.platform.ClipEntry
 import com.doubleclick.marktinhome.app.BaseApp
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
@@ -23,3 +25,5 @@ actual fun shareText(text: String) {
     val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     BaseApp.applicationContext().startActivity(chooser)
 }
+
+actual fun plainTextClipEntry(text: String): ClipEntry = ClipEntry(ClipData.newPlainText("message", text))

@@ -222,7 +222,6 @@
     <string name="chat_users_empty">No one found</string>
     <string name="chat_online">Online</string>
     <string name="chat_title">Chat</string>
-    <string name="chat_coming_soon">Coming soon</string>
     <string name="message_seller">Message seller</string>
     <string name="message_buyer">Message buyer</string>
     <string name="message_preview_photo">Photo</string>
@@ -231,4 +230,25 @@
     <string name="message_preview_location">Location</string>
     <string name="message_preview_deleted">This message was deleted</string>
     <string name="message_preview_unknown">Message</string>
+    <string name="chat_typing">typing…</string>
+    <string name="chat_last_seen">last seen %1$s</string>
+    <string name="chat_empty">No messages yet. Say hello!</string>
+    <string name="chat_input_hint">Message</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_reply">Reply</string>
+    <string name="chat_copy">Copy</string>
+    <string name="chat_message_options">Message options</string>
+    <string name="chat_delete">Delete</string>
+    <string name="chat_delete_title">Delete this message?</string>
+    <string name="chat_delete_message">It will show as deleted for both of you.</string>
+    <string name="chat_cancel_reply">Cancel reply</string>
+    <string name="chat_replying_to">Replying to %1$s</string>
+    <string name="chat_you">You</string>
+    <string name="chat_message_sending">Sending</string>
+    <string name="chat_message_sent">Sent</string>
+    <string name="chat_message_seen">Seen</string>
+    <string name="chat_message_failed">Not sent</string>
+    <string name="chat_retry_send">Send again</string>
+    <string name="chat_today">Today</string>
+    <string name="chat_yesterday">Yesterday</string>
 </resources>
