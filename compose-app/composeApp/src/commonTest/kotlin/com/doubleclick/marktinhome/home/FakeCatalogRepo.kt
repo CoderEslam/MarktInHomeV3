@@ -11,20 +11,30 @@ import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSummary
 import com.doubleclick.domain.model.catalog.Rating
 import com.doubleclick.domain.repo.CatalogRepo
+import kotlinx.coroutines.CompletableDeferred
 
 /** Answers every call with the preset result (Loading first, like the real service). */
 class FakeCatalogRepo : CatalogRepo {
     var homeResult: RequestState<ApiBaseResponse<Home>> = RequestState.Success(ApiBaseResponse(data = Home.Sample))
     var homeCalls = 0
 
+    /** When set, getHome waits here (after Loading) so a test can look at the in-flight state. */
+    var homeGate: CompletableDeferred<Unit>? = null
+    var categoriesResult: RequestState<ApiBaseResponse<List<ParentCategory>>> =
+        RequestState.Success(ApiBaseResponse(data = Home.Sample.categories))
+    var categoriesCalls = 0
+
     override suspend fun getHome(response: (RequestState<ApiBaseResponse<Home>>) -> Unit) {
         homeCalls++
         response(RequestState.Loading)
+        homeGate?.await()
         response(homeResult)
     }
 
     override suspend fun getCategories(response: (RequestState<ApiBaseResponse<List<ParentCategory>>>) -> Unit) {
-        response(RequestState.Success(ApiBaseResponse(data = emptyList())))
+        categoriesCalls++
+        response(RequestState.Loading)
+        response(categoriesResult)
     }
 
     override suspend fun getProducts(query: ProductQuery, page: Int, response: (RequestState<ApiPagedResponse<ProductSummary>>) -> Unit) {

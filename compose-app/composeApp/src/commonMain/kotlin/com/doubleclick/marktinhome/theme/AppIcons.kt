@@ -1,0 +1,37 @@
+package com.doubleclick.marktinhome.theme
+
+import compose.icons.FeatherIcons
+import compose.icons.feathericons.ArrowLeft
+import compose.icons.feathericons.Heart
+import compose.icons.feathericons.Home
+import compose.icons.feathericons.LogOut
+import compose.icons.feathericons.Menu
+import compose.icons.feathericons.Minus
+import compose.icons.feathericons.Plus
+import compose.icons.feathericons.Search
+import compose.icons.feathericons.Share2
+import compose.icons.feathericons.ShoppingCart
+import compose.icons.feathericons.Sliders
+import compose.icons.feathericons.Star
+import compose.icons.feathericons.User
+import compose.icons.feathericons.Users
+import compose.icons.feathericons.X
+
+/** One place to pick icons (Feather set, as in ResturantKMP). */
+internal object AppIcons {
+    val Home get() = FeatherIcons.Home
+    val Cart get() = FeatherIcons.ShoppingCart
+    val Groups get() = FeatherIcons.Users
+    val Profile get() = FeatherIcons.User
+    val Search get() = FeatherIcons.Search
+    val OpenNavigation get() = FeatherIcons.Menu
+    val Back get() = FeatherIcons.ArrowLeft
+    val Close get() = FeatherIcons.X
+    val Logout get() = FeatherIcons.LogOut
+    val Add get() = FeatherIcons.Plus
+    val Decrease get() = FeatherIcons.Minus
+    val Favorite get() = FeatherIcons.Heart
+    val Star get() = FeatherIcons.Star
+    val Share get() = FeatherIcons.Share2
+    val Filter get() = FeatherIcons.Sliders
+}

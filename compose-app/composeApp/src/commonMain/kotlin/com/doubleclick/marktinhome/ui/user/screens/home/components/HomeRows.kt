@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,9 @@ import com.doubleclick.marktinhome.generated.resources.see_all
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.components.RemoteImage
 import org.jetbrains.compose.resources.stringResource
+
+// Category, brand and product images are decorative (contentDescription null): the name is shown
+// right under or beside them, so a screen reader would only repeat it. Ads use their text.
 
 /** Title with an optional "See all" action. */
 @Composable
@@ -61,7 +65,7 @@ fun CategoryRow(categories: List<ParentCategory>, onCategory: (Long) -> Unit, mo
     ) {
         items(categories, key = { it.id }) { category ->
             Column(
-                Modifier.width(72.dp).clickable { onCategory(category.id) },
+                Modifier.width(72.dp).clickable(role = Role.Button) { onCategory(category.id) },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 RemoteImage(category.imageUrl, Modifier.size(64.dp).clip(CircleShape))
@@ -86,7 +90,7 @@ fun TrademarkRow(trademarks: List<Trademark>, onTrademark: (Long) -> Unit, modif
     ) {
         items(trademarks, key = { it.id }) { trademark ->
             Column(
-                Modifier.width(72.dp).clickable { onTrademark(trademark.id) },
+                Modifier.width(72.dp).clickable(role = Role.Button) { onTrademark(trademark.id) },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 RemoteImage(
@@ -132,7 +136,7 @@ fun ProductRow(products: List<ProductSummary>, onProduct: (Long) -> Unit, modifi
 
 @Composable
 fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier.width(150.dp).clickable(onClick = onClick)) {
+    Card(modifier.width(150.dp).clickable(role = Role.Button, onClick = onClick)) {
         Box {
             RemoteImage(product.imageUrl, Modifier.fillMaxWidth().height(130.dp))
             if (product.discount > 0) {

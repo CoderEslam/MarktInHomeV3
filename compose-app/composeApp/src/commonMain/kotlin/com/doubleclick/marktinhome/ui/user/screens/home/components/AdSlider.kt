@@ -43,7 +43,7 @@ fun AdSlider(ads: List<Ad>, modifier: Modifier = Modifier) {
     HorizontalPager(pagerState, modifier.fillMaxWidth().height(AD_HEIGHT)) { page ->
         val ad = ads[page]
         Box(Modifier.fillMaxSize()) {
-            RemoteImage(ad.imageUrl, Modifier.fillMaxSize())
+            RemoteImage(ad.imageUrl, Modifier.fillMaxSize(), contentDescription = ad.text)
             ad.text?.takeIf { it.isNotBlank() }?.let {
                 Text(
                     text = it,

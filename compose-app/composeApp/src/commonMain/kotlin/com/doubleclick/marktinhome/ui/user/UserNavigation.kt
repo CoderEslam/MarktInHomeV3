@@ -1,6 +1,5 @@
 package com.doubleclick.marktinhome.ui.user
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import cafe.adriel.voyager.navigator.Navigator
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSort
@@ -8,12 +7,10 @@ import com.doubleclick.marktinhome.ui.user.screens.product.ProductScreen
 import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
 import com.doubleclick.marktinhome.ui.user.screens.search.SearchScreen
 
-/**
- * The app navigator above the tabs (provided by MainScreen): screens pushed on it cover the bottom
- * bar. Not `navigator.parent`: that chain ends in BottomSheetNavigator's own navigator, where a
- * pushed screen would open as a sheet.
- */
-val LocalAppNavigator = staticCompositionLocalOf<Navigator> { error("LocalAppNavigator is provided by MainScreen") }
+// Called on a screen's own navigator (`LocalNavigator.currentOrThrow`): the screen opens inside the
+// tab and the bottom bar stays. A route that must cover the whole app would search the parents
+// for the navigator showing MainScreen, as WorkspacesScreen does in ResturantKMP (never the
+// top-most parent: that is BottomSheetNavigator's, where a push lands in a hidden sheet).
 
 fun Navigator.openProduct(productId: Long) = push(ProductScreen(productId))
 

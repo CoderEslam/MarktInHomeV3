@@ -9,6 +9,7 @@ import com.doubleclick.domain.usecase.CatalogUseCase
 import com.doubleclick.marktinhome.TestScreenModels
 import com.doubleclick.marktinhome.ui.user.screens.home.HomeEvent
 import com.doubleclick.marktinhome.ui.user.screens.home.HomeViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -20,6 +21,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -38,6 +40,11 @@ class HomeViewModelTest {
     private fun open(): HomeViewModel {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         return models.create { HomeViewModel(CatalogUseCase(repo)) }
+    }
+
+    @Test
+    fun startsInTheLoadingStateSoTheSkeletonShowsFromTheFirstFrame() {
+        assertTrue(com.doubleclick.marktinhome.ui.user.screens.home.HomeState().isLoading)
     }
 
     @Test
@@ -84,10 +91,63 @@ class HomeViewModelTest {
     fun refreshKeepsTheOldHomeUntilTheNewOneArrives() = runTest {
         val vm = open()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        val old = vm.state.value.home
+        val gate = CompletableDeferred<Unit>()
+        repo.homeGate = gate
+
         vm.onEvent(HomeEvent.Refresh)
 
-        assertEquals(2, repo.homeCalls)
-        assertTrue(vm.state.value.home != null)
+        // The request is still waiting: the old home is on screen under the spinner.
+        assertTrue(vm.state.value.isRefreshing)
+        assertFalse(vm.state.value.isLoading)
+        assertEquals(old, vm.state.value.home)
+        assertNotNull(vm.state.value.home)
+
+        val fresh = Home(trademarks = listOf(Trademark(1, "Acme")))
+        repo.homeResult = RequestState.Success(ApiBaseResponse(data = fresh))
+        gate.complete(Unit)
+
         assertFalse(vm.state.value.isRefreshing)
+        assertEquals(fresh, vm.state.value.home)
+    }
+
+    @Test
+    fun failedRefreshKeepsTheContentAndShowsAMessage() = runTest {
+        val vm = open()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        val old = vm.state.value.home
+        repo.homeResult = RequestState.Error("Network error: timeout")
+
+        vm.onEvent(HomeEvent.Refresh)
+
+        assertEquals(old, vm.state.value.home)
+        assertEquals("", vm.state.value.error)
+        assertEquals("server_error_or_internet_connection_problem", vm.state.value.message)
+        assertFalse(vm.state.value.isRefreshing)
+
+        vm.onEvent(HomeEvent.Message(""))
+        assertEquals("", vm.state.value.message)
+    }
+
+    @Test
+    fun aRequestInFlightBlocksRetryAndRefresh() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        repo.homeGate = gate
+        val vm = open()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertEquals(1, repo.homeCalls)
+        assertTrue(vm.state.value.isLoading)
+
+        vm.onEvent(HomeEvent.Retry)
+        vm.onEvent(HomeEvent.Refresh)
+        assertEquals(1, repo.homeCalls)
+
+        gate.complete(Unit)
+        assertEquals(1, repo.homeCalls)
+        assertFalse(vm.state.value.isLoading)
+
+        // Once it has answered, a new request is allowed again.
+        vm.onEvent(HomeEvent.Refresh)
+        assertEquals(2, repo.homeCalls)
     }
 }

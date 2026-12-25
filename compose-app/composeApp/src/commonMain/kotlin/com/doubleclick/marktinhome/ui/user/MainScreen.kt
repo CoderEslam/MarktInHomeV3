@@ -1,10 +1,12 @@
 package com.doubleclick.marktinhome.ui.user
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -13,6 +15,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,11 +30,15 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.CurrentTab
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
-import cafe.adriel.voyager.navigator.tab.Tab
 import cafe.adriel.voyager.navigator.tab.TabNavigator
+import com.doubleclick.domain.model.catalog.ProductQuery
+import com.doubleclick.marktinhome.core.extension.getErrorMessage
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.drawer_title
+import com.doubleclick.marktinhome.generated.resources.retry
 import com.doubleclick.marktinhome.theme.Dimens
+import com.doubleclick.marktinhome.ui.components.RootResettableTab
+import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
 import com.doubleclick.marktinhome.ui.user.tabs.CartTab
 import com.doubleclick.marktinhome.ui.user.tabs.GroupsTab
 import com.doubleclick.marktinhome.ui.user.tabs.HomeTab
@@ -44,14 +51,10 @@ val LocalOpenDrawer = staticCompositionLocalOf<() -> Unit> { {} }
 
 private val tabs = listOf(HomeTab, CartTab, GroupsTab, ProfileTab)
 
-private fun Tab.glyph() = when (this) {
-    HomeTab -> "⌂"
-    CartTab -> "🛒"
-    GroupsTab -> "👥"
-    else -> "👤"
-}
-
-/** The signed-in app: a bottom bar of tabs (Home, Cart, Groups, Profile) and a categories drawer. */
+/**
+ * The signed-in app: a bottom bar of tabs (Home, Cart, Groups, Profile) and a categories drawer.
+ * Each tab has its own navigator, so screens opened from a tab keep the bottom bar.
+ */
 class MainScreen : Screen {
     @Composable
     override fun Content() {
@@ -61,45 +64,63 @@ class MainScreen : Screen {
         val drawerState = rememberDrawerState(DrawerValue.Closed)
         val scope = rememberCoroutineScope()
 
-        ModalNavigationDrawer(
-            drawerState = drawerState,
-            drawerContent = {
-                ModalDrawerSheet {
-                    Text(
-                        stringResource(Res.string.drawer_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(Dimens.screenPadding)
-                    )
-                    LazyColumn {
-                        items(state.categories, key = { it.id }) { category ->
-                            NavigationDrawerItem(
-                                label = { Text(category.name) },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    navigator.openCategory(category.id)
-                                },
-                                modifier = Modifier.padding(horizontal = Dimens.spaceSm)
-                            )
+        TabNavigator(HomeTab) {
+            val tabNavigator = LocalTabNavigator.current
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                drawerContent = {
+                    ModalDrawerSheet {
+                        Text(
+                            stringResource(Res.string.drawer_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(Dimens.screenPadding)
+                        )
+                        if (state.error.isNotEmpty()) {
+                            Column(Modifier.padding(Dimens.screenPadding)) {
+                                Text(
+                                    state.error.getErrorMessage(isError = true),
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                TextButton(onClick = { viewModel.onEvent(MainEvent.Reload) }) {
+                                    Text(stringResource(Res.string.retry))
+                                }
+                            }
+                        }
+                        LazyColumn {
+                            items(state.categories, key = { it.id }) { category ->
+                                NavigationDrawerItem(
+                                    label = { Text(category.name) },
+                                    selected = false,
+                                    onClick = {
+                                        scope.launch { drawerState.close() }
+                                        tabNavigator.current = HomeTab
+                                        HomeTab.open(ProductsScreen(ProductQuery(parentCategoryId = category.id)))
+                                    },
+                                    modifier = Modifier.padding(horizontal = Dimens.spaceSm)
+                                )
+                            }
                         }
                     }
                 }
-            }
-        ) {
-            CompositionLocalProvider(
-                LocalOpenDrawer provides { scope.launch { drawerState.open() } },
-                LocalAppNavigator provides navigator
             ) {
-                TabNavigator(HomeTab) {
-                    val tabNavigator = LocalTabNavigator.current
+                CompositionLocalProvider(LocalOpenDrawer provides { scope.launch { drawerState.open() } }) {
                     Scaffold(
                         bottomBar = {
                             NavigationBar {
                                 tabs.forEach { tab ->
                                     NavigationBarItem(
                                         selected = tabNavigator.current == tab,
-                                        onClick = { tabNavigator.current = tab },
-                                        icon = { Text(tab.glyph()) },
+                                        onClick = {
+                                            // Tapping the open tab again takes it back to its first screen.
+                                            if (tab == tabNavigator.current) (tab as? RootResettableTab)?.resetToRoot()
+                                            tabNavigator.current = tab
+                                        },
+                                        icon = {
+                                            Icon(
+                                                painter = tab.options.icon!!,
+                                                contentDescription = null
+                                            )
+                                        },
                                         label = { Text(tab.options.title) }
                                     )
                                 }

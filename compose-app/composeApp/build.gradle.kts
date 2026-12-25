@@ -81,6 +81,7 @@ kotlin {
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
             implementation(libs.glint)
+            implementation(libs.composeIcons.featherIcons)
             implementation(project(":data"))
             implementation(project(":domain"))
         }

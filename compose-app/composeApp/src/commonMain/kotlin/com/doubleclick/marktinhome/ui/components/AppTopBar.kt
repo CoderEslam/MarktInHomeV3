@@ -2,14 +2,14 @@ package com.doubleclick.marktinhome.ui.components
 
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.back
+import com.doubleclick.marktinhome.theme.AppIcons
 import org.jetbrains.compose.resources.stringResource
 
 /** Top bar with a title and, when [onBack] is given, a back button. */
@@ -26,10 +26,9 @@ fun AppTopBar(
         modifier = modifier,
         navigationIcon = {
             if (onBack != null) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.semantics { contentDescription = backDescription }
-                ) { Text("←") }
+                IconButton(onClick = onBack) {
+                    Icon(AppIcons.Back, contentDescription = backDescription)
+                }
             }
         }
     )

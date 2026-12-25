@@ -2,12 +2,16 @@ package com.doubleclick.marktinhome.ui.user.screens.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -23,12 +27,14 @@ import com.doubleclick.domain.model.catalog.Home
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
 import com.doubleclick.marktinhome.generated.resources.Res
+import com.doubleclick.marktinhome.generated.resources.open_categories
 import com.doubleclick.marktinhome.generated.resources.recent_searches
 import com.doubleclick.marktinhome.generated.resources.top_deals
 import com.doubleclick.marktinhome.generated.resources.trademarks
+import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.theme.Dimens
 import com.doubleclick.marktinhome.ui.components.ErrorView
-import com.doubleclick.marktinhome.ui.user.LocalAppNavigator
+import com.doubleclick.marktinhome.ui.components.MessageSnackbar
 import com.doubleclick.marktinhome.ui.user.LocalOpenDrawer
 import com.doubleclick.marktinhome.ui.user.openCategory
 import com.doubleclick.marktinhome.ui.user.openProduct
@@ -56,23 +62,40 @@ class HomeScreen : Screen {
         val viewModel = navigator.koinNavigatorScreenModel<HomeViewModel>()
         val state by viewModel.state.collectAsState()
 
-        PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
-            onRefresh = { viewModel.onEvent(HomeEvent.Refresh) },
-            modifier = Modifier.fillMaxSize()
-        ) {
-            if (state.error.isNotEmpty()) {
-                ErrorView(
-                    message = state.error.getErrorMessage(isError = true),
-                    onRetry = { viewModel.onEvent(HomeEvent.Retry) },
-                    // Scrollable so pull to refresh also works on the error.
-                    modifier = Modifier.verticalScroll(rememberScrollState())
-                )
-            } else {
-                AutoSkeleton(loading = state.isLoading) {
-                    HomeContent(state.home ?: Home.Sample, LocalAppNavigator.current)
+        Box(Modifier.fillMaxSize()) {
+            PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { viewModel.onEvent(HomeEvent.Refresh) },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (state.error.isNotEmpty()) {
+                    // Scrollable so pull to refresh also works on the error, but as tall as the screen
+                    // so the message stays centered.
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        ErrorView(
+                            message = state.error.getErrorMessage(isError = true),
+                            onRetry = { viewModel.onEvent(HomeEvent.Retry) },
+                            modifier = Modifier.height(maxHeight).verticalScroll(rememberScrollState())
+                        )
+                    }
+                    // The search bar (and its menu button) is part of the content that failed to load.
+                    val menuDescription = stringResource(Res.string.open_categories)
+                    IconButton(
+                        onClick = LocalOpenDrawer.current,
+                        modifier = Modifier.align(Alignment.TopStart).padding(Dimens.spaceSm)
+                    ) { Icon(AppIcons.OpenNavigation, contentDescription = menuDescription) }
+                } else {
+                    AutoSkeleton(loading = state.isLoading) {
+                        HomeContent(state.home ?: Home.Sample, navigator)
+                    }
                 }
             }
+            // A refresh that failed over content already shown.
+            MessageSnackbar(
+                message = state.message.takeIf { it.isNotEmpty() }?.getErrorMessage(isError = true),
+                onShown = { viewModel.onEvent(HomeEvent.Message("")) },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
 }
