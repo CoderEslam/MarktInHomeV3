@@ -7,6 +7,7 @@ import com.doubleclick.domain.model.catalog.ProductSort
 import com.doubleclick.domain.model.order.Order
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsScreen
+import com.doubleclick.marktinhome.ui.user.screens.chat.stories.viewer.StoryViewerScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersScreen
 import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
@@ -63,3 +64,6 @@ fun Navigator.openConversations() = push(ConversationsScreen())
 fun Navigator.openChat(userId: Long) = push(ChatScreen(userId))
 
 fun Navigator.openChatUsers() = push(ChatUsersScreen())
+
+/** The stories full screen, from [userId]'s first one. */
+fun Navigator.openStoryViewer(userId: Long) = push(StoryViewerScreen(userId))

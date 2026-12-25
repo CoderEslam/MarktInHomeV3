@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -33,6 +34,7 @@ import com.doubleclick.domain.model.chat.Conversation
 import com.doubleclick.domain.model.chat.Message
 import com.doubleclick.domain.model.chat.MessageType
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
+import com.doubleclick.marktinhome.core.image.rememberImagePicker
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.conversations_empty
 import com.doubleclick.marktinhome.generated.resources.messages_title
@@ -46,7 +48,11 @@ import com.doubleclick.marktinhome.ui.components.MessageSnackbar
 import com.doubleclick.marktinhome.ui.components.PagingFooter
 import com.doubleclick.marktinhome.ui.user.openChat
 import com.doubleclick.marktinhome.ui.user.openChatUsers
+import com.doubleclick.marktinhome.ui.user.openStoryViewer
 import com.doubleclick.marktinhome.ui.user.screens.chat.components.ConversationRow
+import com.doubleclick.marktinhome.ui.user.screens.chat.stories.StoriesRow
+import com.doubleclick.marktinhome.ui.user.screens.chat.stories.StoriesRowEvent
+import com.doubleclick.marktinhome.ui.user.screens.chat.stories.StoriesRowViewModel
 import dev.glint.compose.loading.AutoSkeleton
 import org.jetbrains.compose.resources.stringResource
 
@@ -65,9 +71,22 @@ class ConversationsScreen : Screen {
             enabled = state.hasMore && !state.isLoading && !state.isLoadingMore && state.loadMoreError.isEmpty()
         ) { viewModel.onEvent(ConversationsEvent.LoadMore) }
 
+        val storiesViewModel = koinScreenModel<StoriesRowViewModel>()
+        val stories by storiesViewModel.state.collectAsState()
+        // Here, outside the lists: the picker must outlive the skeleton's switch to the rows.
+        val storyPicker = rememberImagePicker(
+            onPicked = { storiesViewModel.onEvent(StoriesRowEvent.AddStory(it)) },
+            onFailed = { storiesViewModel.onEvent(StoriesRowEvent.Message(it)) }
+        )
+        // Each time the screen shows (back from the viewer too): stories come and go.
+        LaunchedEffect(Unit) { storiesViewModel.onEvent(StoriesRowEvent.Load) }
+        val refresh = {
+            viewModel.onEvent(ConversationsEvent.Refresh)
+            storiesViewModel.onEvent(StoriesRowEvent.Load)
+        }
+
         Column(Modifier.fillMaxSize()) {
             AppTopBar(title = stringResource(Res.string.messages_title), onBack = { navigator.pop() })
-            // The stories row sits here, above the list (stage 2, Task 5).
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     state.error.isNotEmpty() -> ErrorView(
@@ -77,11 +96,14 @@ class ConversationsScreen : Screen {
 
                     !state.isLoading && state.items.isEmpty() -> PullToRefreshBox(
                         isRefreshing = state.isRefreshing,
-                        onRefresh = { viewModel.onEvent(ConversationsEvent.Refresh) },
+                        onRefresh = refresh,
                         modifier = Modifier.fillMaxSize()
                     ) {
                         // Inside a list so the empty state can be pulled to refresh too.
                         LazyColumn(Modifier.fillMaxSize()) {
+                            item(key = "stories") {
+                                StoriesRow(stories, onAdd = storyPicker::launch, onOpen = navigator::openStoryViewer)
+                            }
                             item(key = "empty") {
                                 EmptyConversations(
                                     onStartChat = { navigator.openChatUsers() },
@@ -93,7 +115,7 @@ class ConversationsScreen : Screen {
 
                     else -> PullToRefreshBox(
                         isRefreshing = state.isRefreshing,
-                        onRefresh = { viewModel.onEvent(ConversationsEvent.Refresh) },
+                        onRefresh = refresh,
                         modifier = Modifier.fillMaxSize()
                     ) {
                         // Loading from the first composition: Glint draws the skeleton only then.
@@ -104,6 +126,15 @@ class ConversationsScreen : Screen {
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(bottom = Dimens.spaceXl * 3)
                                 ) {
+                                    // The first row of the list, so it scrolls away with the rows.
+                                    item(key = "stories") {
+                                        StoriesRow(
+                                            stories,
+                                            onAdd = storyPicker::launch,
+                                            onOpen = navigator::openStoryViewer,
+                                            enabled = !state.showSkeleton
+                                        )
+                                    }
                                     items(if (state.showSkeleton) SkeletonConversations else state.items, key = { it.id }) { conversation ->
                                         // The stand-ins are never clickable, whatever Glint draws.
                                         ConversationRow(
@@ -139,6 +170,11 @@ class ConversationsScreen : Screen {
                 MessageSnackbar(
                     message = state.message.takeIf { it.isNotEmpty() }?.getErrorMessage(isError = true),
                     onShown = { viewModel.onEvent(ConversationsEvent.ClearMessage) },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+                MessageSnackbar(
+                    message = stories.message.takeIf { it.isNotEmpty() }?.getErrorMessage(isError = true),
+                    onShown = { storiesViewModel.onEvent(StoriesRowEvent.Message("")) },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }

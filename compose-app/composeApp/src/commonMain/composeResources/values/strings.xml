@@ -284,4 +284,20 @@
     <string name="chat_location_denied">Location permission was denied, so your location can't be sent.</string>
     <string name="chat_locating">Getting your location…</string>
     <string name="media_close">Close</string>
+    <string name="stories_your_story">Your story</string>
+    <string name="stories_add">Add to your story</string>
+    <string name="stories_view_mine">View your story</string>
+    <string name="stories_view">View %1$s's story</string>
+    <string name="stories_posting">Posting your story</string>
+    <string name="story_image">Story by %1$s</string>
+    <string name="story_previous">Previous story</string>
+    <string name="story_next">Next story</string>
+    <string name="story_delete">Delete story</string>
+    <string name="story_delete_title">Delete this story?</string>
+    <string name="story_delete_message">It will be removed for everyone who can see it.</string>
+    <string name="story_delete_confirm">Delete</string>
+    <string name="story_unavailable">This story is no longer available.</string>
+    <string name="story_age_now">now</string>
+    <string name="story_age_minutes">%1$dm</string>
+    <string name="story_age_hours">%1$dh</string>
 </resources>
