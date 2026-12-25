@@ -82,6 +82,10 @@ public class GroupService {
         return found.orElseThrow(() -> ApiException.notFound("Group not found."));
     }
 
+    public Group findById(long id) {
+        return groups.findById(id).orElseThrow(() -> ApiException.notFound("Group not found."));
+    }
+
     private GroupDto toDto(long me, Group g) {
         User o = users.findById(g.getOwnerId()).orElseThrow();
         return new GroupDto(g.getId(), g.getName(), g.getDetails(), g.getImageUrl(), g.getCoverUrl(),
