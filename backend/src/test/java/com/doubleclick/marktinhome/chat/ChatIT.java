@@ -47,6 +47,7 @@ class ChatIT extends ApiTestBase {
     @Autowired ApplicationEvents events;
     @Autowired EntityManagerFactory emf;
     @Autowired @Qualifier("pushExecutor") ThreadPoolTaskExecutor pushExecutor;
+    @Autowired @Qualifier("socketExecutor") ThreadPoolTaskExecutor socketExecutor;
 
     private long id(String email) {
         return users.findByEmailIgnoreCase(email).orElseThrow().getId();
@@ -487,9 +488,11 @@ class ChatIT extends ApiTestBase {
     }
 
     private long statements(String token) throws Exception {
-        // Statistics are global: let the after-commit chat push work of earlier sends finish first.
-        var pool = pushExecutor.getThreadPoolExecutor();
-        await().atMost(java.time.Duration.ofSeconds(5)).until(() -> pool.getCompletedTaskCount() == pool.getTaskCount());
+        // Statistics are global: let the after-commit push and frame work of earlier sends finish first.
+        for (ThreadPoolTaskExecutor ex : List.of(pushExecutor, socketExecutor)) {
+            var pool = ex.getThreadPoolExecutor();
+            await().atMost(java.time.Duration.ofSeconds(5)).until(() -> pool.getCompletedTaskCount() == pool.getTaskCount());
+        }
         Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
         boolean was = stats.isStatisticsEnabled();
         stats.setStatisticsEnabled(true);

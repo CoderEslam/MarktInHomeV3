@@ -40,7 +40,7 @@ public class ChatPushListener {
     public void onSent(MessageSentEvent event) {
         try {
             Message m = messages.findById(event.messageId()).orElse(null);
-            if (m == null) return;
+            if (m == null || m.isDeleted()) return; // deleted before the push went out: nothing to announce
             Conversation c = conversations.findById(m.getConversationId()).orElse(null);
             if (c == null) return;
             long recipient = c.otherThan(m.getSenderId());

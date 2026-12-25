@@ -19,3 +19,6 @@ app:
     credentials-file: ${APP_FCM_CREDENTIALS_FILE:}
   storage:
     dir: ./storage
+  ws:
+    ping-interval: PT25S
+    idle-timeout: PT70S

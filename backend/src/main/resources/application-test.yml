@@ -3,3 +3,7 @@ app:
     port: 0
     data-dir: ""
   admin-emails: boss@x.com
+  ws:
+    # Short, so the socket tests exercise ping/pong and the silent-socket sweep for real.
+    ping-interval: PT0.5S
+    idle-timeout: PT3S

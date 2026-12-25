@@ -57,6 +57,12 @@ public class TokenService {
         return users.findById(t.getUserId());
     }
 
+    /** Whether a token, given by its hash, is neither revoked nor expired. Does not slide the expiry. */
+    @Transactional(readOnly = true)
+    public boolean isActiveHash(String tokenHash) {
+        return tokenHash != null && tokens.findActive(tokenHash, Instant.now()).isPresent();
+    }
+
     /** Publishes {@link TokenRevokedEvent} when the token was still active. */
     @Transactional
     public void revoke(String raw) {

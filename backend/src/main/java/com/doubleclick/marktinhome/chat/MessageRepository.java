@@ -14,6 +14,9 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 
     Optional<Message> findBySenderIdAndClientId(Long senderId, String clientId);
 
+    @Query("select m.conversationId from Message m where m.id = ?1")
+    Optional<Long> findConversationId(long messageId);
+
     /**
      * Inserts the message and returns its id, or nothing when this sender already used the client id
      * (a concurrent duplicate waits for the first insert to commit, then inserts nothing).

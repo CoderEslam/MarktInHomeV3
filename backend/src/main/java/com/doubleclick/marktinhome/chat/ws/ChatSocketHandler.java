@@ -1,10 +1,12 @@
 package com.doubleclick.marktinhome.chat.ws;
 
 import com.doubleclick.marktinhome.chat.ChatService;
+import com.doubleclick.marktinhome.security.TokenService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.SubProtocolCapable;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -39,14 +41,16 @@ public class ChatSocketHandler extends TextWebSocketHandler implements SubProtoc
     private final ChatSocketRegistry registry;
     private final ChatService chat;
     private final ObjectMapper json;
+    private final TokenService tokens;
     /** Last forwarded typing per (from, to); entries older than the interval are swept, so it stays small. */
     private final Map<Pair, Long> lastTyping = new ConcurrentHashMap<>();
     private final AtomicLong lastSweep = new AtomicLong(System.nanoTime());
 
-    public ChatSocketHandler(ChatSocketRegistry registry, ChatService chat, ObjectMapper json) {
+    public ChatSocketHandler(ChatSocketRegistry registry, ChatService chat, ObjectMapper json, TokenService tokens) {
         this.registry = registry;
         this.chat = chat;
         this.json = json;
+        this.tokens = tokens;
     }
 
     @Override
@@ -57,7 +61,12 @@ public class ChatSocketHandler extends TextWebSocketHandler implements SubProtoc
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         session.setTextMessageSizeLimit(TEXT_MESSAGE_SIZE_LIMIT);
-        registry.add(userId(session), session);
+        long userId = userId(session);
+        registry.add(userId, session);
+        // A logout that committed between the handshake and add() swept the registry before this socket was in it.
+        if (!tokens.isActiveHash((String) session.getAttributes().get(ChatSocketRegistry.TOKEN_HASH))) {
+            registry.closeSignedOut(userId, session);
+        }
     }
 
     @Override
@@ -71,8 +80,14 @@ public class ChatSocketHandler extends TextWebSocketHandler implements SubProtoc
     }
 
     @Override
+    protected void handlePongMessage(WebSocketSession session, PongMessage message) {
+        registry.heard(userId(session), session.getId());
+    }
+
+    @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
         long me = userId(session);
+        registry.heard(me, session.getId());
         JsonNode frame;
         try {
             frame = json.readTree(message.getPayload());

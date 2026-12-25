@@ -1,5 +1,6 @@
 package com.doubleclick.marktinhome.chat;
 
+import com.doubleclick.marktinhome.auth.ResetCodeSender;
 import com.doubleclick.marktinhome.support.ApiTestBase;
 import com.doubleclick.marktinhome.support.FakePushSender;
 import com.doubleclick.marktinhome.upload.Upload;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
@@ -20,6 +22,10 @@ import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.databind.JsonNode;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -28,7 +34,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
@@ -40,6 +48,8 @@ import java.util.function.Predicate;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 
 /** Real Tomcat and real sockets: frames, presence, typing, read receipts and chat pushes. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -55,6 +65,10 @@ class ChatSocketIT extends ApiTestBase {
     @Autowired FakePushSender fakePush;
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate tx;
+    @MockitoBean ResetCodeSender resetCodes;
+    @Autowired org.springframework.context.ApplicationEventPublisher publisher;
+    @Autowired @org.springframework.beans.factory.annotation.Qualifier("pushExecutor")
+    org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor pushExecutor;
 
     private final HttpClient http = HttpClient.newHttpClient();
     private final StandardWebSocketClient wsClient = new StandardWebSocketClient();
@@ -146,6 +160,28 @@ class ChatSocketIT extends ApiTestBase {
         return all;
     }
 
+    /**
+     * A bare WebSocket handshake over a plain TCP socket, returning the HTTP status line. After a 101 the socket
+     * is left open and never read: a peer that never answers pings, like a phone that vanished.
+     */
+    private String rawHandshake(Socket socket, String token) throws Exception {
+        byte[] key = new byte[16];
+        new SecureRandom().nextBytes(key);
+        String request = "GET /ws HTTP/1.1\r\nHost: localhost:" + port + "\r\nUpgrade: websocket\r\n"
+                + "Connection: Upgrade\r\nSec-WebSocket-Key: " + Base64.getEncoder().encodeToString(key) + "\r\n"
+                + "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: bearer, " + token + "\r\n\r\n";
+        socket.setSoTimeout(5000);
+        OutputStream out = socket.getOutputStream();
+        out.write(request.getBytes(StandardCharsets.US_ASCII));
+        out.flush();
+        InputStream in = socket.getInputStream();
+        ByteArrayOutputStream line = new ByteArrayOutputStream();
+        for (int b; (b = in.read()) != -1 && b != '\n'; ) {
+            if (b != '\r') line.write(b);
+        }
+        return line.toString(StandardCharsets.US_ASCII);
+    }
+
     private HttpResponse<String> rest(String method, String path, String token, String body) throws Exception {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
@@ -177,8 +213,52 @@ class ChatSocketIT extends ApiTestBase {
     }
 
     @Test
-    void badTokenIsRefused() {
-        assertThrows(Exception.class, () -> connect("nope"));
+    void badTokenIsRefused() throws Exception {
+        try (Socket raw = new Socket("localhost", port)) {
+            assertEquals("HTTP/1.1 401", rawHandshake(raw, "nope").trim().substring(0, 12));
+        }
+        Exception e = assertThrows(Exception.class, () -> connect("nope"));
+        assertTrue(String.valueOf(e.getMessage()).contains("[401]"), String.valueOf(e.getMessage()));
+    }
+
+    @Test
+    void silentSocketIsDroppedAndUserGoesOffline() throws Exception {
+        String a = register("a@x.com");
+        long aId = id("a@x.com");
+        try (Socket raw = new Socket("localhost", port)) {
+            assertEquals("HTTP/1.1 101", rawHandshake(raw, a).trim().substring(0, 12));
+            await().atMost(WAIT).until(() -> isOnlineInDb(aId));
+            // Test profile: pings every 0.5 s, dropped after 3 s without an answer.
+            await().atMost(Duration.ofSeconds(10)).until(() -> !isOnlineInDb(aId));
+            assertNotNull(jdbc.queryForObject("select last_seen_at from users where id = ?", java.time.OffsetDateTime.class, aId));
+        }
+    }
+
+    @Test
+    void answeringSocketOutlivesTheIdleTimeout() throws Exception {
+        String a = register("a@x.com");
+        Client c = connectAs(a, id("a@x.com"));
+        // The client only pongs (automatically) and never sends a frame; it must stay past the 3 s timeout.
+        await().during(Duration.ofSeconds(4)).atMost(Duration.ofSeconds(5)).until(() -> c.session().isOpen());
+        assertTrue(isOnlineInDb(id("a@x.com")));
+    }
+
+    @Test
+    void passwordResetClosesAllSockets() throws Exception {
+        String first = register("a@x.com");
+        String second = restOk("POST", "/api/v1/auth/login", null,
+                "{\"email\":\"a@x.com\",\"password\":\"password123\"}").get("accessToken").asString();
+        Client one = connectAs(first, id("a@x.com"));
+        Client two = connect(second);
+
+        restOk("POST", "/api/v1/auth/forgot-password", null, "{\"email\":\"a@x.com\"}");
+        org.mockito.ArgumentCaptor<String> code = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(resetCodes).send(eq("a@x.com"), code.capture());
+        restOk("POST", "/api/v1/auth/reset-password", null,
+                "{\"email\":\"a@x.com\",\"code\":\"" + code.getValue() + "\",\"password\":\"newpassword1\"}");
+
+        await().atMost(WAIT).until(() -> !one.session().isOpen() && !two.session().isOpen());
+        await().atMost(WAIT).until(() -> !isOnlineInDb(id("a@x.com")));
     }
 
     @Test
@@ -307,6 +387,31 @@ class ChatSocketIT extends ApiTestBase {
         nextFrame(cb, type("message"));
         Thread.sleep(1000);
         assertEquals(1, fakePush.sent().size());
+    }
+
+    @Test
+    void messageDeletedBeforeItsPushIsNotPushed() throws Exception {
+        String a = register("a@x.com");
+        String b = register("b@x.com");
+        long bId = id("b@x.com");
+        long gone = sendText(a, bId, "oops"); // b has no device yet: no push
+        restOk("DELETE", "/api/v1/messages/" + gone, a, null);
+        long kept = sendText(a, bId, "kept");
+        restOk("POST", "/api/v1/me/devices", b, "{\"token\":\"b-tok\",\"platform\":\"android\"}");
+        var pool = pushExecutor.getThreadPoolExecutor();
+        await().atMost(WAIT).until(() -> pool.getCompletedTaskCount() == pool.getTaskCount());
+        fakePush.clear();
+
+        // Replays the sends' events, as if both pushes were still queued when the first message was deleted.
+        tx.executeWithoutResult(st -> {
+            publisher.publishEvent(new MessageSentEvent(gone));
+            publisher.publishEvent(new MessageSentEvent(kept));
+        });
+
+        await().atMost(WAIT).until(() -> pool.getCompletedTaskCount() == pool.getTaskCount() && !fakePush.sent().isEmpty());
+        assertEquals(1, fakePush.sent().size());
+        assertEquals("kept", fakePush.sent().get(0).push().body());
+        assertEquals(String.valueOf(kept), fakePush.sent().get(0).push().data().get("message_id"));
     }
 
     @Test

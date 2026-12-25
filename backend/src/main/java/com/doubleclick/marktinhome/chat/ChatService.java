@@ -15,7 +15,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -215,24 +214,31 @@ public class ChatService {
 
     // ---- live delivery (after commit) ----
 
-    /** A message as it is now, and the two participants a live frame about it goes to. */
-    public record Delivery(long conversationId, long userAId, long userBId, MessageDto message) {
+    /** The two participants of a conversation, who every live frame about it goes to. */
+    public record Participants(long conversationId, long userAId, long userBId) {
     }
 
-    /**
-     * For after-commit listeners. A new transaction, so the committing request's persistence context is never
-     * read: what a frame carries is what was committed (a deleted message has no body or media).
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    /** A message as it is now (a deleted one has no body or media), and who a live frame about it goes to. */
+    public record Delivery(Participants to, MessageDto message) {
+    }
+
+    /** For the after-commit frame listener, which runs on its own thread: reads what was committed. */
+    @Transactional(readOnly = true)
     public Optional<Delivery> delivery(long messageId) {
         return messages.findById(messageId).flatMap(m -> conversations.findById(m.getConversationId())
-                .map(c -> new Delivery(c.getId(), c.getUserAId(), c.getUserBId(), toDto(m))));
+                .map(c -> new Delivery(new Participants(c.getId(), c.getUserAId(), c.getUserBId()), toDto(m))));
     }
 
-    /** The participants of a conversation, as [userA, userB]; for after-commit listeners. */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
-    public Optional<long[]> participants(long conversationId) {
-        return conversations.findById(conversationId).map(c -> new long[]{c.getUserAId(), c.getUserBId()});
+    @Transactional(readOnly = true)
+    public Optional<Participants> participants(long conversationId) {
+        return conversations.findById(conversationId)
+                .map(c -> new Participants(c.getId(), c.getUserAId(), c.getUserBId()));
+    }
+
+    /** Participants of the conversation a message belongs to, without loading or mapping the message. */
+    @Transactional(readOnly = true)
+    public Optional<Participants> participantsOfMessage(long messageId) {
+        return messages.findConversationId(messageId).flatMap(this::participants);
     }
 
     // ---- helpers ----

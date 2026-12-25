@@ -12,7 +12,7 @@ class TypingThrottleTest {
 
     @Test
     void oncePerTwoSecondsPerPair() {
-        ChatSocketHandler h = new ChatSocketHandler(null, null, null);
+        ChatSocketHandler h = new ChatSocketHandler(null, null, null, null);
         long t0 = System.nanoTime();
         assertTrue(h.allowTyping(1, 2, t0));
         assertFalse(h.allowTyping(1, 2, t0 + SECOND));
@@ -23,7 +23,7 @@ class TypingThrottleTest {
 
     @Test
     void staleEntriesAreSwept() {
-        ChatSocketHandler h = new ChatSocketHandler(null, null, null);
+        ChatSocketHandler h = new ChatSocketHandler(null, null, null, null);
         long t0 = System.nanoTime();
         for (int to = 2; to < 1002; to++) h.allowTyping(1, to, t0);
         assertEquals(1000, h.typingEntries());
