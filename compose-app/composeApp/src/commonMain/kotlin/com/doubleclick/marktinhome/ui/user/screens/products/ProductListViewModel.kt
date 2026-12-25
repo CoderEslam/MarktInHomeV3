@@ -3,6 +3,8 @@ package com.doubleclick.marktinhome.ui.user.screens.products
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.usecase.CatalogUseCase
+import com.doubleclick.domain.model.catalog.ProductSummary
+import com.doubleclick.domain.usecase.Pager
 import com.doubleclick.domain.usecase.ProductPager
 import com.doubleclick.marktinhome.BaseViewModel
 import com.doubleclick.marktinhome.core.extension.screenErrorKey
@@ -60,7 +62,7 @@ class ProductListViewModel(
         loadJob = screenModelScope.launch { pager.load(query.copy(sort = sort)) }
     }
 
-    private fun ProductListState.withPage(paged: ProductPager.State): ProductListState {
+    private fun ProductListState.withPage(paged: Pager.State<ProductQuery, ProductSummary>): ProductListState {
         val failure = paged.error.takeIf { it.isNotEmpty() }?.screenErrorKey().orEmpty()
         return copy(
             items = paged.items,

@@ -160,4 +160,37 @@
     <string name="order_summary_line">Order #%1$d - %2$s</string>
     <string name="view_my_orders">View my orders</string>
     <string name="my_orders_title">My orders</string>
+    <string name="my_orders_empty">You have not placed any orders yet.</string>
+    <string name="incoming_orders_title">Incoming orders</string>
+    <string name="incoming_orders_empty">No orders here.</string>
+    <string name="open_my_orders">My orders</string>
+    <string name="open_incoming_orders">Incoming orders</string>
+    <string name="order_status_pending">Pending</string>
+    <string name="order_status_accepted">Accepted</string>
+    <string name="order_status_cancelled">Cancelled</string>
+    <string name="order_filter_all">All</string>
+    <string name="order_number">Order #%1$d</string>
+    <plurals name="order_items_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="order_placed_on">Placed %1$s</string>
+    <string name="order_decided_on">Decided %1$s</string>
+    <string name="order_from_seller">Seller: %1$s</string>
+    <string name="order_from_buyer">Buyer: %1$s</string>
+    <string name="order_details_title">Order details</string>
+    <string name="order_items_title">Items</string>
+    <string name="order_item_line">%1$d x %2$s</string>
+    <string name="order_delivery_title">Delivery</string>
+    <string name="order_phone_line">Phone: %1$s</string>
+    <string name="order_alt_phone_line">Alternative phone: %1$s</string>
+    <string name="order_location_title">Delivery point</string>
+    <string name="accept_order">Accept</string>
+    <string name="cancel_order">Cancel</string>
+    <string name="confirm_accept_title">Accept this order?</string>
+    <string name="confirm_accept_message">The buyer will see it as accepted.</string>
+    <string name="confirm_cancel_title">Cancel this order?</string>
+    <string name="confirm_cancel_message">The buyer will see it as cancelled. This cannot be undone.</string>
+    <string name="confirm_yes">Yes</string>
+    <string name="confirm_no">Not now</string>
 </resources>

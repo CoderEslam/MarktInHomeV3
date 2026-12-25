@@ -15,7 +15,8 @@ actual fun LocationPicker(
     location: LatLng?,
     onLocationChange: (LatLng?) -> Unit,
     onMessage: (String) -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
+    readOnly: Boolean
 ) {
     Text(
         stringResource(Res.string.map_unavailable),

@@ -32,5 +32,8 @@ object Constants {
     const val PRODUCTS = "products"
     const val FAVORITES = "favorites"
     const val CART = "cart"
+    const val ORDERS = "orders"
     const val CHECKOUT = "orders/checkout"
+    const val MY_ORDERS = "orders/mine"
+    const val INCOMING_ORDERS = "orders/incoming"
 }

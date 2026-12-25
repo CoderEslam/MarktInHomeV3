@@ -3,7 +3,11 @@ package com.doubleclick.marktinhome.ui.user
 import cafe.adriel.voyager.navigator.Navigator
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSort
+import com.doubleclick.domain.model.order.Order
 import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesScreen
+import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
+import com.doubleclick.marktinhome.ui.user.screens.orders.details.OrderDetailsScreen
+import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrdersScreen
 import com.doubleclick.marktinhome.ui.user.screens.product.ProductScreen
 import com.doubleclick.marktinhome.ui.user.screens.product.comments.CommentsScreen
 import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
@@ -31,3 +35,9 @@ fun Navigator.openSearch() = push(SearchScreen())
 fun Navigator.openComments(productId: Long) = push(CommentsScreen(productId))
 
 fun Navigator.openFavorites() = push(FavoritesScreen())
+
+fun Navigator.openMyOrders() = push(MyOrdersScreen())
+
+fun Navigator.openIncomingOrders() = push(IncomingOrdersScreen())
+
+fun Navigator.openOrder(order: Order, asSeller: Boolean) = push(OrderDetailsScreen(order, asSeller))

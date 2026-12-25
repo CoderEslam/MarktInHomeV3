@@ -74,7 +74,8 @@ actual fun LocationPicker(
     location: LatLng?,
     onLocationChange: (LatLng?) -> Unit,
     onMessage: (String) -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
+    readOnly: Boolean
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -90,6 +91,11 @@ actual fun LocationPicker(
     }
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants.values.any { it }) locate() else onMessage("location_permission_denied")
+    }
+
+    if (readOnly) {
+        ReadOnlyMap(location, modifier)
+        return
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceSm)) {
@@ -206,5 +212,28 @@ private suspend fun currentPoint(context: Context): LatLng? {
         location?.let { LatLng(it.latitude, it.longitude) }
     } catch (_: SecurityException) {
         null
+    }
+}
+
+/** The pin at [location] on a map that can be moved around but changes nothing. */
+@Composable
+private fun ReadOnlyMap(location: LatLng?, modifier: Modifier) {
+    val context = LocalContext.current
+    if (location == null || !mapsAvailable(context)) {
+        Box(modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(Res.string.map_unavailable), style = MaterialTheme.typography.bodySmall)
+        }
+        return
+    }
+    val point = GoogleLatLng(location.lat, location.lng)
+    val camera = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(point, 15f)
+    }
+    GoogleMap(
+        modifier = modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(Dimens.cornerRadius)),
+        cameraPositionState = camera,
+        uiSettings = MapUiSettings(mapToolbarEnabled = false, zoomControlsEnabled = false)
+    ) {
+        Marker(state = rememberUpdatedMarkerState(position = point), title = stringResource(Res.string.map_pin))
     }
 }
