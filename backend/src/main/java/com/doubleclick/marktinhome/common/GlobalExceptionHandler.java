@@ -49,7 +49,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<ApiResponse<Object>> handleTooLarge(MaxUploadSizeExceededException e) {
-        String message = "The file is too large";
+        String message = "The file is too large.";
         return unprocessable(message, Map.of("errors", Map.of("file", List.of(message))));
     }
 
