@@ -2,6 +2,8 @@ package com.doubleclick.marktinhome.theme
 
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ArrowLeft
+import compose.icons.feathericons.Check
+import compose.icons.feathericons.Filter
 import compose.icons.feathericons.Heart
 import compose.icons.feathericons.Home
 import compose.icons.feathericons.LogOut
@@ -34,4 +36,6 @@ internal object AppIcons {
     val Star get() = FeatherIcons.Star
     val Share get() = FeatherIcons.Share2
     val Filter get() = FeatherIcons.Sliders
+    val Sort get() = FeatherIcons.Filter
+    val Check get() = FeatherIcons.Check
 }

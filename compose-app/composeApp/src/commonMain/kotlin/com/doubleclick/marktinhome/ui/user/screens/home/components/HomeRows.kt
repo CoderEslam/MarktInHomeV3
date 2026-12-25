@@ -36,6 +36,7 @@ import com.doubleclick.domain.model.catalog.Trademark
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.see_all
 import com.doubleclick.marktinhome.theme.Dimens
+import com.doubleclick.marktinhome.ui.components.ProductCard
 import com.doubleclick.marktinhome.ui.components.RemoteImage
 import org.jetbrains.compose.resources.stringResource
 
@@ -130,45 +131,6 @@ fun ProductRow(products: List<ProductSummary>, onProduct: (Long) -> Unit, modifi
         contentPadding = PaddingValues(horizontal = Dimens.screenPadding),
         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceMd)
     ) {
-        items(products, key = { it.id }) { product -> ProductCard(product, onClick = { onProduct(product.id) }) }
+        items(products, key = { it.id }) { product -> ProductCard(product, onClick = { onProduct(product.id) }, modifier = Modifier.width(150.dp)) }
     }
-}
-
-@Composable
-fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier.width(150.dp).clickable(role = Role.Button, onClick = onClick)) {
-        Box {
-            RemoteImage(product.imageUrl, Modifier.fillMaxWidth().height(130.dp))
-            if (product.discount > 0) {
-                Text(
-                    "-${product.discount.toInt()}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onError,
-                    modifier = Modifier
-                        .padding(Dimens.spaceSm)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.error)
-                        .padding(horizontal = Dimens.spaceSm, vertical = 2.dp)
-                )
-            }
-        }
-        Column(Modifier.padding(Dimens.spaceSm)) {
-            Text(product.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(formatPrice(product.price), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            if (product.lastPrice > product.price) {
-                Text(
-                    formatPrice(product.lastPrice),
-                    style = MaterialTheme.typography.bodySmall,
-                    textDecoration = TextDecoration.LineThrough,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-/** 12.5 -> "12.50"; no locale or currency handling yet. */
-fun formatPrice(value: Double): String {
-    val cents = kotlin.math.round(value * 100).toLong()
-    return "${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"
 }

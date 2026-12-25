@@ -72,7 +72,18 @@
     <string name="trademarks">Brands</string>
     <string name="cart_placeholder">Your cart will appear here</string>
     <string name="profile_placeholder">Your profile will appear here</string>
-    <string name="products_placeholder">Products: %1$s</string>
     <string name="product_placeholder">Product %1$s</string>
-    <string name="search_placeholder">Search</string>
+    <!-- Product lists and search -->
+    <string name="products_title">Products</string>
+    <string name="sort">Sort</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_top_deals">Top deals</string>
+    <string name="sort_price_asc">Price: low to high</string>
+    <string name="sort_price_desc">Price: high to low</string>
+    <string name="all_products">All</string>
+    <string name="no_products_found">No products found.</string>
+    <string name="paging_shown_of_total">Showing %1$d of %2$d</string>
+    <string name="search_title">Search</string>
+    <string name="clear">Clear</string>
+    <string name="search_prompt">Type a product name, or pick a recent search.</string>
 </resources>

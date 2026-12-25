@@ -37,8 +37,19 @@ class FakeCatalogRepo : CatalogRepo {
         response(categoriesResult)
     }
 
+    /** Every getProducts call, in order. */
+    val productRequests = mutableListOf<Pair<ProductQuery, Int>>()
+    var productsResult: (ProductQuery, Int) -> RequestState<ApiPagedResponse<ProductSummary>> =
+        { _, _ -> RequestState.Success(ApiPagedResponse()) }
+
+    /** When set, getProducts waits here (after Loading) so a test can hold a request open. */
+    var productsGate: CompletableDeferred<Unit>? = null
+
     override suspend fun getProducts(query: ProductQuery, page: Int, response: (RequestState<ApiPagedResponse<ProductSummary>>) -> Unit) {
-        response(RequestState.Success(ApiPagedResponse()))
+        productRequests += query to page
+        response(RequestState.Loading)
+        productsGate?.await()
+        response(productsResult(query, page))
     }
 
     override suspend fun getProduct(id: String, response: (RequestState<ApiBaseResponse<ProductDetail>>) -> Unit) {
