@@ -13,7 +13,7 @@ import com.doubleclick.marktinhome.core.qr.QrTarget
 import kotlinx.coroutines.launch
 
 /**
- * Resolves an old Firebase key to its numeric target (`GET links/{kind}/{key}`). Resolves on creation;
+ * Resolves an old Firebase key to its numeric target (`GET links/{kind}/{key}`). Resolves when the screen first collects [state];
  * Retry resolves again. [inFlight] is set before the launch, so two quick Retry taps send one request.
  */
 class OpenLinkViewModel(
@@ -25,9 +25,7 @@ class OpenLinkViewModel(
 
     private var inFlight = false
 
-    init {
-        resolve()
-    }
+    override val state = stateOnStart { resolve() }
 
     override fun onEvent(event: OpenLinkEvent) {
         when (event) {

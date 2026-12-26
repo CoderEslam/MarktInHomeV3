@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 
 class QrRouterTest {
 
-    /** Review Focus 5: only our own scheme with exactly two path parts opens anything. */
+    /** Review Focus 5: our own scheme and the old web links open things, with exactly the known path shapes; anything else is Unknown. */
     @Test
     fun qrRouting() {
         val rows = listOf(
@@ -23,7 +23,7 @@ class QrRouterTest {
             "uid123/chat" to QrTarget.Legacy("user", "uid123"),
             "marktinhome://user/1/extra" to QrTarget.Unknown,
             "" to QrTarget.Unknown,
-            // A group id goes into `groups/$id`: only [A-Za-z0-9_-]{1,128}.
+            // A key goes into the request path: only [A-Za-z0-9_:-]{1,128}; a non-numeric group key goes through Legacy.
             "marktinhome://group/-Nabc_12" to QrTarget.Legacy("group", "-Nabc_12"),
             "marktinhome://group/.." to QrTarget.Unknown,
             "marktinhome://group/x?y=1" to QrTarget.Unknown,

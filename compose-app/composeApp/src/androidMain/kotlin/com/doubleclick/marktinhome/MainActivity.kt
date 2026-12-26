@@ -52,6 +52,9 @@ class MainActivity : ComponentActivity() {
      */
     private fun handleNotificationTap(intent: Intent?) {
         if (intent == null) return
+        // A VIEW intent is a link (handleLink), maybe from a web page that can put any extras in it; our taps
+        // carry no action (AndroidNotifications.tapIntent) or MAIN (Android's own background push).
+        if (intent.action == Intent.ACTION_VIEW) return
         // Reopened from Recents: Android hands back the intent the task started with, a tap already handled.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         try {
