@@ -14,12 +14,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -48,10 +50,30 @@ fun barFractions(values: List<Float>): List<Float> {
 }
 
 /**
+ * The sideways scroll (px) that centres bar [index] of [count] slots of [slotPx] in a viewport of
+ * [viewportPx], never scrolling past either end (0 when everything fits).
+ */
+fun barScrollOffset(index: Int, count: Int, slotPx: Int, viewportPx: Int): Int {
+    val maxScroll = (count * slotPx - viewportPx).coerceAtLeast(0)
+    return (index * slotPx + slotPx / 2 - viewportPx / 2).coerceIn(0, maxScroll)
+}
+
+/**
+ * The day bar the day chart opens on: the latest day with sales, else [today] (the day of the
+ * month when the chart shows the current month, null otherwise), else none (the chart's start).
+ */
+fun dayFocus(days: List<Float>, today: Int?): Int? {
+    val lastWithSales = days.indexOfLast { it > 0f }
+    if (lastWithSales >= 0) return lastWithSales
+    return today?.minus(1)?.takeIf { it in days.indices }
+}
+
+/**
  * A bar chart drawn with Canvas: one bar per value, a [labels] entry under each, [selected] bar
- * highlighted. A slot is at least 48dp wide (the chart scrolls sideways when that does not fit),
- * and each one reads [descriptions] (for example "March: 12 orders") to a screen reader. With
- * [onSelect] null the bars are not buttons (nothing to pick), only read out.
+ * highlighted. A slot is at least 48dp wide (the chart scrolls sideways when that does not fit,
+ * and opens scrolled so bar [focus] is in view), and each one reads [descriptions] (for example
+ * "March: 12 orders") to a screen reader. With [onSelect] null the bars are not buttons (nothing
+ * to pick), only read out.
  */
 @Composable
 fun BarChart(
@@ -60,14 +82,26 @@ fun BarChart(
     selected: Int?,
     onSelect: ((Int) -> Unit)?,
     modifier: Modifier = Modifier,
-    descriptions: List<String> = labels
+    descriptions: List<String> = labels,
+    focus: Int? = selected
 ) {
     val fractions = barFractions(values)
     val barColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
     val selectedColor = MaterialTheme.colorScheme.primary
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val slot: Dp = if (values.isEmpty()) MinSlot else maxOf(MinSlot, maxWidth / values.size)
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        val density = LocalDensity.current
+        val viewportPx = with(density) { maxWidth.roundToPx() }
+        val slotPx = with(density) { slot.roundToPx() }
+        // Opens on the focused bar, and moves to it again when the focus or the data changes
+        // (another month picked, a new year loaded); scrolling by hand in between is left alone.
+        LaunchedEffect(focus, values.size, slotPx, viewportPx) {
+            if (focus != null && focus in values.indices) {
+                scroll.scrollTo(barScrollOffset(focus, values.size, slotPx, viewportPx))
+            }
+        }
+        Row(Modifier.horizontalScroll(scroll)) {
             fractions.forEachIndexed { index, fraction ->
                 val isSelected = index == selected
                 Column(

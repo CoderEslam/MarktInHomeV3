@@ -20,6 +20,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import com.doubleclick.marktinhome.ui.user.screens.dashboard.components.dayFocus
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -176,12 +181,16 @@ private fun DashboardContent(state: DashboardState, onEvent: (DashboardEvent) ->
         if (month != null) {
             SectionTitle(stringResource(Res.string.dashboard_by_day, monthNames[month - 1]))
             val days = state.dayValues
+            // Today's day of the month, only while the chart shows the current month.
+            val now = remember { Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date }
+            val today = now.day.takeIf { now.year == year && now.month.number == month }
             BarChart(
                 values = days,
                 labels = days.indices.map { (it + 1).toString() },
                 selected = null,
                 onSelect = null,
-                descriptions = days.indices.map { describe((it + 1).toString(), days[it], state.metric) }
+                descriptions = days.indices.map { describe((it + 1).toString(), days[it], state.metric) },
+                focus = dayFocus(days, today)
             )
         }
 
