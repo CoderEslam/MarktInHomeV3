@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -51,22 +52,34 @@ public class ImportRunner implements ApplicationRunner {
         System.exit(SpringApplication.exit(context, () -> code));
     }
 
-    /** Imports {@code file} and writes the skip list to {@code reportDir}; returns the process exit code. */
+    /**
+     * Imports {@code file} and writes the skip list to {@code reportDir}; returns the process exit code. A failure
+     * outside any record (the database going away, say) stops the import: what was done until then is still
+     * logged and written, with a last line saying why it stopped, and the exit code is 1.
+     */
     public int importFile(Path file, Path reportDir) {
-        ImportReport report;
+        ImportReport report = new ImportReport();
+        String stopped = null;
         try {
             log.info("Importing {}", file.toAbsolutePath());
-            report = importer.run(file);
+            importer.run(file, report);
         } catch (IOException e) {
             log.error("Could not read the import file {}: {}", file.toAbsolutePath(),
                     e instanceof NoSuchFileException ? "the file doesn't exist." : e.getMessage());
             return 1;
+        } catch (RuntimeException e) {
+            stopped = ImportSteps.reason(e);
+            log.error("The import stopped before the end: {}. Steps that finished are kept; fix the cause and run it "
+                    + "again.", stopped, e);
         }
         report.imported().forEach((table, n) -> log.info("Imported {}: {}", table, n));
         log.info("Skipped {} records", report.skipped().size());
         report.skipsByReason().forEach((reason, n) -> log.info("Skipped {} x {}", n, reason));
         Path out = reportDir.resolve(REPORT_FILE);
-        List<String> lines = report.skipped().stream().map(s -> s.path() + "\t" + s.reason()).toList();
+        List<String> lines = new ArrayList<>(report.skipped().stream().map(s -> s.path() + "\t" + s.reason()).toList());
+        if (stopped != null) {
+            lines.add("(import stopped)\t" + stopped);
+        }
         try {
             Files.write(out, lines, StandardCharsets.UTF_8);
         } catch (IOException e) {
@@ -74,6 +87,6 @@ public class ImportRunner implements ApplicationRunner {
             return 1;
         }
         log.info("Wrote every skip to {}", out);
-        return 0;
+        return stopped == null ? 0 : 1;
     }
 }

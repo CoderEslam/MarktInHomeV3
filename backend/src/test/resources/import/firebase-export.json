@@ -90,5 +90,107 @@
       "-Ncart1": {"productId": "-Nprod1", "quantity": 2, "toggleItemColor": "Red", "toggleItemSize": "M"},
       "-Ncart2": {"productId": "-Nprod3", "quantity": 1}
     }
+  },
+  "Orders": {
+    "uidSeller": {
+      "uidAdmin:-Nprod1:1650001000000": {
+        "productId": "-Nprod1", "quantity": 3, "buyerId": "uidAdmin", "name": "Boss Home", "phone": "0100",
+        "anotherPhone": "0111", "address": "Giza street", "date": 1650001000000,
+        "toggleItemColor": "Red", "toggleItemSize": "M", "locationUri": "geo:30.0444,31.2357"
+      },
+      "uidAdmin:-Nprod3:1650001100000": {
+        "productId": "-Nprod3", "quantity": 1, "buyerId": "uidAdmin", "name": "Boss", "date": 1650001100000
+      }
+    }
+  },
+  "RecentOrder": {
+    "uidSeller:-Nprod2:1650001200000": {
+      "productId": "-Nprod2", "quantity": 2, "buyerId": "uidAdmin", "sellerId": "uidSeller", "phone": "0100",
+      "date": 1650001200000, "locationUri": "https://maps.google.com/?q=200.5,31.2"
+    }
+  },
+  "chats": {
+    "uidSeller": {
+      "uidAdmin": {
+        "-Nm1": {"sender": "uidSeller", "receiver": "uidAdmin", "message": "Hello", "type": "text", "date": 1650002000000},
+        "-Nm2": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "https://x/img.png", "type": "image", "date": 1650002001000},
+        "-Nm3": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "https://x/clip.mp4", "type": "video", "date": 1650002002000},
+        "-Nm4": {"sender": "uidSeller", "receiver": "uidAdmin", "message": "https://x/voice.m4a", "type": "voice", "date": 1650002003000},
+        "-Nm5": {"sender": "uidSeller", "receiver": "uidAdmin", "message": "https://x/doc.pdf", "type": "file", "date": 1650002004000},
+        "-Nm6": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "[30.05,31.23]", "type": "location", "date": 1650002005000},
+        "-NmBadLoc": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "[north,south]", "type": "location", "date": 1650002005500},
+        "-Nm7": {"sender": "uidSeller", "receiver": "uidAdmin", "message": "Ali\n0123", "type": "contact", "date": 1650002006000},
+        "-Nm8": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "Oops  @$@this@message@deleted", "type": "text", "date": 1650002007000}
+      }
+    },
+    "uidAdmin": {
+      "uidSeller": {
+        "-Nm1": {"sender": "uidSeller", "receiver": "uidAdmin", "message": "Hello", "type": "text", "date": 1650002000000},
+        "-Nm2": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "https://x/img.png", "type": "image", "date": 1650002001000},
+        "-Nm3": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "https://x/clip.mp4", "type": "video", "date": 1650002002000},
+        "-Nm4": {"sender": "uidSeller", "receiver": "uidAdmin", "message": "https://x/voice.m4a", "type": "voice", "date": 1650002003000},
+        "-Nm5": {"sender": "uidSeller", "receiver": "uidAdmin", "message": "https://x/doc.pdf", "type": "file", "date": 1650002004000},
+        "-Nm6": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "[30.05,31.23]", "type": "location", "date": 1650002005000},
+        "-NmBadLoc": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "[north,south]", "type": "location", "date": 1650002005500},
+        "-Nm7": {"sender": "uidSeller", "receiver": "uidAdmin", "message": "Ali\n0123", "type": "contact", "date": 1650002006000},
+        "-Nm8": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "Oops  @$@this@message@deleted", "type": "text", "date": 1650002007000},
+        "-Nm9": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "Bye", "type": "text", "reply": "Hello", "date": 1650002009000}
+      }
+    }
+  },
+  "chatList": {
+    "uidSeller": {"uidAdmin": {"id": "uidAdmin"}},
+    "uidAdmin": {"uidSeller": {"id": "uidSeller"}}
+  },
+  "Stories": {
+    "uidSeller": {
+      "-Ns1": {"image": "https://x/story1.png", "time": 1650002500000},
+      "-Ns2": {"image": "https://x/story2.png", "time": 1650002600000}
+    }
+  },
+  "Groups": {
+    "uidSeller:1650003000000": {
+      "name": "Sellers Club", "details": "Deals every day", "time": 1650003000000, "createdBy": "uidSeller",
+      "image": "https://x/group.png", "cover": "https://x/cover.png",
+      "Posts": {
+        "-Npost1:1650003100000": {
+          "adminId": "uidSeller", "time": -1650003100000, "text": "New stock", "type": "image",
+          "meme": "[https://x/p1.png, https://x/p2.png]"
+        },
+        "-Npost2:1650003200000": {
+          "adminId": "uidAdmin", "time": -1650003200000, "text": "Watch this", "type": "video", "meme": "https://x/v.mp4"
+        }
+      }
+    },
+    "uidAdmin:1650003300000": {"name": "Admins", "time": 1650003300000, "createdBy": "uidAdmin"},
+    "uidGhost:1650003400000": {
+      "name": "Gone", "time": 1650003400000, "createdBy": "uidGhost",
+      "Posts": {
+        "-NpostOrphan:1650003500000": {"adminId": "uidSeller", "time": -1650003500000, "text": "Lost", "type": "image", "meme": "[]"}
+      }
+    }
+  },
+  "Likes": {
+    "-Npost1:1650003100000": {"uidAdmin": "Smile", "uidSeller": "Love"},
+    "-Npost2:1650003200000": {"uidSeller": "Laugh"}
+  },
+  "commentsGroup": {
+    "uidSeller:1650003000000": {
+      "-Npost1:1650003100000": {
+        "-Ngc1": {"comment": "Great", "time": 1650003600000, "userId": "uidAdmin"},
+        "-Ngc2": {"comment": "Thanks", "time": 1650003700000, "userId": "uidSeller"}
+      }
+    }
+  },
+  "ReplyOnComments": {
+    "uidSeller:1650003000000": {
+      "-Ngc1": {
+        "-Nrep1": {"replyComment": "Agreed", "time": 1650003800000, "userId": "uidSeller"}
+      }
+    }
+  },
+  "LikesOnComments": {
+    "-Ngc1": {"uidSeller": true},
+    "-Nrep1": {"uidAdmin": true}
   }
 }

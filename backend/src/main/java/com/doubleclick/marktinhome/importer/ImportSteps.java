@@ -78,7 +78,8 @@ public class ImportSteps {
         return id;
     }
 
-    private static String reason(RuntimeException e) {
+    /** A readable reason for a failure: the exception class and the first line of its (root) message. */
+    static String reason(RuntimeException e) {
         Throwable cause = e instanceof DataAccessException dae && dae.getMostSpecificCause() != null
                 ? dae.getMostSpecificCause() : e;
         String message = cause.getMessage();

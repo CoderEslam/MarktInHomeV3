@@ -50,10 +50,12 @@ public class FirebaseImporter {
 
     private final JdbcTemplate jdbc;
     private final CatalogImport catalog;
+    private final SocialImport social;
 
-    public FirebaseImporter(JdbcTemplate jdbc, CatalogImport catalog) {
+    public FirebaseImporter(JdbcTemplate jdbc, CatalogImport catalog, SocialImport social) {
         this.jdbc = jdbc;
         this.catalog = catalog;
+        this.social = social;
     }
 
     /**
@@ -61,6 +63,16 @@ public class FirebaseImporter {
      * read or parse as a JSON object is an {@link IOException}.
      */
     public ImportReport run(Path file) throws IOException {
+        ImportReport report = new ImportReport();
+        run(file, report);
+        return report;
+    }
+
+    /**
+     * Imports into {@code report}, so a caller still has what was imported and skipped when a failure outside
+     * any record (the database going away, say) stops the run with a {@link RuntimeException}.
+     */
+    public void run(Path file, ImportReport report) throws IOException {
         JsonNode root;
         try {
             root = JsonMapper.shared().readTree(Files.readAllBytes(file));
@@ -70,9 +82,8 @@ public class FirebaseImporter {
         if (root == null || !root.isObject()) {
             throw new IOException("The import file is not a JSON object.");
         }
-        ImportReport report = new ImportReport();
         Lookups ids = new Lookups(jdbc);
         catalog.run(root, report, ids);
-        return report;
+        social.run(root, report, ids);
     }
 }

@@ -10,8 +10,13 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.AbstractDataSource;
+
+import javax.sql.DataSource;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -27,6 +32,8 @@ class CatalogImportTest extends ApiTestBase {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired FirebaseImporter importer;
+    @Autowired CatalogImport catalog;
+    @Autowired SocialImport social;
 
     @BeforeEach
     void existingAccount() {
@@ -182,7 +189,7 @@ class CatalogImportTest extends ApiTestBase {
         assertEquals("product -NprodGone not found", skips.get("Favorite/uidSeller/-NprodGone"));
         // a database error (duplicate trademark name) rolls back only its own record
         assertTrue(skips.getOrDefault("Trademark/-NtmDuplicate", "").contains("duplicate key"), skips.toString());
-        assertEquals(10, report.skipped().size(), skips.toString());
+        assertEquals(10, report.skipped().stream().filter(s -> isCatalog(s.path())).count(), skips.toString());
 
         // the good rows around them are still there
         assertEquals("Existing", jdbc.queryForObject("select name from users where email = 'taken@x.com'", String.class));
@@ -220,6 +227,33 @@ class CatalogImportTest extends ApiTestBase {
         String lines = Files.readString(dir.resolve("import-report.txt"));
         assertTrue(lines.contains("product/-NprodNoSeller"), lines);
         assertTrue(lines.contains("user uidGhost not found"), lines);
-        assertEquals(10, lines.lines().count(), lines);
+        assertEquals(10, lines.lines().filter(CatalogImportTest::isCatalog).count(), lines);
+    }
+
+    @Test
+    void databaseDownIsExit1WithAReport(CapturedOutput output, @TempDir Path dir) throws Exception {
+        DataSource down = new AbstractDataSource() {
+            @Override
+            public Connection getConnection() throws SQLException {
+                throw new SQLException("database is down");
+            }
+
+            @Override
+            public Connection getConnection(String username, String password) throws SQLException {
+                return getConnection();
+            }
+        };
+        FirebaseImporter broken = new FirebaseImporter(new JdbcTemplate(down), catalog, social);
+
+        assertEquals(1, new ImportRunner(broken, null).importFile(fixture(), dir));
+        String report = Files.readString(dir.resolve("import-report.txt"));
+        assertTrue(report.contains("database is down"), report);
+        assertTrue(output.getAll().contains("The import stopped"), output.getAll());
+    }
+
+    /** Skips of the catalog part of the fixture; the social part adds its own. */
+    static boolean isCatalog(String pathOrLine) {
+        return List.of("User/", "parents/", "children/", "Trademark/", "Advertisement/", "product/", "Rate/",
+                "commentsProduct/", "Favorite/", "recentSearch/", "Cart/").stream().anyMatch(pathOrLine::startsWith);
     }
 }
