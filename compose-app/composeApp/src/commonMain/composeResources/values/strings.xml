@@ -300,4 +300,17 @@
     <string name="story_age_now">now</string>
     <string name="story_age_minutes">%1$dm</string>
     <string name="story_age_hours">%1$dh</string>
+    <!-- Groups -->
+    <string name="groups_title">Groups</string>
+    <string name="groups_search_hint">Search groups</string>
+    <string name="groups_empty">No groups yet</string>
+    <string name="groups_no_match">No groups match your search.</string>
+    <string name="groups_create_first">Create a group</string>
+    <string name="groups_create">Create group</string>
+    <plurals name="group_posts_count">
+        <item quantity="one">%1$d post</item>
+        <item quantity="other">%1$d posts</item>
+    </plurals>
+    <string name="group_title">Group</string>
+    <string name="create_group_title">Create group</string>
 </resources>

@@ -14,7 +14,7 @@ import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.tab_groups
 import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.ui.components.RootResettableTab
-import com.doubleclick.marktinhome.ui.user.screens.groups.GroupsScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.list.GroupsScreen
 import org.jetbrains.compose.resources.stringResource
 
 data object GroupsTab : RootResettableTab {

@@ -16,7 +16,9 @@ import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersScreen
 import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesScreen
-import com.doubleclick.marktinhome.ui.user.screens.groups.GroupsScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.create.CreateGroupScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.group.GroupScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.list.GroupsScreen
 import com.doubleclick.marktinhome.ui.user.screens.home.HomeScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.details.OrderDetailsScreen
@@ -61,7 +63,8 @@ class ScreenSerializationTest {
         ProductsScreen(query = "shoe", parentCategoryId = 1, childCategoryId = 2, trademarkId = 3, sort = "TOP_DEALS"),
         ProfileScreen(), EditProfileScreen(), SearchScreen(),
         ConversationsScreen(), ChatUsersScreen(), ChatScreen(userId = 7), StoryViewerScreen(startUserId = 7),
-        ImageViewerScreen(url = "/files/a.jpg"), VideoPlayerScreen(url = "/files/a.mp4")
+        ImageViewerScreen(url = "/files/a.jpg"), VideoPlayerScreen(url = "/files/a.mp4"),
+        GroupScreen(groupId = "1"), CreateGroupScreen()
     )
 
     private fun <T : Any> roundTrip(value: T): T {
@@ -102,7 +105,8 @@ class ScreenSerializationTest {
             { StoryViewerScreen(startUserId = 7) }, { ProductScreen(productId = 3) }, { ProductsScreen(query = "shoe") },
             { CommentsScreen(productId = 3) }, { OrderDetailsScreen(json().encodeToString(Order(id = 5)), asSeller = true) },
             { ImageViewerScreen(url = "/files/a.jpg") }, { VideoPlayerScreen(url = "/files/a.mp4") },
-            { MyOrdersScreen() }, { IncomingOrdersScreen() }
+            { MyOrdersScreen() }, { IncomingOrdersScreen() }, { GroupsScreen() }, { GroupScreen(groupId = "1") },
+            { CreateGroupScreen() }
         )
         twice.forEach { create ->
             val first = create()

@@ -10,6 +10,8 @@ import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.Conversati
 import com.doubleclick.marktinhome.ui.user.screens.chat.stories.viewer.StoryViewerScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersScreen
 import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.create.CreateGroupScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.group.GroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.details.OrderDetailsScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrdersScreen
@@ -67,3 +69,8 @@ fun Navigator.openChatUsers() = push(ChatUsersScreen())
 
 /** The stories full screen, from [userId]'s first one. */
 fun Navigator.openStoryViewer(userId: Long) = push(StoryViewerScreen(userId))
+
+/** A group's page; [groupId] is the numeric id or an old Firebase key. */
+fun Navigator.openGroup(groupId: String) = push(GroupScreen(groupId))
+
+fun Navigator.openCreateGroup() = push(CreateGroupScreen())

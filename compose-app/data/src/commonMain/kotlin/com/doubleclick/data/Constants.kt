@@ -46,6 +46,9 @@ object Constants {
     const val USERS = "users"
     const val MESSAGES = "messages"
     const val STORIES = "stories"
+    const val GROUPS = "groups"
+    const val POSTS = "posts"
+    const val COMMENTS = "comments"
 
     /** The live chat socket: [HOST] with http -> ws (https -> wss), plus "ws". */
     val SOCKET_URL = HOST.replaceFirst("http", "ws") + "ws"

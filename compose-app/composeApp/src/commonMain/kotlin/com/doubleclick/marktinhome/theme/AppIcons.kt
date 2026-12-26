@@ -83,4 +83,5 @@ internal object AppIcons {
     val Phone get() = FeatherIcons.Phone
     val Photo get() = FeatherIcons.Image
     val Video get() = FeatherIcons.Video
+    val NewGroup get() = FeatherIcons.Plus
 }

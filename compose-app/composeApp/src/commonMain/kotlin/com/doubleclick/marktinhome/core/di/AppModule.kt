@@ -63,6 +63,11 @@ import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.Conversati
 import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersViewModel
 import com.doubleclick.marktinhome.ui.user.screens.chat.stories.StoriesRowViewModel
 import com.doubleclick.marktinhome.ui.user.screens.chat.stories.viewer.StoryViewerViewModel
+import com.doubleclick.data.remote.GroupApiService
+import com.doubleclick.data.repo.GroupRepoImpl
+import com.doubleclick.domain.repo.GroupRepo
+import com.doubleclick.domain.usecase.GroupUseCase
+import com.doubleclick.marktinhome.ui.user.screens.groups.list.GroupsViewModel
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
@@ -135,6 +140,10 @@ val appModule = module {
     single { StoryUseCase(get()) }
     factory { StoriesRowViewModel(get(), get(), get()) }
     factory { params -> StoryViewerViewModel(get(), params.get()) }
+    single { GroupApiService(get()) }
+    single<GroupRepo> { GroupRepoImpl(get()) }
+    single { GroupUseCase(get()) }
+    factory { GroupsViewModel(get()) }
     // Per feature, in this order (see ResturantKMP):
     // single { XApiService(get()) }
     // single<XRepo> { XRepoImpl(get()) }
