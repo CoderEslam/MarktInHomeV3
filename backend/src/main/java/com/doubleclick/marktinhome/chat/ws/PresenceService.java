@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.time.OffsetDateTime;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -58,7 +58,8 @@ public class PresenceService {
      */
     @PostConstruct
     void everyoneOfflineAtStartup() {
-        int n = jdbc.update("update users set status = 'OFFLINE', last_seen_at = now() where status = 'ONLINE'");
+        int n = jdbc.update(
+                "update users set status = 'OFFLINE', last_seen_at = utc_timestamp(6) where status = 'ONLINE'");
         if (n > 0) log.info("Presence reset: {} users set OFFLINE at startup", n);
     }
 
@@ -84,10 +85,11 @@ public class PresenceService {
         try {
             boolean online = registry.isOnline(userId);
             Instant now = Timestamps.now();
+            // last_seen_at holds UTC wall-clock time, so bind it as UTC whatever the JVM's zone is.
             int changed = online
                     ? jdbc.update("update users set status = 'ONLINE' where id = ? and status <> 'ONLINE'", userId)
                     : jdbc.update("update users set status = 'OFFLINE', last_seen_at = ? "
-                    + "where id = ? and status <> 'OFFLINE'", OffsetDateTime.ofInstant(now, ZoneOffset.UTC), userId);
+                    + "where id = ? and status <> 'OFFLINE'", LocalDateTime.ofInstant(now, ZoneOffset.UTC), userId);
             if (changed == 0) return;
             PresenceFrame frame = new PresenceFrame("presence", userId, online, online ? null : Timestamps.format(now));
             for (long partner : conversations.findPartnerIds(userId)) {

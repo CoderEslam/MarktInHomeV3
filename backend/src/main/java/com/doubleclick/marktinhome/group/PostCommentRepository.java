@@ -16,7 +16,7 @@ import java.util.Optional;
 
 public interface PostCommentRepository extends JpaRepository<PostComment, Long> {
 
-    /** Loads the comment with a share lock (FOR SHARE) so it cannot be deleted before a reply to it commits. */
+    /** Loads the comment with a share lock (LOCK IN SHARE MODE): it can't be deleted before a reply to it commits. */
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select c from PostComment c where c.id = :id")
     Optional<PostComment> shareLockById(@Param("id") long id);

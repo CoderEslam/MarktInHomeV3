@@ -12,7 +12,7 @@ public interface PostReactionRepository extends JpaRepository<PostReaction, Post
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = "INSERT INTO post_reactions (post_id, user_id, reaction) VALUES (:postId, :userId, :reaction) "
-            + "ON CONFLICT (post_id, user_id) DO UPDATE SET reaction = EXCLUDED.reaction", nativeQuery = true)
+            + "ON DUPLICATE KEY UPDATE reaction = VALUES(reaction)", nativeQuery = true)
     void upsert(@Param("postId") long postId, @Param("userId") long userId, @Param("reaction") String reaction);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

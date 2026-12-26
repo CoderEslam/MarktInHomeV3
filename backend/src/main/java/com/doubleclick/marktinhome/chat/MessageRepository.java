@@ -1,7 +1,9 @@
 package com.doubleclick.marktinhome.chat;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -10,7 +12,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface MessageRepository extends JpaRepository<Message, Long> {
+public interface MessageRepository extends JpaRepository<Message, Long>, MessageInserts {
 
     Optional<Message> findBySenderIdAndClientId(Long senderId, String clientId);
 
@@ -18,15 +20,12 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     Optional<Long> findConversationId(long messageId);
 
     /**
-     * Inserts the message and returns its id, or nothing when this sender already used the client id
-     * (a concurrent duplicate waits for the first insert to commit, then inserts nothing).
+     * The sender's message with this client id as last committed, even if this transaction's snapshot predates it:
+     * a locking read (LOCK IN SHARE MODE) sees the latest committed row. For the answer to a duplicate send.
      */
-    @Query(value = "insert into messages (conversation_id, sender_id, type, body, media_url, reply_to_id, client_id, created_at) "
-            + "values (:conversationId, :senderId, :type, cast(:body as text), cast(:mediaUrl as varchar), "
-            + "cast(:replyToId as bigint), cast(:clientId as varchar), :createdAt) "
-            + "on conflict (sender_id, client_id) where client_id is not null do nothing returning id", nativeQuery = true)
-    List<Long> insertUnlessDuplicate(long conversationId, long senderId, String type, String body, String mediaUrl,
-                                     Long replyToId, String clientId, Instant createdAt);
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select m from Message m where m.senderId = ?1 and m.clientId = ?2")
+    Optional<Message> findCommittedBySenderIdAndClientId(Long senderId, String clientId);
 
     List<Message> findByConversationIdOrderByIdDesc(Long conversationId, Pageable pageable);
 

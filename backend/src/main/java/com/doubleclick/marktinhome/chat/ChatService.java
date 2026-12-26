@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome.chat;
 
 import com.doubleclick.marktinhome.chat.dto.*;
 import com.doubleclick.marktinhome.common.ApiException;
+import com.doubleclick.marktinhome.common.SearchWords;
 import com.doubleclick.marktinhome.common.Timestamps;
 import com.doubleclick.marktinhome.upload.Upload;
 import com.doubleclick.marktinhome.upload.UploadRepository;
@@ -62,20 +63,23 @@ public class ChatService {
 
     // ---- users ----
 
-    /** Everyone but the caller, by name; query matches name or email (ILIKE, wildcards escaped). */
+    /** Everyone but the caller, by name; every word of the query (at most 8) must appear in the name or email. */
     @Transactional(readOnly = true)
     public Page<ChatUserDto> users(long me, String query, Pageable pageable) {
-        String q = query == null ? "" : query.trim();
-        String where = " from users u where u.id <> :me"
-                + (q.isEmpty() ? "" : " and (u.name ilike :like escape '\\' or u.email ilike :like escape '\\')");
+        StringBuilder where = new StringBuilder(" from users u where u.id <> :me");
+        Map<String, Object> params = new HashMap<>();
+        params.put("me", me);
+        // LIKE is case-insensitive through the _ci collation; SearchWords escapes %, _ and ! for ESCAPE '!'.
+        List<String> words = SearchWords.of(query);
+        for (int i = 0; i < words.size(); i++) {
+            where.append(" and (u.name like :w").append(i).append(" escape '!' or u.email like :w").append(i)
+                    .append(" escape '!')");
+            params.put("w" + i, SearchWords.contains(words.get(i)));
+        }
         Query count = em.createNativeQuery("select count(*)" + where);
         Query rows = em.createNativeQuery("select u.*" + where + " order by lower(u.name), u.id", User.class);
-        for (Query x : List.of(count, rows)) {
-            x.setParameter("me", me);
-            if (!q.isEmpty()) {
-                x.setParameter("like", "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
-            }
-        }
+        params.forEach(count::setParameter);
+        params.forEach(rows::setParameter);
         long total = ((Number) count.getSingleResult()).longValue();
         rows.setFirstResult((int) pageable.getOffset());
         rows.setMaxResults(pageable.getPageSize());
@@ -172,21 +176,21 @@ public class ChatService {
 
         long userA = Math.min(me, otherId);
         long userB = Math.max(me, otherId);
-        conversations.insertIfAbsent(userA, userB);
-        Conversation conv = conversations.findByUserAIdAndUserBId(userA, userB).orElseThrow();
+        long conversationId = conversations.insertIfAbsent(userA, userB);
         Instant now = Timestamps.now();
-        List<Long> inserted = messages.insertUnlessDuplicate(conv.getId(), me, req.type().name(), content.body(),
-                content.mediaUrl(), req.replyToId(), clientId, now);
+        Optional<Long> inserted = messages.insertUnlessDuplicate(conversationId, me, req.type().name(),
+                content.body(), content.mediaUrl(), req.replyToId(), clientId, now);
         if (inserted.isEmpty()) {
             // A concurrent send with the same client id committed first: answer with that message, publish nothing.
-            return toDto(messages.findBySenderIdAndClientId(me, clientId).orElseThrow());
+            // Its row is newer than this transaction's snapshot, so only a locking read sees it.
+            return toDto(messages.findCommittedBySenderIdAndClientId(me, clientId).orElseThrow());
         }
-        long id = inserted.get(0);
-        conversations.touch(conv.getId(), now);
+        long id = inserted.get();
+        conversations.touch(conversationId, now);
         events.publishEvent(new MessageSentEvent(id));
         // Replying reads everything before it: the other side's ticks update as with read().
-        if (reads.advance(conv.getId(), me, id) > 0) {
-            events.publishEvent(new ConversationReadEvent(conv.getId(), me, id));
+        if (reads.advance(conversationId, me, id) > 0) {
+            events.publishEvent(new ConversationReadEvent(conversationId, me, id));
         }
         return toDto(messages.findById(id).orElseThrow());
     }

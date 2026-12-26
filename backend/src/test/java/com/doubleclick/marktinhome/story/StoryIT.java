@@ -97,7 +97,7 @@ class StoryIT extends ApiTestBase {
     void expiredStoryHidden() throws Exception {
         String a = register("a@x.com");
         long sid = postOk(a, "a@x.com");
-        jdbc.update("update stories set expires_at = now() - interval '1 minute' where id = ?", sid);
+        jdbc.update("update stories set expires_at = utc_timestamp(6) - interval 1 minute where id = ?", sid);
 
         mvc.perform(get("/api/v1/stories").with(auth(a)))
                 .andExpect(jsonPath("$.data.length()").value(0));
@@ -123,7 +123,7 @@ class StoryIT extends ApiTestBase {
         String a = register("a@x.com");
         postOk(a, "a@x.com");
         assertEquals(24L * 3600, jdbc.queryForObject(
-                "select extract(epoch from expires_at - created_at)::bigint from stories", Long.class));
+                "select timestampdiff(second, created_at, expires_at) from stories", Long.class));
     }
 
     @Test
@@ -146,7 +146,7 @@ class StoryIT extends ApiTestBase {
         String a = register("a@x.com");
         long old = postOk(a, "a@x.com");
         long live = postOk(a, "a@x.com");
-        jdbc.update("update stories set expires_at = now() - interval '1 minute' where id = ?", old);
+        jdbc.update("update stories set expires_at = utc_timestamp(6) - interval 1 minute where id = ?", old);
 
         new StoryCleanup(service).run();
 

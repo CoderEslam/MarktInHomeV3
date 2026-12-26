@@ -313,10 +313,10 @@ class PostIT extends ApiTestBase {
         long pid = json.readTree(res).get("data").get("id").asLong();
         react(a, pid, "LIKE");
         react(b, pid, "LOVE");
-        long c1 = jdbc.queryForObject("insert into post_comments (post_id, user_id, body) values (?, ?, 'c') returning id",
-                Long.class, pid, id("a@x.com"));
-        jdbc.queryForObject("insert into post_comments (post_id, user_id, parent_comment_id, body) values (?, ?, ?, 'r') returning id",
-                Long.class, pid, id("b@x.com"), c1);
+        jdbc.update("insert into post_comments (post_id, user_id, body) values (?, ?, 'c')", pid, id("a@x.com"));
+        long c1 = jdbc.queryForObject("select max(id) from post_comments", Long.class);
+        jdbc.update("insert into post_comments (post_id, user_id, parent_comment_id, body) values (?, ?, ?, 'r')",
+                pid, id("b@x.com"), c1);
         jdbc.update("insert into comment_likes (comment_id, user_id) values (?, ?)", c1, id("b@x.com"));
         mvc.perform(get("/api/v1/posts/" + pid).with(auth(a))).andExpect(jsonPath("$.data.commentCount").value(2));
         mvc.perform(get("/api/v1/groups/" + gid).with(auth(a))).andExpect(jsonPath("$.data.postCount").value(1));
@@ -419,7 +419,7 @@ class PostIT extends ApiTestBase {
         long gid = group(a);
         long p1 = postOk(a, gid, "one");
         long p2 = postOk(a, gid, "two");
-        jdbc.update("update posts set created_at = '2026-01-01T00:00:00Z' where group_id = ?", gid);
+        jdbc.update("update posts set created_at = '2026-01-01 00:00:00' where group_id = ?", gid);
         mvc.perform(get("/api/v1/groups/" + gid + "/posts").with(auth(a)))
                 .andExpect(jsonPath("$.data[0].id").value(p2)).andExpect(jsonPath("$.data[1].id").value(p1));
     }
@@ -466,8 +466,8 @@ class PostIT extends ApiTestBase {
     void editChangesUpdatedAtAndKeepsCreatedAt() throws Exception {
         String a = register("a@x.com");
         long pid = postOk(a, group(a), "x");
-        jdbc.update("update posts set created_at = created_at - interval '1 minute', "
-                + "updated_at = updated_at - interval '1 minute' where id = ?", pid);
+        jdbc.update("update posts set created_at = created_at - interval 1 minute, "
+                + "updated_at = updated_at - interval 1 minute where id = ?", pid);
         String before = json.readTree(mvc.perform(get("/api/v1/posts/" + pid).with(auth(a))).andReturn()
                 .getResponse().getContentAsString()).get("data").toString();
         editPost(a, pid, req("y", List.of())).andExpect(status().isOk());

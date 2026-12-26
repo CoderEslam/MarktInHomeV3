@@ -10,9 +10,10 @@ import java.util.List;
 
 public interface CommentLikeRepository extends JpaRepository<CommentLike, CommentLike.Key> {
 
+    /** Idempotent: liking twice keeps one row. A no-op update rather than INSERT IGNORE, so FK errors still raise. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = "INSERT INTO comment_likes (comment_id, user_id) VALUES (:commentId, :userId) "
-            + "ON CONFLICT DO NOTHING", nativeQuery = true)
+            + "ON DUPLICATE KEY UPDATE user_id = user_id", nativeQuery = true)
     void add(@Param("commentId") long commentId, @Param("userId") long userId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

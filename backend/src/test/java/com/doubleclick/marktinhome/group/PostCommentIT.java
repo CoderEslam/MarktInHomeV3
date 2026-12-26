@@ -190,7 +190,7 @@ class PostCommentIT extends ApiTestBase {
         long r1 = commentOk(a, pid, "r1", c1);
         long r2 = commentOk(a, pid, "r2", c1);
         long r3 = commentOk(a, pid, "r3", c1);
-        jdbc.update("update post_comments set created_at = '2026-01-01T00:00:00Z' where post_id = ?", pid);
+        jdbc.update("update post_comments set created_at = '2026-01-01 00:00:00' where post_id = ?", pid);
         mvc.perform(get("/api/v1/posts/" + pid + "/comments").with(auth(a)))
                 .andExpect(jsonPath("$.data[0].id").value(c1))
                 .andExpect(jsonPath("$.data[1].id").value(c2))
@@ -211,10 +211,10 @@ class PostCommentIT extends ApiTestBase {
             tx.executeWithoutResult(status -> {
                 jdbc.queryForList("select id from posts where id = ? for update", pid);
                 Future<MvcResult> reply = pool.submit(() -> comment(a, pid, "late", top).andReturn());
-                // The reply must be queued behind our row lock (FOR SHARE on the post), holding nothing else.
+                // The reply must be queued behind our row lock (LOCK IN SHARE MODE on the post), holding nothing else.
                 await().atMost(10, TimeUnit.SECONDS).until(() -> jdbc.queryForObject(
-                        "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and query ilike '%from posts%'",
-                        Integer.class) > 0);
+                        "select count(*) from information_schema.INNODB_TRX where trx_state = 'LOCK WAIT' "
+                                + "and trx_query like '%from posts%'", Integer.class) > 0);
                 jdbc.update("delete from posts where id = ?", pid);
                 // commit on leaving the template; the reply then resumes
                 replyHolder[0] = reply;

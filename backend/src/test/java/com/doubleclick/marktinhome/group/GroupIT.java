@@ -107,6 +107,28 @@ class GroupIT extends ApiTestBase {
     }
 
     @Test
+    void searchMatchesEveryWordOfTheNameAndEscapesWildcards() throws Exception {
+        String a = register("a@x.com");
+        createOk(a, "Cairo Sellers");
+        createOk(a, "Giza Sellers");
+        createOk(a, "Sale 50% off");
+        createOk(a, "Sale 500 off");
+
+        mvc.perform(get("/api/v1/groups").param("query", "SELLERS cai").with(auth(a)))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("Cairo Sellers"));
+        mvc.perform(get("/api/v1/groups").param("query", "sellers").with(auth(a)))
+                .andExpect(jsonPath("$.meta.total").value(2));
+        mvc.perform(get("/api/v1/groups").param("query", "sellers luxor").with(auth(a)))
+                .andExpect(jsonPath("$.data.length()").value(0));
+        mvc.perform(get("/api/v1/groups").param("query", "50%").with(auth(a)))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("Sale 50% off"));
+        mvc.perform(get("/api/v1/groups").param("query", "").with(auth(a)))
+                .andExpect(jsonPath("$.meta.total").value(4));
+    }
+
+    @Test
     void onlyOwnerEditsGroup() throws Exception {
         String a = register("a@x.com");
         String b = register("b@x.com");
@@ -115,7 +137,7 @@ class GroupIT extends ApiTestBase {
         update(b, String.valueOf(gid), body("Hijacked", "x", null, null))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Only the group's owner can change it."));
-        assertEquals("Original", jdbc.queryForObject("select name from groups where id = ?", String.class, gid));
+        assertEquals("Original", jdbc.queryForObject("select name from community_groups where id = ?", String.class, gid));
 
         update(a, String.valueOf(gid), body("Renamed", "new details", null, null))
                 .andExpect(status().isOk())
@@ -144,12 +166,12 @@ class GroupIT extends ApiTestBase {
         String a = register("a@x.com");
         long gid = createOk(a, "Imported");
         String legacy = "https://firebasestorage.example/x.jpg";
-        jdbc.update("update groups set image_url = ? where id = ?", legacy, gid);
+        jdbc.update("update community_groups set image_url = ? where id = ?", legacy, gid);
 
         update(a, String.valueOf(gid), body("Imported 2", "d", legacy, null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.imageUrl").value(legacy));
-        assertEquals(legacy, jdbc.queryForObject("select image_url from groups where id = ?", String.class, gid));
+        assertEquals(legacy, jdbc.queryForObject("select image_url from community_groups where id = ?", String.class, gid));
 
         update(a, String.valueOf(gid), body("Imported 2", "d", null, null))
                 .andExpect(status().isOk())
@@ -160,7 +182,7 @@ class GroupIT extends ApiTestBase {
     void groupByLegacyId() throws Exception {
         String a = register("a@x.com");
         long gid = createOk(a, "Old");
-        jdbc.update("update groups set legacy_id = 'uid123:1650000000000' where id = ?", gid);
+        jdbc.update("update community_groups set legacy_id = 'uid123:1650000000000' where id = ?", gid);
 
         mvc.perform(get("/api/v1/groups/uid123:1650000000000").with(auth(a)))
                 .andExpect(status().isOk())

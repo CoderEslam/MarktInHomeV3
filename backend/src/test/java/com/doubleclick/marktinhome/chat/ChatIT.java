@@ -17,12 +17,15 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -48,6 +51,10 @@ class ChatIT extends ApiTestBase {
     @Autowired EntityManagerFactory emf;
     @Autowired @Qualifier("pushExecutor") ThreadPoolTaskExecutor pushExecutor;
     @Autowired @Qualifier("socketExecutor") ThreadPoolTaskExecutor socketExecutor;
+    @Autowired TransactionTemplate tx;
+    @Autowired ConversationRepository conversations;
+    @Autowired ConversationReadRepository reads;
+    @Autowired MessageRepository messages;
 
     private long id(String email) {
         return users.findByEmailIgnoreCase(email).orElseThrow().getId();
@@ -488,6 +495,70 @@ class ChatIT extends ApiTestBase {
                 .andExpect(jsonPath("$.data.name").value("Bob"))
                 .andExpect(jsonPath("$.data.online").value(false))
                 .andExpect(jsonPath("$.data.lastSeenAt").value(nullValue()));
+    }
+
+    @Test
+    void usersSearchMatchesEveryWordInNameOrEmail() throws Exception {
+        String me = register("me@x.com");
+        register("alice@x.com");
+        register("bob@x.com");
+        register("a_b@x.com");
+        register("axb@x.com");
+        rename("alice@x.com", "Alice Smith");
+        rename("bob@x.com", "Bob Smith");
+        rename("a_b@x.com", "Underscore");
+        rename("axb@x.com", "Axb");
+
+        mvc.perform(get("/api/v1/users").param("query", "SMITH ali").with(auth(me)))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("Alice Smith"));
+        mvc.perform(get("/api/v1/users").param("query", "smith").with(auth(me)))
+                .andExpect(jsonPath("$.meta.total").value(2));
+        // A word may match the email instead of the name.
+        mvc.perform(get("/api/v1/users").param("query", "smith bob@").with(auth(me)))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("Bob Smith"));
+        mvc.perform(get("/api/v1/users").param("query", "smith carol").with(auth(me)))
+                .andExpect(jsonPath("$.data.length()").value(0));
+        // _ is literal: "a_b" matches a_b@x.com only, not "Axb" / axb@x.com.
+        mvc.perform(get("/api/v1/users").param("query", "a_b").with(auth(me)))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("Underscore"));
+        mvc.perform(get("/api/v1/users").param("query", "  ").with(auth(me)))
+                .andExpect(jsonPath("$.meta.total").value(4));
+    }
+
+    /** The repository results the service branches on mean exactly what their names say. */
+    @Test
+    void upsertResultsAreExplicit() throws Exception {
+        register("a@x.com");
+        register("b@x.com");
+        long aId = id("a@x.com");
+        long bId = id("b@x.com");
+        Instant now = Instant.now();
+
+        long conv = tx.execute(s -> conversations.insertIfAbsent(aId, bId));
+        assertEquals(conv, (long) tx.execute(s -> conversations.insertIfAbsent(aId, bId)));
+        assertEquals(1, jdbc.queryForObject("select count(*) from conversations", Integer.class));
+
+        Optional<Long> m1 = tx.execute(s -> messages.insertUnlessDuplicate(conv, aId, "TEXT", "x", null, null, "k-1", now));
+        Optional<Long> again = tx.execute(s -> messages.insertUnlessDuplicate(conv, aId, "TEXT", "y", null, null, "k-1", now));
+        Optional<Long> noKey1 = tx.execute(s -> messages.insertUnlessDuplicate(conv, aId, "TEXT", "z", null, null, null, now));
+        Optional<Long> noKey2 = tx.execute(s -> messages.insertUnlessDuplicate(conv, aId, "TEXT", "z", null, null, null, now));
+        assertEquals(true, m1.isPresent());
+        assertEquals(Optional.empty(), again);
+        assertEquals(true, noKey1.isPresent() && noKey2.isPresent() && !noKey1.equals(noKey2));
+        assertEquals(m1.get(), tx.execute(s -> messages.findCommittedBySenderIdAndClientId(aId, "k-1")).orElseThrow().getId());
+        assertEquals(3, jdbc.queryForObject("select count(*) from messages", Integer.class));
+
+        long first = m1.get();
+        long later = noKey2.get();
+        assertEquals(1, (int) tx.execute(s -> reads.advance(conv, bId, first)), "first read inserts: moved");
+        assertEquals(0, (int) tx.execute(s -> reads.advance(conv, bId, first)), "same id: not moved");
+        assertEquals(1, (int) tx.execute(s -> reads.advance(conv, bId, later)), "later id: moved");
+        assertEquals(0, (int) tx.execute(s -> reads.advance(conv, bId, first)), "earlier id: not moved");
+        assertEquals(later, jdbc.queryForObject(
+                "select last_read_message_id from conversation_reads where user_id = ?", Long.class, bId));
     }
 
     @Test

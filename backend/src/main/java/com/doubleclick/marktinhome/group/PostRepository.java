@@ -21,7 +21,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     Optional<Post> lockById(@Param("id") long id);
 
     /**
-     * Loads the post with a share lock (FOR SHARE): a comment waits for an in-flight edit or delete, and
+     * Loads the post with a share lock (LOCK IN SHARE MODE): a comment waits for an in-flight edit or delete, and
      * takes the post before the parent comment, the same order the delete cascade uses.
      */
     @Lock(LockModeType.PESSIMISTIC_READ)

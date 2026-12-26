@@ -12,11 +12,15 @@ public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> 
 
     List<DeviceToken> findByUserId(Long userId);
 
-    /** Atomic upsert by token; a token held by another user moves to this one. */
+    /**
+     * Atomic upsert by token (its only unique key besides the id); a token held by another user moves to this one.
+     * The update's assignments run left to right, so platform's COALESCE reads the stored value.
+     */
     @Transactional
     @Modifying
-    @Query(value = "INSERT INTO device_tokens (user_id, token, platform, updated_at) VALUES (?1, ?2, ?3, now()) "
-            + "ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = COALESCE(EXCLUDED.platform, device_tokens.platform), updated_at = now()",
+    @Query(value = "INSERT INTO device_tokens (user_id, token, platform, updated_at) "
+            + "VALUES (?1, ?2, ?3, UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), "
+            + "platform = COALESCE(VALUES(platform), platform), updated_at = VALUES(updated_at)",
             nativeQuery = true)
     void upsert(long userId, String token, String platform);
 

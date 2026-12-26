@@ -14,16 +14,34 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 
     Optional<Conversation> findByUserAIdAndUserBId(Long userAId, Long userBId);
 
-    /** Concurrent first messages both succeed: the loser waits for the winner's row and inserts nothing. */
+    /**
+     * Creates the pair's conversation unless it exists and returns its id either way, so no read is needed after
+     * it: the duplicate path sets LAST_INSERT_ID to the existing row's id. Concurrent first messages both succeed
+     * (the loser waits for the winner's row, then takes its id). Under the driver's default "found rows" counting
+     * the update count is 1 whether it inserted or not, so it is not returned.
+     */
+    default long insertIfAbsent(long userAId, long userBId) {
+        upsertPair(userAId, userBId);
+        return lastInsertId();
+    }
+
+    /** Use {@link #insertIfAbsent}. */
     @Modifying
     @Query(value = "insert into conversations (user_a_id, user_b_id) values (?1, ?2) "
-            + "on conflict (user_a_id, user_b_id) do nothing", nativeQuery = true)
-    int insertIfAbsent(long userAId, long userBId);
+            + "on duplicate key update id = last_insert_id(id)", nativeQuery = true)
+    void upsertPair(long userAId, long userBId);
 
-    /** Clears the persistence context so a managed conversation never shows the old last_message_at. */
+    /** The session's LAST_INSERT_ID(): the id the previous insert on this connection set. */
+    @Query(value = "select last_insert_id()", nativeQuery = true)
+    long lastInsertId();
+
+    /**
+     * Moves last_message_at forward only. COALESCE first, since GREATEST returns NULL when any argument is NULL.
+     * Clears the persistence context so a managed conversation never shows the old last_message_at.
+     */
     @Modifying(clearAutomatically = true)
-    @Query(value = "update conversations set last_message_at = greatest(last_message_at, ?2) where id = ?1",
-            nativeQuery = true)
+    @Query(value = "update conversations set last_message_at = greatest(coalesce(last_message_at, ?2), ?2) "
+            + "where id = ?1", nativeQuery = true)
     int touch(long conversationId, Instant at);
 
     /** Everyone who has a conversation with the user. */

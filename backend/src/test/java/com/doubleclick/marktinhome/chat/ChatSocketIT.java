@@ -230,7 +230,7 @@ class ChatSocketIT extends ApiTestBase {
             await().atMost(WAIT).until(() -> isOnlineInDb(aId));
             // Test profile: pings every 0.5 s, dropped after 3 s without an answer.
             await().atMost(Duration.ofSeconds(10)).until(() -> !isOnlineInDb(aId));
-            assertNotNull(jdbc.queryForObject("select last_seen_at from users where id = ?", java.time.OffsetDateTime.class, aId));
+            assertNotNull(jdbc.queryForObject("select last_seen_at from users where id = ?", java.time.LocalDateTime.class, aId));
         }
     }
 
