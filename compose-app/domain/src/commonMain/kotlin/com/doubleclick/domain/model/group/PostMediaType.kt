@@ -7,5 +7,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class PostMediaType {
     @SerialName("IMAGE") IMAGE,
-    @SerialName("VIDEO") VIDEO
+    @SerialName("VIDEO") VIDEO,
+
+    /** A type this app does not know yet (a newer backend): unknown values are coerced to it, never sent. */
+    @SerialName("UNKNOWN") UNKNOWN
 }

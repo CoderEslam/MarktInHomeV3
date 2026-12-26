@@ -57,7 +57,7 @@ actual fun rememberImagePicker(onPicked: (PickedImage) -> Unit, onFailed: (Strin
 }
 
 /** Decodes any format the device can read (HEIC included), scales it down, and writes it as a JPEG. */
-private fun encodeAsJpeg(resolver: ContentResolver, uri: Uri): ByteArray {
+internal fun encodeAsJpeg(resolver: ContentResolver, uri: Uri): ByteArray {
     val bitmap = decode(resolver, uri)
     // JPEG has no transparency: put the image on white, as a PNG avatar would look in the app.
     val flat = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)

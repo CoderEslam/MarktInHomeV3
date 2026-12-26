@@ -13,6 +13,8 @@ import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.create.CreateGroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.group.GroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.group.edit.EditGroupScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.post.PostEditorScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.post.detail.PostScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.details.OrderDetailsScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrdersScreen
@@ -78,3 +80,9 @@ fun Navigator.openCreateGroup() = push(CreateGroupScreen())
 
 /** Editing group [groupId] (its owner only). */
 fun Navigator.openEditGroup(groupId: Long) = push(EditGroupScreen(groupId))
+
+/** Writing a post in group [groupId], or editing the post in [postJson] (null for a new one). */
+fun Navigator.openPostEditor(groupId: Long, postJson: String?) = push(PostEditorScreen(groupId, postJson))
+
+/** One post with its comments. */
+fun Navigator.openPost(postId: Long) = push(PostScreen(postId))

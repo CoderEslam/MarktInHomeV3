@@ -86,4 +86,15 @@ class GroupContractTest {
         assertNull(summary.myReaction)
         assertEquals(4, summary.reactionCount)
     }
+
+    @Test
+    fun unknownMediaTypeBecomesUnknown() {
+        val post = json.decodeFromString(
+            ApiBaseResponse.serializer(Post.serializer()),
+            postBody.replace("\"type\":\"VIDEO\"", "\"type\":\"AUDIO\"")
+        ).data!!
+        // Never shown as a (broken) photo: the card skips or labels it.
+        assertEquals(listOf(PostMediaType.IMAGE, PostMediaType.UNKNOWN), post.media.map { it.type })
+        assertEquals("/files/b.mp4", post.media[1].url)
+    }
 }

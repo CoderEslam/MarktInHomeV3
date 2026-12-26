@@ -49,6 +49,8 @@ class FakeUserRepo : UserRepo {
 class FakeUploadRepo : UploadRepo {
     var result: RequestState<ApiBaseResponse<Upload>> =
         RequestState.Success(ApiBaseResponse(data = Upload(id = 3, url = "/files/2026/12/a.png", contentType = "image/png")))
+    /** The answer to each upload by file name; [result] unless set. */
+    var resultFor: (fileName: String) -> RequestState<ApiBaseResponse<Upload>> = { result }
     val uploads = mutableListOf<Triple<Int, String, String>>()
     var gate: CompletableDeferred<Unit>? = null
 
@@ -61,6 +63,6 @@ class FakeUploadRepo : UploadRepo {
         uploads += Triple(bytes.size, fileName, mimeType)
         response(RequestState.Loading)
         gate?.await()
-        response(result)
+        response(resultFor(fileName))
     }
 }

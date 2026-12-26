@@ -83,12 +83,14 @@ class FakeGroupRepo : GroupRepo {
     override suspend fun createPost(groupId: Long, request: PostRequest, response: (RequestState<ApiBaseResponse<Post>>) -> Unit) {
         createPostRequests += groupId to request
         response(RequestState.Loading)
+        writeGate?.await()
         response(postResult)
     }
 
     override suspend fun updatePost(id: Long, request: PostRequest, response: (RequestState<ApiBaseResponse<Post>>) -> Unit) {
         updatePostRequests += id to request
         response(RequestState.Loading)
+        writeGate?.await()
         response(postResult)
     }
 
@@ -98,21 +100,27 @@ class FakeGroupRepo : GroupRepo {
         response(deletePostResult)
     }
 
-    // Reactions: null is "removed".
+    // Reactions: null is "removed". The answer may depend on the reaction asked for.
     var reactionResult: RequestState<ApiBaseResponse<ReactionSummary>> =
         RequestState.Success(ApiBaseResponse(data = ReactionSummary()))
+    var reactionAnswer: (postId: Long, reaction: Reaction?) -> RequestState<ApiBaseResponse<ReactionSummary>> =
+        { _, _ -> reactionResult }
     val reactionRequests = mutableListOf<Pair<Long, Reaction?>>()
+    /** Holds every reaction answer until completed. */
+    var reactionGate: CompletableDeferred<Unit>? = null
 
     override suspend fun react(postId: Long, reaction: Reaction, response: (RequestState<ApiBaseResponse<ReactionSummary>>) -> Unit) {
         reactionRequests += postId to reaction
         response(RequestState.Loading)
-        response(reactionResult)
+        reactionGate?.await()
+        response(reactionAnswer(postId, reaction))
     }
 
     override suspend fun removeReaction(postId: Long, response: (RequestState<ApiBaseResponse<ReactionSummary>>) -> Unit) {
         reactionRequests += postId to null
         response(RequestState.Loading)
-        response(reactionResult)
+        reactionGate?.await()
+        response(reactionAnswer(postId, null))
     }
 
     // Comments and replies.

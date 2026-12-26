@@ -12,10 +12,14 @@ import com.doubleclick.marktinhome.core.image.PickedImage
  * the message to show (a 422 on `file` has no field on these screens: its text is the message).
  * The caller keeps the URL and drops the bytes, so a retry after a failed save never uploads it again.
  */
-suspend fun UploadUseCase.uploadImage(image: PickedImage, onError: (String) -> Unit): String? {
+suspend fun UploadUseCase.uploadImage(image: PickedImage, onError: (String) -> Unit): String? =
+    uploadFile(image.bytes, image.fileName, image.mimeType, onError)
+
+/** [uploadImage] for any picked file (a post's photo or video). */
+suspend fun UploadUseCase.uploadFile(bytes: ByteArray, fileName: String, mimeType: String, onError: (String) -> Unit): String? {
     var url: String? = null
     var failed = false
-    upload(image.bytes, image.fileName, image.mimeType) { response ->
+    upload(bytes, fileName, mimeType) { response ->
         when (response) {
             is RequestState.Success -> url = response.data.data?.url?.takeIf { it.isNotEmpty() }
             is RequestState.Error -> {

@@ -1,5 +1,6 @@
 package com.doubleclick.marktinhome.core.media
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,13 @@ actual fun rememberVideoPicker(onPicked: (PickedFile) -> Unit, onFailed: (String
         }
     }
     return remember(launcher) {
-        MediaPicker { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
+        MediaPicker {
+            try {
+                launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            } catch (_: ActivityNotFoundException) {
+                // No photo picker or gallery on the device.
+                latestFailed("video_pick_unavailable")
+            }
+        }
     }
 }

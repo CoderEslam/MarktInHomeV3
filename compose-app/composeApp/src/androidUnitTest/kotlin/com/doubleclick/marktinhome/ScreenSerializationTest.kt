@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome
 
 import cafe.adriel.voyager.core.screen.Screen
 import com.doubleclick.data.json
+import com.doubleclick.domain.model.group.Post
 import com.doubleclick.domain.model.order.Order
 import com.doubleclick.marktinhome.ui.auth.forgot.ForgotPasswordScreen
 import com.doubleclick.marktinhome.ui.auth.forgot.ResetPasswordScreen
@@ -20,6 +21,8 @@ import com.doubleclick.marktinhome.ui.user.screens.groups.create.CreateGroupScre
 import com.doubleclick.marktinhome.ui.user.screens.groups.group.GroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.group.edit.EditGroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.list.GroupsScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.post.PostEditorScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.post.detail.PostScreen
 import com.doubleclick.marktinhome.ui.user.screens.home.HomeScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.details.OrderDetailsScreen
@@ -65,7 +68,9 @@ class ScreenSerializationTest {
         ProfileScreen(), EditProfileScreen(), SearchScreen(),
         ConversationsScreen(), ChatUsersScreen(), ChatScreen(userId = 7), StoryViewerScreen(startUserId = 7),
         ImageViewerScreen(url = "/files/a.jpg"), VideoPlayerScreen(url = "/files/a.mp4"),
-        GroupScreen(groupId = "1"), CreateGroupScreen(), EditGroupScreen(groupId = 1)
+        GroupScreen(groupId = "1"), CreateGroupScreen(), EditGroupScreen(groupId = 1),
+        PostEditorScreen(groupId = 1, postJson = null), PostEditorScreen(groupId = 1, postJson = json().encodeToString(Post(id = 4))),
+        PostScreen(postId = 4)
     )
 
     private fun <T : Any> roundTrip(value: T): T {
@@ -107,7 +112,8 @@ class ScreenSerializationTest {
             { CommentsScreen(productId = 3) }, { OrderDetailsScreen(json().encodeToString(Order(id = 5)), asSeller = true) },
             { ImageViewerScreen(url = "/files/a.jpg") }, { VideoPlayerScreen(url = "/files/a.mp4") },
             { MyOrdersScreen() }, { IncomingOrdersScreen() }, { GroupsScreen() }, { GroupScreen(groupId = "1") },
-            { CreateGroupScreen() }, { EditGroupScreen(groupId = 1) }
+            { CreateGroupScreen() }, { EditGroupScreen(groupId = 1) },
+            { PostEditorScreen(groupId = 1, postJson = null) }, { PostScreen(postId = 4) }
         )
         twice.forEach { create ->
             val first = create()

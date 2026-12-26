@@ -19,6 +19,8 @@ import compose.icons.feathericons.Inbox
 import compose.icons.feathericons.LogOut
 import compose.icons.feathericons.MapPin
 import compose.icons.feathericons.MessageCircle
+import compose.icons.feathericons.MessageSquare
+import compose.icons.feathericons.MoreVertical
 import compose.icons.feathericons.Menu
 import compose.icons.feathericons.Mic
 import compose.icons.feathericons.Minus
@@ -35,6 +37,7 @@ import compose.icons.feathericons.Share2
 import compose.icons.feathericons.ShoppingCart
 import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.Star
+import compose.icons.feathericons.ThumbsUp
 import compose.icons.feathericons.Trash2
 import compose.icons.feathericons.User
 import compose.icons.feathericons.Users
@@ -84,4 +87,8 @@ internal object AppIcons {
     val Photo get() = FeatherIcons.Image
     val Video get() = FeatherIcons.Video
     val NewGroup get() = FeatherIcons.Plus
+    val Like get() = FeatherIcons.ThumbsUp
+    val Comment get() = FeatherIcons.MessageSquare
+    val More get() = FeatherIcons.MoreVertical
+    val NewPost get() = FeatherIcons.Edit2
 }
