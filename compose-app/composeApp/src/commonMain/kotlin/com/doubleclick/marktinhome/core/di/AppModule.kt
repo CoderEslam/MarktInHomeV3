@@ -73,6 +73,8 @@ import com.doubleclick.domain.repo.SellerRepo
 import com.doubleclick.domain.repo.AdminCatalogRepo
 import com.doubleclick.domain.repo.DashboardRepo
 import com.doubleclick.domain.usecase.SellerUseCase
+import com.doubleclick.marktinhome.ui.user.screens.selling.editor.ProductEditorViewModel
+import com.doubleclick.marktinhome.ui.user.screens.selling.mine.MyProductsViewModel
 import com.doubleclick.domain.usecase.AdminCatalogUseCase
 import com.doubleclick.domain.usecase.DashboardUseCase
 import com.doubleclick.data.remote.GroupApiService
@@ -128,7 +130,7 @@ val appModule = module {
     single<OrderRepo> { OrderRepoImpl(get()) }
     single { OrderUseCase(get()) }
     factory { CheckoutViewModel(get(), get()) }
-    factory { params -> ProductViewModel(get(), get(), get(), params.get()) }
+    factory { params -> ProductViewModel(get(), get(), get(), get(), params.get()) }
     factory { params -> CommentsViewModel(get(), params.get()) }
     factory { FavoritesViewModel(get()) }
     factory { MyOrdersViewModel(get()) }
@@ -170,6 +172,9 @@ val appModule = module {
     single { SellerApiService(get()) }
     single<SellerRepo> { SellerRepoImpl(get()) }
     single { SellerUseCase(get()) }
+    factory { MyProductsViewModel(get(), get()) }
+    // The product being edited (null for a new one).
+    factory { params -> ProductEditorViewModel(get(), get(), get(), params.getOrNull()) }
     single { AdminCatalogApiService(get()) }
     single<AdminCatalogRepo> { AdminCatalogRepoImpl(get()) }
     single { AdminCatalogUseCase(get()) }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,7 +30,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -49,6 +52,7 @@ import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.doubleclick.data.json
 import com.doubleclick.domain.model.catalog.ColorOption
 import com.doubleclick.domain.model.catalog.ProductDetail
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
@@ -56,6 +60,7 @@ import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.add_to_cart
 import com.doubleclick.marktinhome.generated.resources.back
 import com.doubleclick.marktinhome.generated.resources.brand_label
+import com.doubleclick.marktinhome.generated.resources.cancel
 import com.doubleclick.marktinhome.generated.resources.color_label
 import com.doubleclick.marktinhome.generated.resources.comments_open
 import com.doubleclick.marktinhome.generated.resources.decrease_quantity
@@ -66,6 +71,11 @@ import com.doubleclick.marktinhome.generated.resources.favorite_remove
 import com.doubleclick.marktinhome.generated.resources.image_position
 import com.doubleclick.marktinhome.generated.resources.increase_quantity
 import com.doubleclick.marktinhome.generated.resources.message_seller
+import com.doubleclick.marktinhome.generated.resources.product_delete
+import com.doubleclick.marktinhome.generated.resources.product_delete_action
+import com.doubleclick.marktinhome.generated.resources.product_delete_message
+import com.doubleclick.marktinhome.generated.resources.product_delete_title
+import com.doubleclick.marktinhome.generated.resources.product_edit_action
 import com.doubleclick.marktinhome.generated.resources.quantity_label
 import com.doubleclick.marktinhome.generated.resources.rate_stars
 import com.doubleclick.marktinhome.generated.resources.no_ratings_yet
@@ -87,6 +97,7 @@ import com.doubleclick.marktinhome.ui.components.ErrorView
 import com.doubleclick.marktinhome.ui.components.formatPrice
 import com.doubleclick.marktinhome.ui.user.openChat
 import com.doubleclick.marktinhome.ui.user.openComments
+import com.doubleclick.marktinhome.ui.user.openProductEditor
 import dev.glint.compose.interaction.pop
 import dev.glint.compose.loading.AutoSkeleton
 import org.jetbrains.compose.resources.pluralStringResource
@@ -109,6 +120,10 @@ class ProductScreen(val productId: Long) : Screen {
         val viewModel = koinScreenModel<ProductViewModel> { parametersOf(productId.toString()) }
         val state by viewModel.state.collectAsState()
         val product = state.product
+        // Deleted (here or elsewhere): "This product is no longer for sale." shows, then the page goes back.
+        LaunchedEffect(state.isGone, state.message) {
+            if (state.isGone && state.message.isEmpty()) navigator.pop()
+        }
 
         Column(Modifier.fillMaxSize()) {
             val favoriteDescription = stringResource(
@@ -120,6 +135,17 @@ class ProductScreen(val productId: Long) : Screen {
                 title = "",
                 onBack = { navigator.pop() },
                 actions = {
+                    // My own product: Edit and Delete instead of buying it.
+                    if (product != null && state.canEdit && !state.isGone) {
+                        val editDescription = stringResource(Res.string.product_edit_action)
+                        val deleteDescription = stringResource(Res.string.product_delete_action)
+                        IconButton(onClick = { navigator.openProductEditor(json().encodeToString(product)) }, enabled = !state.isDeleting) {
+                            Icon(AppIcons.Edit, contentDescription = editDescription)
+                        }
+                        IconButton(onClick = { viewModel.onEvent(ProductEvent.AskDelete) }, enabled = !state.isDeleting) {
+                            Icon(AppIcons.Delete, contentDescription = deleteDescription)
+                        }
+                    }
                     // The pop burst draws outside the heart, so it sits on the button's own modifier,
                     // ahead of the clip IconButton applies to its content.
                     IconButton(
@@ -186,6 +212,24 @@ class ProductScreen(val productId: Long) : Screen {
                     )
                 }
             }
+        }
+
+        if (state.confirmDelete) {
+            AlertDialog(
+                onDismissRequest = { viewModel.onEvent(ProductEvent.DismissDelete) },
+                title = { Text(stringResource(Res.string.product_delete_title)) },
+                text = { Text(stringResource(Res.string.product_delete_message)) },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.onEvent(ProductEvent.ConfirmDelete) }, enabled = !state.isDeleting) {
+                        Text(stringResource(Res.string.product_delete), color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.onEvent(ProductEvent.DismissDelete) }, enabled = !state.isDeleting) {
+                        Text(stringResource(Res.string.cancel))
+                    }
+                }
+            )
         }
     }
 }

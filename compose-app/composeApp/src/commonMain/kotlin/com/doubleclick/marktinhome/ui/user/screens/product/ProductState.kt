@@ -19,8 +19,21 @@ data class ProductState(
     /** One-shot snackbar text (resource key or ServerMessage text), cleared with `ClearMessage`. */
     val message: String = "",
     /** The signed-in user, to tell my own products from others'. */
-    val myId: Long = 0
+    val myId: Long = 0,
+    /** "Delete this product?" is open. */
+    val confirmDelete: Boolean = false,
+    /** The delete request is running. */
+    val isDeleting: Boolean = false,
+    /** Deleted (here or on another screen): the page shows "This product is no longer for sale." and goes back. */
+    val isGone: Boolean = false
 ) {
+    /** Edit and Delete in the top bar: only on my own product. */
+    val canEdit: Boolean
+        get() {
+            val sellerId = product?.seller?.id ?: return false
+            return myId > 0 && sellerId == myId
+        }
+
     /** "Message seller" is offered on someone else's product only. */
     val canMessageSeller: Boolean
         get() {

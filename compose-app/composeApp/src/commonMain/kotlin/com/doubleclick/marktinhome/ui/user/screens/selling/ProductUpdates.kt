@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
+/** "This product is no longer for sale.": the product was deleted (here, elsewhere, or a 404 on save). */
+const val PRODUCT_GONE_KEY = "product_gone"
+
 /** What happened to one of my products in the editor or on its own page. */
 sealed interface ProductChange {
     /** [isNew]: created, not edited (My products puts a new one first and replaces an edited one in place). */

@@ -36,6 +36,7 @@ import com.doubleclick.marktinhome.generated.resources.messages_title
 import com.doubleclick.marktinhome.generated.resources.open_favorites
 import com.doubleclick.marktinhome.generated.resources.open_incoming_orders
 import com.doubleclick.marktinhome.generated.resources.open_my_orders
+import com.doubleclick.marktinhome.generated.resources.open_my_products
 import com.doubleclick.marktinhome.generated.resources.profile_title
 import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.theme.Dimens
@@ -46,6 +47,7 @@ import com.doubleclick.marktinhome.ui.user.openEditProfile
 import com.doubleclick.marktinhome.ui.user.openFavorites
 import com.doubleclick.marktinhome.ui.user.openIncomingOrders
 import com.doubleclick.marktinhome.ui.user.openMyOrders
+import com.doubleclick.marktinhome.ui.user.openMyProducts
 import com.doubleclick.marktinhome.ui.user.screens.profile.components.ProfileAvatar
 import com.doubleclick.marktinhome.ui.user.screens.profile.components.ProfileRow
 import org.jetbrains.compose.resources.stringResource
@@ -95,6 +97,8 @@ class ProfileScreen : Screen {
                     // Any account can sell, so everyone sees the incoming orders.
                     ProfileRow(AppIcons.IncomingOrders, stringResource(Res.string.open_incoming_orders), onClick = { navigator.openIncomingOrders() })
                     ProfileRow(AppIcons.Favorite, stringResource(Res.string.open_favorites), onClick = { navigator.openFavorites() })
+                    // Any account can sell, so everyone sees their products.
+                    ProfileRow(AppIcons.MyProducts, stringResource(Res.string.open_my_products), onClick = { navigator.openMyProducts() })
                     ProfileRow(
                         AppIcons.Logout,
                         stringResource(Res.string.log_out),

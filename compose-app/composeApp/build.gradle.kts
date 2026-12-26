@@ -101,6 +101,11 @@ kotlin {
             implementation(libs.coil.network.ktor)
             implementation(libs.glint)
             implementation(libs.composeIcons.featherIcons)
+            // Its material3 1.11 alpha would replace the app's material3 1.9.0: only the foundation
+            // editor (BasicRichTextEditor) and RichTextState are used, so the app keeps its own.
+            implementation(libs.richeditor.compose.get().toString()) {
+                exclude(group = "org.jetbrains.compose.material3")
+            }
             implementation(project(":data"))
             implementation(project(":domain"))
         }

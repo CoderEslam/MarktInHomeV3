@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome
 
 import cafe.adriel.voyager.core.screen.Screen
 import com.doubleclick.data.json
+import com.doubleclick.domain.model.catalog.ProductDetail
 import com.doubleclick.domain.model.group.Post
 import com.doubleclick.domain.model.order.Order
 import com.doubleclick.marktinhome.ui.auth.forgot.ForgotPasswordScreen
@@ -33,6 +34,8 @@ import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
 import com.doubleclick.marktinhome.ui.user.screens.profile.ProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.profile.editProfile.EditProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.search.SearchScreen
+import com.doubleclick.marktinhome.ui.user.screens.selling.editor.ProductEditorScreen
+import com.doubleclick.marktinhome.ui.user.screens.selling.mine.MyProductsScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.media.ImageViewerScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.media.VideoPlayerScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.stories.viewer.StoryViewerScreen
@@ -70,7 +73,9 @@ class ScreenSerializationTest {
         ImageViewerScreen(url = "/files/a.jpg"), VideoPlayerScreen(url = "/files/a.mp4"),
         GroupScreen(groupId = "1"), CreateGroupScreen(), EditGroupScreen(groupId = 1),
         PostEditorScreen(groupId = 1, postJson = null), PostEditorScreen(groupId = 1, postJson = json().encodeToString(Post(id = 4))),
-        PostScreen(postId = 4)
+        PostScreen(postId = 4),
+        MyProductsScreen(), ProductEditorScreen(productJson = null),
+        ProductEditorScreen(productJson = json().encodeToString(ProductDetail(id = 9)))
     )
 
     private fun <T : Any> roundTrip(value: T): T {
@@ -113,7 +118,8 @@ class ScreenSerializationTest {
             { ImageViewerScreen(url = "/files/a.jpg") }, { VideoPlayerScreen(url = "/files/a.mp4") },
             { MyOrdersScreen() }, { IncomingOrdersScreen() }, { GroupsScreen() }, { GroupScreen(groupId = "1") },
             { CreateGroupScreen() }, { EditGroupScreen(groupId = 1) },
-            { PostEditorScreen(groupId = 1, postJson = null) }, { PostScreen(postId = 4) }
+            { PostEditorScreen(groupId = 1, postJson = null) }, { PostScreen(postId = 4) },
+            { MyProductsScreen() }, { ProductEditorScreen(productJson = null) }
         )
         twice.forEach { create ->
             val first = create()

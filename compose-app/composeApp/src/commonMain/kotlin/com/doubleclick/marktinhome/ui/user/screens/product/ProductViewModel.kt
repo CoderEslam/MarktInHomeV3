@@ -7,18 +7,28 @@ import com.doubleclick.domain.StatusCode
 import com.doubleclick.domain.model.cart.AddToCartRequest
 import com.doubleclick.domain.usecase.CartUseCase
 import com.doubleclick.domain.usecase.CatalogUseCase
+import com.doubleclick.domain.usecase.SellerUseCase
 import com.doubleclick.marktinhome.BaseViewModel
 import com.doubleclick.marktinhome.core.extension.screenErrorKey
 import com.doubleclick.marktinhome.core.extension.toErrorDisplay
 import com.doubleclick.marktinhome.ui.user.screens.cart.CartBadgeUpdates
+import com.doubleclick.marktinhome.ui.user.screens.selling.PRODUCT_GONE_KEY
+import com.doubleclick.marktinhome.ui.user.screens.selling.ProductChange
+import com.doubleclick.marktinhome.ui.user.screens.selling.ProductUpdates
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val MAX_QUANTITY = 99
 
-/** The product page for [productId] (a numeric or legacy id, as the backend accepts both). */
+/**
+ * The product page for [productId] (a numeric or legacy id, as the backend accepts both). On my own
+ * product it offers Edit and Delete; an edit or a delete made anywhere reaches it through [ProductUpdates].
+ */
 class ProductViewModel(
     private val catalogUseCase: CatalogUseCase,
     private val cartUseCase: CartUseCase,
+    private val sellerUseCase: SellerUseCase,
     settingsManager: SettingsManager,
     private val productId: String
 ) : BaseViewModel<ProductState, ProductEvent>(ProductState(myId = settingsManager.getUser().id)) {
@@ -27,9 +37,27 @@ class ProductViewModel(
     private var favoriteInFlight = false
     private var ratingInFlight = false
     private var addInFlight = false
+    private var deleting = false
 
     override val state = stateOnStart {
         if (currentState.product == null && currentState.error.isEmpty()) load()
+    }
+
+    init {
+        screenModelScope.launch {
+            ProductUpdates.events.collect { change ->
+                val shownId = currentState.product?.id ?: productId.toLongOrNull()
+                when (change) {
+                    // Changes of other products are not this page's.
+                    is ProductChange.Saved -> if (change.product.id == shownId) {
+                        updateState { it.copy(product = change.product) }
+                    }
+                    is ProductChange.Deleted -> if (change.id == shownId) {
+                        updateState { it.copy(isGone = true, confirmDelete = false, message = PRODUCT_GONE_KEY) }
+                    }
+                }
+            }
+        }
     }
 
     override fun onEvent(event: ProductEvent) {
@@ -47,6 +75,45 @@ class ProductViewModel(
             ProductEvent.Decrease -> updateState { it.copy(quantity = (it.quantity - 1).coerceAtLeast(1)) }
             ProductEvent.AddToCart -> addToCart()
             ProductEvent.ClearMessage -> updateState { it.copy(message = "") }
+            ProductEvent.AskDelete -> if (currentState.canEdit && !deleting) updateState { it.copy(confirmDelete = true) }
+            ProductEvent.DismissDelete -> if (!deleting) updateState { it.copy(confirmDelete = false) }
+            ProductEvent.ConfirmDelete -> delete()
+        }
+    }
+
+    /** Deletes my product; every open screen hears it through [ProductUpdates] (this page too: it goes back). */
+    private fun delete() {
+        val product = currentState.product ?: return
+        if (deleting || !currentState.confirmDelete || !currentState.canEdit) return
+        // Set before launch: a second tap right behind this one must see it.
+        deleting = true
+        updateState { it.copy(isDeleting = true) }
+        screenModelScope.launch {
+            try {
+                // Leaving the page does not cancel a delete the user confirmed.
+                withContext(NonCancellable) {
+                    sellerUseCase.deleteProduct(product.id) { response ->
+                        when (response) {
+                            is RequestState.Success -> {
+                                updateState { it.copy(confirmDelete = false, isDeleting = false) }
+                                ProductUpdates.deleted(product.id)
+                            }
+                            is RequestState.Error -> if (response.code == StatusCode.NotFound) {
+                                // Already gone: the other screens let it go too.
+                                ProductUpdates.deleted(product.id)
+                            } else {
+                                updateState {
+                                    it.copy(confirmDelete = false, isDeleting = false, message = response.message.screenErrorKey())
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+            } finally {
+                deleting = false
+                updateState { it.copy(isDeleting = false, confirmDelete = false) }
+            }
         }
     }
 

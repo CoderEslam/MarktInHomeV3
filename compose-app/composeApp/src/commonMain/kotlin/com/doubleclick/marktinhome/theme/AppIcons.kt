@@ -4,7 +4,10 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.ArrowLeft
 import compose.icons.feathericons.Camera
+import compose.icons.feathericons.Bold
 import compose.icons.feathericons.Check
+import compose.icons.feathericons.ChevronDown
+import compose.icons.feathericons.ChevronLeft
 import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.ChevronUp
 import compose.icons.feathericons.Clock
@@ -13,10 +16,13 @@ import compose.icons.feathericons.CornerUpLeft
 import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Filter
+import compose.icons.feathericons.Hash
 import compose.icons.feathericons.Heart
 import compose.icons.feathericons.Home
 import compose.icons.feathericons.Image
 import compose.icons.feathericons.Inbox
+import compose.icons.feathericons.Italic
+import compose.icons.feathericons.List
 import compose.icons.feathericons.LogOut
 import compose.icons.feathericons.MapPin
 import compose.icons.feathericons.MessageCircle
@@ -38,8 +44,10 @@ import compose.icons.feathericons.Share2
 import compose.icons.feathericons.ShoppingCart
 import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.Star
+import compose.icons.feathericons.Tag
 import compose.icons.feathericons.ThumbsUp
 import compose.icons.feathericons.Trash2
+import compose.icons.feathericons.Underline
 import compose.icons.feathericons.User
 import compose.icons.feathericons.Users
 import compose.icons.feathericons.Video
@@ -93,4 +101,13 @@ internal object AppIcons {
     val More get() = FeatherIcons.MoreVertical
     val MoreReactions get() = FeatherIcons.ChevronUp
     val NewPost get() = FeatherIcons.Edit2
+    val MyProducts get() = FeatherIcons.Tag
+    val MoveLeft get() = FeatherIcons.ChevronLeft
+    val Expand get() = FeatherIcons.ChevronDown
+    val Bold get() = FeatherIcons.Bold
+    val Italic get() = FeatherIcons.Italic
+    val Underline get() = FeatherIcons.Underline
+    val BulletList get() = FeatherIcons.List
+    // Feather has no numbered-list icon: "#" stands for numbering.
+    val NumberedList get() = FeatherIcons.Hash
 }

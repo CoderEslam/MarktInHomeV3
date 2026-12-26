@@ -23,6 +23,8 @@ import com.doubleclick.marktinhome.ui.user.screens.product.comments.CommentsScre
 import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
 import com.doubleclick.marktinhome.ui.user.screens.profile.editProfile.EditProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.search.SearchScreen
+import com.doubleclick.marktinhome.ui.user.screens.selling.editor.ProductEditorScreen
+import com.doubleclick.marktinhome.ui.user.screens.selling.mine.MyProductsScreen
 
 // Called on a screen's own navigator (`LocalNavigator.currentOrThrow`): the screen opens inside the
 // tab and the bottom bar stays. A route that must cover the whole app would search the parents
@@ -86,3 +88,9 @@ fun Navigator.openPostEditor(groupId: Long, postJson: String?) = push(PostEditor
 
 /** One post with its comments. */
 fun Navigator.openPost(postId: Long) = push(PostScreen(postId))
+
+/** The products I sell. */
+fun Navigator.openMyProducts() = push(MyProductsScreen())
+
+/** Creating a product, or editing the one in [productJson] (my own; null for a new one). */
+fun Navigator.openProductEditor(productJson: String?) = push(ProductEditorScreen(productJson))

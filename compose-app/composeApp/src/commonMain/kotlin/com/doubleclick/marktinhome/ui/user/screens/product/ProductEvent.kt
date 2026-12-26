@@ -12,4 +12,9 @@ sealed interface ProductEvent {
     data object Decrease : ProductEvent
     data object AddToCart : ProductEvent
     data object ClearMessage : ProductEvent
+
+    /** My own product: Delete in the top bar asks first. */
+    data object AskDelete : ProductEvent
+    data object ConfirmDelete : ProductEvent
+    data object DismissDelete : ProductEvent
 }

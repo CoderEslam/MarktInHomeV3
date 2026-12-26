@@ -12,9 +12,13 @@ import com.doubleclick.domain.model.user.User
 import com.doubleclick.domain.model.user.UserRef
 import com.doubleclick.domain.usecase.CartUseCase
 import com.doubleclick.domain.usecase.CatalogUseCase
+import com.doubleclick.domain.usecase.SellerUseCase
 import com.doubleclick.marktinhome.TestScreenModels
 import com.russhwolf.settings.MapSettings
 import com.doubleclick.marktinhome.home.FakeCatalogRepo
+import com.doubleclick.marktinhome.selling.FakeSellerRepo
+import com.doubleclick.marktinhome.ui.user.screens.selling.ProductChange
+import com.doubleclick.marktinhome.ui.user.screens.selling.ProductUpdates
 import com.doubleclick.marktinhome.ui.user.screens.product.ProductEvent
 import com.doubleclick.marktinhome.ui.user.screens.product.ProductState
 import com.doubleclick.marktinhome.ui.user.screens.product.ProductViewModel
@@ -24,10 +28,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,14 +44,20 @@ class ProductViewModelTest {
 
     private val catalog = FakeCatalogRepo()
     private val cart = FakeCartRepo()
+    private val seller = FakeSellerRepo()
     // Signed in as user 5.
     private val settings = SettingsManager(MapSettings()).apply { saveSession("tok", User(id = 5, name = "Me")) }
     private val models = TestScreenModels()
 
+    /** A screen left listening by an earlier test would make ProductUpdates drop events. */
+    @BeforeTest
+    fun noScreenIsStillListening() {
+        assertEquals(0, ProductUpdates.subscriptionCount.value, "a ProductUpdates subscriber leaked from an earlier test")
+    }
+
     @AfterTest
     fun tearDown() {
-        models.disposeAll()
-        Dispatchers.resetMain()
+        models.tearDown()
     }
 
     private fun product(
@@ -69,7 +79,7 @@ class ProductViewModelTest {
     private fun TestScope.open(detail: ProductDetail = product()): ProductViewModel {
         catalog.productResult = RequestState.Success(ApiBaseResponse(data = detail))
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), settings, "7") }
+        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), SellerUseCase(seller), settings, "7") }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         return vm
     }
@@ -93,7 +103,7 @@ class ProductViewModelTest {
             ServerMessage.wrap("Product not found."), code = StatusCode.NotFound
         )
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), settings, "999") }
+        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), SellerUseCase(seller), settings, "999") }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
 
         assertEquals(ServerMessage.wrap("Product not found."), vm.state.value.error)
@@ -106,7 +116,7 @@ class ProductViewModelTest {
     fun aNetworkFailureShowsTheGenericKeyAndRetryRecovers() = runTest {
         catalog.productResult = RequestState.Error("Network error: timeout")
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), settings, "7") }
+        val vm = models.create { ProductViewModel(CatalogUseCase(catalog), CartUseCase(cart), SellerUseCase(seller), settings, "7") }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         assertEquals("server_error_or_internet_connection_problem", vm.state.value.error)
         assertFalse(vm.state.value.notFound)
@@ -301,5 +311,78 @@ class ProductViewModelTest {
         assertFalse(open(product().copy(seller = UserRef(id = 5, name = "Me"))).state.value.canMessageSeller)
         models.disposeAll()
         assertFalse(open(product().copy(seller = UserRef())).state.value.canMessageSeller)
+    }
+
+    @Test
+    fun openProductPageReactsToDelete() = runTest {
+        val vm = open(product().copy(seller = UserRef(id = 9, name = "Seller")))
+
+        // Another product's changes are not this page's.
+        ProductUpdates.deleted(8)
+        ProductUpdates.saved(product().copy(id = 8, name = "Other"), isNew = false)
+        assertFalse(vm.state.value.isGone)
+        assertEquals("Lamp", vm.state.value.product?.name)
+
+        // An edit of this one is shown at once.
+        ProductUpdates.saved(product().copy(name = "Desk lamp", price = 70.0), isNew = false)
+        assertEquals("Desk lamp", vm.state.value.product?.name)
+        assertEquals(70.0, vm.state.value.product?.price)
+
+        ProductUpdates.deleted(7)
+        assertTrue(vm.state.value.isGone)
+        assertEquals("product_gone", vm.state.value.message)
+    }
+
+    @Test
+    fun deleteFromProductPagePublishes() = runTest {
+        val handedBack = mutableListOf<ProductChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { ProductUpdates.events.collect { handedBack += it } }
+        val vm = open(product().copy(seller = UserRef(id = 5, name = "Me")))
+        assertTrue(vm.state.value.canEdit)
+
+        vm.onEvent(ProductEvent.AskDelete)
+        assertTrue(vm.state.value.confirmDelete)
+        assertTrue(seller.deleted.isEmpty())
+        vm.onEvent(ProductEvent.DismissDelete)
+        assertFalse(vm.state.value.confirmDelete)
+
+        seller.writeGate = CompletableDeferred()
+        vm.onEvent(ProductEvent.AskDelete)
+        vm.onEvent(ProductEvent.ConfirmDelete)
+        vm.onEvent(ProductEvent.ConfirmDelete)
+        assertTrue(vm.state.value.isDeleting)
+        assertEquals(listOf(7L), seller.deleted)
+
+        seller.writeGate!!.complete(Unit)
+        assertEquals(listOf<ProductChange>(ProductChange.Deleted(7)), handedBack)
+        assertTrue(vm.state.value.isGone)
+        assertFalse(vm.state.value.isDeleting)
+    }
+
+    @Test
+    fun aFailedDeleteKeepsThePage() = runTest {
+        seller.deleteResult = RequestState.Error(ServerMessage.wrap("Not allowed."), StatusCode.Forbidden)
+        val vm = open(product().copy(seller = UserRef(id = 5, name = "Me")))
+        vm.onEvent(ProductEvent.AskDelete)
+        vm.onEvent(ProductEvent.ConfirmDelete)
+        assertFalse(vm.state.value.isGone)
+        assertFalse(vm.state.value.confirmDelete)
+        assertEquals(ServerMessage.wrap("Not allowed."), vm.state.value.message)
+    }
+
+    @Test
+    fun editAndDeleteOnlyForMyProduct() = runTest {
+        val other = open(product().copy(seller = UserRef(id = 9, name = "Seller")))
+        assertFalse(other.state.value.canEdit)
+        other.onEvent(ProductEvent.AskDelete)
+        other.onEvent(ProductEvent.ConfirmDelete)
+        assertFalse(other.state.value.confirmDelete)
+        assertTrue(seller.deleted.isEmpty())
+        models.disposeAll()
+
+        assertTrue(open(product().copy(seller = UserRef(id = 5, name = "Me"))).state.value.canEdit)
+        models.disposeAll()
+        // Not before the product is there.
+        assertFalse(ProductState(myId = 5).canEdit)
     }
 }
