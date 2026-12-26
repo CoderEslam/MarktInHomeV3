@@ -16,6 +16,12 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,8 +37,12 @@ class PostCommentIT extends ApiTestBase {
     @Autowired UserRepository users;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManagerFactory emf;
+    @Autowired TransactionTemplate tx;
     @Autowired @Qualifier("pushExecutor") ThreadPoolTaskExecutor pushExecutor;
     @Autowired @Qualifier("socketExecutor") ThreadPoolTaskExecutor socketExecutor;
+
+    @SuppressWarnings("unchecked")
+    private final Future<MvcResult>[] replyHolder = new Future[1];
 
     private long id(String email) {
         return users.findByEmailIgnoreCase(email).orElseThrow().getId();
@@ -189,6 +199,33 @@ class PostCommentIT extends ApiTestBase {
                 .andExpect(jsonPath("$.data[0].id").value(r1))
                 .andExpect(jsonPath("$.data[1].id").value(r2))
                 .andExpect(jsonPath("$.data[2].id").value(r3));
+    }
+
+    @Test
+    void replyWaitingOnPostLockThenPostDeletedAnswers404NotDeadlock() throws Exception {
+        String a = register("a@x.com");
+        long pid = postIn(a, group(a));
+        long top = commentOk(a, pid, "top", null);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            tx.executeWithoutResult(status -> {
+                jdbc.queryForList("select id from posts where id = ? for update", pid);
+                Future<MvcResult> reply = pool.submit(() -> comment(a, pid, "late", top).andReturn());
+                // The reply must be queued behind our row lock (FOR SHARE on the post), holding nothing else.
+                await().atMost(10, TimeUnit.SECONDS).until(() -> jdbc.queryForObject(
+                        "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and query ilike '%from posts%'",
+                        Integer.class) > 0);
+                jdbc.update("delete from posts where id = ?", pid);
+                // commit on leaving the template; the reply then resumes
+                replyHolder[0] = reply;
+            });
+            MvcResult res = replyHolder[0].get(30, TimeUnit.SECONDS);
+            int code = res.getResponse().getStatus();
+            assertEquals(404, code, res.getResponse().getContentAsString());
+            org.junit.jupiter.api.Assertions.assertTrue(res.getResponse().getContentAsString().contains("Post not found."));
+        } finally {
+            pool.shutdown();
+        }
     }
 
     @Test

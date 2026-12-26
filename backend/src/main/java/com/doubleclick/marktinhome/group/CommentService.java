@@ -61,7 +61,8 @@ public class CommentService {
 
     @Transactional
     public PostCommentDto create(long me, long postId, PostCommentRequest req) {
-        Post p = post(postId);
+        // Lock order is post, then parent comment, as in the post delete cascade; the reverse deadlocks.
+        Post p = posts.shareLockById(postId).orElseThrow(() -> ApiException.notFound("Post not found."));
         Long parentId = req.parentCommentId();
         if (parentId != null) {
             PostComment parent = comments.shareLockById(parentId).orElse(null);
