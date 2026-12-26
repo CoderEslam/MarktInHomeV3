@@ -18,6 +18,7 @@ import com.doubleclick.marktinhome.core.extension.GENERIC_ERROR_KEY
 import com.doubleclick.marktinhome.core.extension.screenErrorKey
 import com.doubleclick.marktinhome.core.extension.toErrorDisplay
 import com.doubleclick.marktinhome.core.image.PickedImage
+import com.doubleclick.marktinhome.ui.user.screens.admin.AdminCatalogUpdates
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.mediaProblem
 import com.doubleclick.marktinhome.ui.user.screens.groups.post.EditorMedia
 import com.doubleclick.marktinhome.ui.user.screens.groups.uploadFile
@@ -55,6 +56,13 @@ class ProductEditorViewModel(
         if (currentState.categories.isEmpty() && currentState.optionsError.isEmpty()) loadOptions()
     }
 
+    init {
+        // An admin saved a category or trademark: the dropdowns show it (the form stays as it is).
+        screenModelScope.launch {
+            AdminCatalogUpdates.events.collect { loadOptions(quiet = true) }
+        }
+    }
+
     override fun onEvent(event: ProductEditorEvent) {
         when (event) {
             is ProductEditorEvent.AddPhotos -> addPhotos(event.photos)
@@ -85,8 +93,8 @@ class ProductEditorViewModel(
             is ProductEditorEvent.RemoveColor -> edit("colors") { it.copy(colors = it.colors.filterNot { c -> c.name == event.name }) }
             is ProductEditorEvent.AddSize -> edit("sizes") { it.copy(sizes = it.sizes.withChip(event.text)) }
             is ProductEditorEvent.RemoveSize -> edit("sizes") { it.copy(sizes = it.sizes - event.text) }
-            // Keywords are saved joined by ",": a comma inside a chip would split it in two on reload.
-            is ProductEditorEvent.AddKeyword -> edit("keywords") { it.copy(keywords = it.keywords.withChip(event.text.replace(",", ""))) }
+            // Keywords are saved joined by ",": a comma inside a chip would split it in two on reload, so it is a space.
+            is ProductEditorEvent.AddKeyword -> edit("keywords") { it.copy(keywords = it.keywords.withChip(event.text.replace(COMMAS_AND_SPACES, " "))) }
             is ProductEditorEvent.RemoveKeyword -> edit("keywords") { it.copy(keywords = it.keywords - event.text) }
             is ProductEditorEvent.DescriptionChanged -> edit("descriptionHtml") { it.copy(descriptionHtml = event.html) }
             ProductEditorEvent.RetryOptions -> loadOptions()
@@ -128,10 +136,10 @@ class ProductEditorViewModel(
     }
 
     /** The parent categories (with their sub-categories) and the trademarks, for the dropdowns. */
-    private fun loadOptions() {
+    private fun loadOptions(quiet: Boolean = false) {
         if (loadingOptions) return
         loadingOptions = true
-        updateState { it.copy(isLoadingOptions = true, optionsError = "") }
+        if (!quiet) updateState { it.copy(isLoadingOptions = true, optionsError = "") }
         screenModelScope.launch {
             try {
                 var failure: String? = null
@@ -151,7 +159,8 @@ class ProductEditorViewModel(
                         }
                     }
                 }
-                updateState { it.copy(isLoadingOptions = false, optionsError = failure.orEmpty()) }
+                // A quiet reload that fails keeps the lists and the form on screen.
+                updateState { it.copy(isLoadingOptions = false, optionsError = if (quiet && it.categories.isNotEmpty()) "" else failure.orEmpty()) }
             } finally {
                 loadingOptions = false
             }
@@ -318,3 +327,5 @@ internal fun parseMoney(text: String): Double? {
 /** A price as the seller would type it: `80`, `10.5`. */
 private fun moneyText(value: Double): String =
     if (value == round(value)) value.toLong().toString() else value.toString()
+
+private val COMMAS_AND_SPACES = Regex("[,\\s]+")

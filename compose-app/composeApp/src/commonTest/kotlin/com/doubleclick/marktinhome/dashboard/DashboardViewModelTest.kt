@@ -4,11 +4,13 @@ import com.doubleclick.domain.ApiBaseResponse
 import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.model.dashboard.Dashboard
 import com.doubleclick.domain.model.dashboard.MonthStat
+import com.doubleclick.domain.model.dashboard.OrderLocation
 import com.doubleclick.domain.usecase.DashboardUseCase
 import com.doubleclick.marktinhome.TestScreenModels
 import com.doubleclick.marktinhome.ui.user.screens.dashboard.DashboardEvent
 import com.doubleclick.marktinhome.ui.user.screens.dashboard.DashboardMetric
 import com.doubleclick.marktinhome.ui.user.screens.dashboard.DashboardViewModel
+import com.doubleclick.marktinhome.ui.user.screens.dashboard.components.boundsZoomCap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -197,5 +199,16 @@ class DashboardViewModelTest {
         assertEquals(40.5f, vm.state.value.monthValues[0])
         // Switching the chart is not a reload.
         assertEquals(1, repo.calls.size)
+    }
+
+    @Test
+    fun samePointCapsZoom() {
+        val here = OrderLocation(orderId = 1, latitude = 30.05, longitude = 31.23)
+        // Several orders at one address: the box has no size, so the camera must not zoom all the way in.
+        assertEquals(15f, boundsZoomCap(listOf(here, here.copy(orderId = 2), here.copy(orderId = 3))))
+        assertEquals(15f, boundsZoomCap(listOf(here)))
+        // Different places fit as they are; nothing to fit means no cap.
+        assertNull(boundsZoomCap(listOf(here, here.copy(orderId = 2, longitude = 31.24))))
+        assertNull(boundsZoomCap(emptyList()))
     }
 }

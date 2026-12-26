@@ -67,9 +67,9 @@ class GroupsViewModelTest {
         open()
         assertEquals(1, repo.groupsRequests.size)
 
-        // An edited or deleted post changes no row here (the rows show post counts only).
+        // An edited post changes no row here (the rows show post counts only).
         GroupUpdates.postSaved(Post(id = 9, groupId = 1), isNew = false)
-        GroupUpdates.postGone(9)
+        GroupUpdates.postChanged(Post(id = 9, groupId = 1))
         runCurrent()
         assertEquals(1, repo.groupsRequests.size)
 
@@ -80,6 +80,21 @@ class GroupsViewModelTest {
         GroupUpdates.edited(Group(id = 1, name = "Renamed"))
         runCurrent()
         assertEquals(3, repo.groupsRequests.size)
+    }
+
+    @Test
+    fun deletedPostLowersGroupCount() = runTest {
+        var count = 3
+        repo.groupsResult = { _, _ ->
+            RequestState.Success(ApiPagedResponse(data = listOf(cairo.copy(postCount = count)), meta = PageMeta(1, 20, 1, 1)))
+        }
+        val vm = open()
+        assertEquals(3, vm.state.value.items.single().postCount)
+
+        count = 2
+        GroupUpdates.postGone(9)
+        runCurrent()
+        assertEquals(2, vm.state.value.items.single().postCount)
     }
 
     @Test

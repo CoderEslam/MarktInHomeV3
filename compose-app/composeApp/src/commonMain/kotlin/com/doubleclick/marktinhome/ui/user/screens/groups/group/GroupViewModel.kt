@@ -34,7 +34,11 @@ class GroupViewModel(
         groupUseCase = groupUseCase,
         find = { id -> pager.state.value.items.firstOrNull { it.id == id } },
         change = { id, transform -> pager.mutate { rows -> rows.map { if (it.id == id) transform(it) else it } } },
-        remove = { id -> pager.mutate { rows -> rows.filterNot { it.id == id } } },
+        remove = { id ->
+            pager.mutate { rows -> rows.filterNot { it.id == id } }
+            // The groups list shows post counts: it reloads.
+            GroupUpdates.postGone(id)
+        },
         showMessage = { key -> updateState { it.copy(message = key) } }
     )
 
@@ -80,6 +84,15 @@ class GroupViewModel(
             is GroupEvent.DeletePost -> postActions.delete(event.postId)
             is GroupEvent.PostSaved -> onPostSaved(event.post, event.isNew)
             GroupEvent.ScrolledToTop -> updateState { it.copy(scrollToTop = false) }
+        }
+    }
+
+    /** Runs the screen's [scroll] to the new post, then takes the flag, also when the touch cancels the scroll. */
+    suspend fun showNewPost(scroll: suspend () -> Unit) {
+        try {
+            scroll()
+        } finally {
+            onEvent(GroupEvent.ScrolledToTop)
         }
     }
 

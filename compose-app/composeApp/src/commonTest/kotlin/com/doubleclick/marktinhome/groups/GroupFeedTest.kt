@@ -18,6 +18,7 @@ import com.doubleclick.marktinhome.ui.user.screens.groups.group.GroupViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -173,6 +174,31 @@ class GroupFeedTest {
         assertEquals(listOf(1L), repo.deletePostRequests)
         assertEquals(listOf(2L), vm.state.value.posts.map { it.id })
         assertEquals("", vm.state.value.message)
+    }
+
+    @Test
+    fun deletingInTheFeedTellsTheOpenScreens() = runTest {
+        val vm = open()
+        val heard = mutableListOf<GroupUpdates.Change>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { GroupUpdates.changes.collect { heard += it } }
+        vm.onEvent(GroupEvent.DeletePost(1))
+        runCurrent()
+        assertEquals(listOf<GroupUpdates.Change>(GroupUpdates.Change.PostGone(1)), heard)
+    }
+
+    @Test
+    fun scrollFlagClearsWhenInterrupted() = runTest {
+        val vm = open()
+        GroupUpdates.postSaved(post(41), isNew = true)
+        runCurrent()
+        assertTrue(vm.state.value.scrollToTop)
+
+        // The user touches the list: the scroll is cancelled, and the flag must not stay set.
+        val scrolling = launch { vm.showNewPost { awaitCancellation() } }
+        runCurrent()
+        scrolling.cancel()
+        runCurrent()
+        assertFalse(vm.state.value.scrollToTop)
     }
 
     @Test

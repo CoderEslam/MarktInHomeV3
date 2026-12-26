@@ -24,8 +24,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import com.doubleclick.data.SettingsManager
+import com.doubleclick.marktinhome.ui.components.MessageSnackbar
+import org.koin.compose.koinInject
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.koin.koinNavigatorScreenModel
@@ -76,6 +83,9 @@ class MainScreen : Screen {
         val scope = rememberCoroutineScope()
         // Units in the cart, shown on the Cart tab; reloads after every cart change.
         val cartCount = rememberCartItemCount()
+        val settingsManager: SettingsManager = koinInject()
+        // A one-off message (a link to my own account opens nothing), shown over the tabs.
+        var linkMessage by remember { mutableStateOf("") }
 
         TabNavigator(HomeTab) {
             val tabNavigator = LocalTabNavigator.current
@@ -106,6 +116,10 @@ class MainScreen : Screen {
             LaunchedEffect(linkTarget) {
                 val target = linkTarget ?: return@LaunchedEffect
                 LinkNavigation.pending.value = null
+                if (LinkNavigation.isOwnCode(target, settingsManager.getUser().id)) {
+                    linkMessage = "qr_own_code"
+                    return@LaunchedEffect
+                }
                 val screen = target.toScreen() ?: return@LaunchedEffect
                 tabNavigator.current = HomeTab
                 HomeTab.open(screen)
@@ -184,7 +198,14 @@ class MainScreen : Screen {
                             }
                         }
                     ) { padding ->
-                        Box(Modifier.padding(padding)) { CurrentTab() }
+                        Box(Modifier.padding(padding)) {
+                            CurrentTab()
+                            MessageSnackbar(
+                                message = linkMessage.takeIf { it.isNotEmpty() }?.getErrorMessage(isError = true),
+                                onShown = { linkMessage = "" },
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
+                        }
                     }
                 }
             }

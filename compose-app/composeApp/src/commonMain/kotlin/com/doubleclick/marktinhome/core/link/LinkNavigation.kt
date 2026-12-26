@@ -18,4 +18,7 @@ object LinkNavigation {
         if (target == QrTarget.Unknown) return
         pending.value = target
     }
+
+    /** A link to my own account: it says "This is your own code." instead of opening a chat with myself. */
+    fun isOwnCode(target: QrTarget, myId: Long): Boolean = target is QrTarget.User && target.id == myId
 }

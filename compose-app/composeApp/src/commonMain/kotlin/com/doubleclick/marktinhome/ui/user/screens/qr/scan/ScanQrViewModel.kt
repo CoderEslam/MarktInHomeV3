@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
  * Routes scanned codes. The camera sends the same code on every frame, so the first one sets
  * [ScanQrState.isHandling] at once (before anything is launched) and the rest are dropped: one
  * lookup, one screen. A code that opens nothing shows its message and scanning resumes after
- * [RESUME_DELAY_MS]; one that opens a screen stays handled (the screen is replaced).
+ * [RESUME_DELAY_MS]; one that opens a screen stays handled (the screen is replaced). A user whose account is gone is
+ * remembered: that code is ignored while it stays in view.
  */
 class ScanQrViewModel(
     private val chatUseCase: ChatUseCase,
@@ -34,10 +35,15 @@ class ScanQrViewModel(
         }
     }
 
+    // The user whose account answered "gone": the same code, still in view, is not looked up again.
+    private var goneUserId: Long? = null
+
     private fun handle(text: String) {
         if (currentState.isHandling) return
+        val target = QrRouter.parse(text)
+        if (target is QrTarget.User && target.id == goneUserId) return
         updateState { it.copy(isHandling = true) }
-        when (val target = QrRouter.parse(text)) {
+        when (target) {
             is QrTarget.User ->
                 if (target.id == settingsManager.getUser().id) showThenResume("qr_own_code") else lookUp(target.id)
             is QrTarget.Group, is QrTarget.Product, is QrTarget.Post, is QrTarget.Legacy -> updateState { it.copy(open = target) }
@@ -52,6 +58,7 @@ class ScanQrViewModel(
                 is RequestState.Loading -> updateState { it.copy(isLoading = true, message = "") }
                 is RequestState.Success -> updateState { it.copy(isLoading = false, open = QrTarget.User(userId)) }
                 is RequestState.Error -> if (response.code == StatusCode.NotFound) {
+                    goneUserId = userId
                     showThenResume("qr_account_gone")
                 } else {
                     showThenResume(response.toErrorDisplay(displayedFields = emptySet()).message.screenErrorKey())

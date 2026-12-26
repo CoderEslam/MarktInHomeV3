@@ -52,7 +52,10 @@ actual fun SalesMap(locations: List<OrderLocation>, modifier: Modifier) {
         when (points.size) {
             0 -> camera.animate(CameraUpdateFactory.newLatLngZoom(Cairo, 5f))
             1 -> camera.animate(CameraUpdateFactory.newLatLngZoom(points.first(), 14f))
-            else -> {
+            else -> boundsZoomCap(locations)?.let { zoom ->
+                // Every order at one address: a box of no size, so the zoom is capped.
+                camera.animate(CameraUpdateFactory.newLatLngZoom(points.first(), zoom))
+            } ?: run {
                 val bounds = LatLngBounds.builder().apply { points.forEach { include(it) } }.build()
                 camera.animate(CameraUpdateFactory.newLatLngBounds(bounds, 96))
             }

@@ -21,6 +21,7 @@ import com.doubleclick.marktinhome.TestScreenModels
 import com.doubleclick.marktinhome.core.image.PickedImage
 import com.doubleclick.marktinhome.home.FakeCatalogRepo
 import com.doubleclick.marktinhome.profile.FakeUploadRepo
+import com.doubleclick.marktinhome.ui.user.screens.admin.AdminCatalogUpdates
 import com.doubleclick.marktinhome.ui.user.screens.groups.post.EditorMedia
 import com.doubleclick.marktinhome.ui.user.screens.selling.ProductChange
 import com.doubleclick.marktinhome.ui.user.screens.selling.ProductUpdates
@@ -87,6 +88,7 @@ class ProductEditorViewModelTest {
     @BeforeTest
     fun noScreenIsStillListening() {
         assertEquals(0, ProductUpdates.subscriptionCount.value, "a ProductUpdates subscriber leaked from an earlier test")
+        assertEquals(0, AdminCatalogUpdates.subscriptionCount.value, "an AdminCatalogUpdates subscriber leaked from an earlier test")
     }
 
     @AfterTest
@@ -376,19 +378,34 @@ class ProductEditorViewModelTest {
     }
 
     @Test
-    fun aKeywordChipLosesItsCommas() = runTest {
-        // Keywords are saved joined by ",": a chip "a,b" would come back as two.
+    fun editorListsReloadAfterAdminChange() = runTest {
+        val vm = open()
+        assertEquals(listOf(6L), vm.state.value.trademarks.map { it.id })
+
+        catalog.trademarksResult = RequestState.Success(ApiBaseResponse(data = listOf(Trademark(6, "Ikea"), Trademark(7, "Acme"))))
+        catalog.categoriesResult = RequestState.Success(ApiBaseResponse(data = listOf(ParentCategory(8, "Books"))))
+        AdminCatalogUpdates.changed()
+        runCurrent()
+
+        assertEquals(listOf(6L, 7L), vm.state.value.trademarks.map { it.id })
+        assertEquals(listOf(8L), vm.state.value.categories.map { it.id })
+        assertEquals("", vm.state.value.optionsError)
+    }
+
+    @Test
+    fun commaBecomesSpace() = runTest {
+        // Keywords are saved joined by ",": a chip "a,b" would come back as two, so a comma is a space.
         val vm = open()
         vm.onEvent(ProductEditorEvent.AddKeyword("desk,lamp"))
         vm.onEvent(ProductEditorEvent.AddKeyword(" , "))
-        vm.onEvent(ProductEditorEvent.AddKeyword("deskl,amp"))
+        vm.onEvent(ProductEditorEvent.AddKeyword("big, red,,  fan"))
         runCurrent()
-        assertEquals(listOf("desklamp"), vm.state.value.keywords)
+        assertEquals(listOf("desk lamp", "big red fan"), vm.state.value.keywords)
 
         vm.fill()
         vm.onEvent(ProductEditorEvent.Save)
         runCurrent()
-        assertEquals("desklamp", seller.createRequests.single().keywords)
+        assertEquals("desk lamp,big red fan", seller.createRequests.single().keywords)
     }
 
     @Test

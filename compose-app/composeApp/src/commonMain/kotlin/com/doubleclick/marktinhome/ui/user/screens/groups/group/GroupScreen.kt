@@ -93,8 +93,7 @@ class GroupScreen(val groupId: String) : Screen {
         // My new post was put first: show it.
         LaunchedEffect(state.scrollToTop) {
             if (state.scrollToTop) {
-                listState.animateScrollToItem(0)
-                viewModel.onEvent(GroupEvent.ScrolledToTop)
+                viewModel.showNewPost { listState.animateScrollToItem(0) }
             }
         }
 

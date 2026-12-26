@@ -5,6 +5,7 @@ import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.usecase.CatalogUseCase
 import com.doubleclick.marktinhome.BaseViewModel
 import com.doubleclick.marktinhome.core.extension.screenErrorKey
+import com.doubleclick.marktinhome.ui.user.screens.admin.AdminCatalogUpdates
 import kotlinx.coroutines.launch
 
 class HomeViewModel(
@@ -17,6 +18,13 @@ class HomeViewModel(
 
     override val state = stateOnStart {
         home()
+    }
+
+    init {
+        // An admin saved a category, trademark or ad: the home shows it, the data staying under the spinner.
+        screenModelScope.launch {
+            AdminCatalogUpdates.events.collect { home(refresh = true) }
+        }
     }
 
     override fun onEvent(event: HomeEvent) {

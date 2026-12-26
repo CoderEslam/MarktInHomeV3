@@ -94,9 +94,29 @@ class ScanQrViewModelTest {
         advanceTimeBy(2)
         runCurrent()
         assertFalse(vm.state.value.isHandling)
+    }
+
+    @Test
+    fun goneCodeIsNotLookedUpAgain() = runTest {
+        repo.userResult = RequestState.Error("Not found", StatusCode.NotFound)
+        val vm = open()
         vm.onEvent(ScanQrEvent.Code(QrRouter.userCode(12)))
         runCurrent()
-        assertEquals(2, repo.userRequests.size)
+        advanceTimeBy(ScanQrViewModel.RESUME_DELAY_MS + 1)
+        runCurrent()
+        assertFalse(vm.state.value.isHandling)
+
+        // Still in view after scanning resumed: the camera keeps sending it, and it is ignored.
+        repeat(30) { vm.onEvent(ScanQrEvent.Code(QrRouter.userCode(12))) }
+        advanceTimeBy(ScanQrViewModel.RESUME_DELAY_MS * 2)
+        runCurrent()
+        assertEquals(listOf(12L), repo.userRequests)
+        assertFalse(vm.state.value.isHandling)
+
+        // Another code is looked up as usual.
+        vm.onEvent(ScanQrEvent.Code(QrRouter.userCode(13)))
+        runCurrent()
+        assertEquals(listOf(12L, 13L), repo.userRequests)
     }
 
     @Test

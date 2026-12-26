@@ -7,6 +7,7 @@ import com.doubleclick.domain.model.catalog.Home
 import com.doubleclick.domain.model.catalog.Trademark
 import com.doubleclick.domain.usecase.CatalogUseCase
 import com.doubleclick.marktinhome.TestScreenModels
+import com.doubleclick.marktinhome.ui.user.screens.admin.AdminCatalogUpdates
 import com.doubleclick.marktinhome.ui.user.screens.home.HomeEvent
 import com.doubleclick.marktinhome.ui.user.screens.home.HomeViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -18,6 +19,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -31,10 +33,15 @@ class HomeViewModelTest {
     private val repo = FakeCatalogRepo()
     private val models = TestScreenModels()
 
+    /** A screen left listening by an earlier test would make AdminCatalogUpdates drop events. */
+    @BeforeTest
+    fun noScreenIsStillListening() {
+        assertEquals(0, AdminCatalogUpdates.subscriptionCount.value, "an AdminCatalogUpdates subscriber leaked from an earlier test")
+    }
+
     @AfterTest
     fun tearDown() {
-        models.disposeAll()
-        Dispatchers.resetMain()
+        models.tearDown()
     }
 
     private fun open(): HomeViewModel {
@@ -56,6 +63,20 @@ class HomeViewModelTest {
         assertEquals(Home.Sample, vm.state.value.home)
         assertFalse(vm.state.value.isLoading)
         assertEquals("", vm.state.value.error)
+    }
+
+    @Test
+    fun homeReloadsAfterAdminChange() = runTest {
+        val vm = open()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertEquals(1, repo.homeCalls)
+
+        val fresh = Home(trademarks = listOf(Trademark(1, "Acme")))
+        repo.homeResult = RequestState.Success(ApiBaseResponse(data = fresh))
+        AdminCatalogUpdates.changed()
+
+        assertEquals(2, repo.homeCalls)
+        assertEquals(fresh, vm.state.value.home)
     }
 
     @Test
