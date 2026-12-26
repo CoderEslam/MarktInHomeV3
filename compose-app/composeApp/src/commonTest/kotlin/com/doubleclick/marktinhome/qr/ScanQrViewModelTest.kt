@@ -116,7 +116,7 @@ class ScanQrViewModelTest {
     @Test
     fun unknownCodeShowsMessage() = runTest {
         val vm = open()
-        listOf("uid123/chat", "http://evil/user/1").forEach { code ->
+        listOf("uid123/other", "http://evil/user/1").forEach { code ->
             vm.onEvent(ScanQrEvent.Code(code))
             runCurrent()
             assertEquals("qr_not_ours", vm.state.value.message)
@@ -132,15 +132,29 @@ class ScanQrViewModelTest {
     @Test
     fun groupAndProductOpenWithoutALookup() = runTest {
         val vm = open()
-        vm.onEvent(ScanQrEvent.Code("marktinhome://group/abc"))
+        vm.onEvent(ScanQrEvent.Code("marktinhome://group/7"))
         runCurrent()
-        assertEquals(QrTarget.Group("abc"), vm.state.value.open)
+        assertEquals(QrTarget.Group("7"), vm.state.value.open)
 
         val other = models.create { ScanQrViewModel(ChatUseCase(repo), settings) }
         other.onEvent(ScanQrEvent.Code("marktinhome://product/5"))
         runCurrent()
         assertEquals(QrTarget.Product("5"), other.state.value.open)
         assertTrue(repo.userRequests.isEmpty())
+    }
+
+    @Test
+    fun legacyCodeOpensResolver() = runTest {
+        val vm = open()
+        vm.onEvent(ScanQrEvent.Code("uidA/chat"))
+        runCurrent()
+        assertEquals(QrTarget.Legacy("user", "uidA"), vm.state.value.open)
+        assertTrue(repo.userRequests.isEmpty())
+
+        val post = models.create { ScanQrViewModel(ChatUseCase(repo), settings) }
+        post.onEvent(ScanQrEvent.Code("marktinhome://group/1/post/3"))
+        runCurrent()
+        assertEquals(QrTarget.Post(3), post.state.value.open)
     }
 
     @Test

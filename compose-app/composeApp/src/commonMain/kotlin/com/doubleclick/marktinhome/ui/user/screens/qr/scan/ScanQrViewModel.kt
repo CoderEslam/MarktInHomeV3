@@ -40,7 +40,7 @@ class ScanQrViewModel(
         when (val target = QrRouter.parse(text)) {
             is QrTarget.User ->
                 if (target.id == settingsManager.getUser().id) showThenResume("qr_own_code") else lookUp(target.id)
-            is QrTarget.Group, is QrTarget.Product -> updateState { it.copy(open = target) }
+            is QrTarget.Group, is QrTarget.Product, is QrTarget.Post, is QrTarget.Legacy -> updateState { it.copy(open = target) }
             QrTarget.Unknown -> showThenResume("qr_not_ours")
         }
     }

@@ -22,6 +22,7 @@ import com.doubleclick.marktinhome.ui.user.screens.groups.group.GroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.group.edit.EditGroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.post.PostEditorScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.post.detail.PostScreen
+import com.doubleclick.marktinhome.ui.user.screens.link.OpenLinkScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.details.OrderDetailsScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrdersScreen
@@ -127,6 +128,8 @@ fun Navigator.replaceWithQrTarget(target: QrTarget) {
         is QrTarget.User -> replace(ChatScreen(target.id))
         is QrTarget.Group -> replace(GroupScreen(target.id))
         is QrTarget.Product -> target.id.toLongOrNull()?.let { replace(ProductScreen(it)) }
+        is QrTarget.Post -> replace(PostScreen(target.id))
+        is QrTarget.Legacy -> replace(OpenLinkScreen(target.kind, target.key))
         QrTarget.Unknown -> Unit
     }
 }
