@@ -27,6 +27,12 @@ firebaseBom = "34.19.0"
 googleServices = "4.4.4"
 # 1.1.0 is the newest release built on Compose 1.11 (1.2.0+ needs Compose 1.12).
 richeditor = "1.1.0"
+# 1.1.2 is the newest release built on Compose 1.10 (1.2.0+ needs Compose 1.12).
+qrose = "1.1.2"
+# 1.7.0 needs minSdk 24 (the app supports 23): 1.6.2 is the newest that runs on 23.
+camerax = "1.6.2"
+# The bundled model: works with no Play-services download.
+mlkitBarcode = "17.3.0"
 
 [libraries]
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
@@ -79,6 +85,11 @@ coil-video = { module = "io.coil-kt.coil3:coil-video", version.ref = "coil" }
 glint = { module = "io.github.isllamm:glint", version.ref = "glint" }
 composeIcons-featherIcons = { module = "br.com.devsrsouza.compose.icons:feather", version.ref = "composeIcons" }
 richeditor-compose = { module = "com.mohamedrejeb.richeditor:richeditor-compose", version.ref = "richeditor" }
+qrose = { module = "io.github.alexzhirkevich:qrose", version.ref = "qrose" }
+camerax-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camerax-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+mlkit-barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
 
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
 play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "playServicesMaps" }

@@ -5,6 +5,9 @@ import com.doubleclick.data.json
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSort
 import com.doubleclick.domain.model.order.Order
+import com.doubleclick.marktinhome.core.qr.QrTarget
+import com.doubleclick.marktinhome.ui.user.screens.qr.MyQrScreen
+import com.doubleclick.marktinhome.ui.user.screens.qr.scan.ScanQrScreen
 import com.doubleclick.marktinhome.ui.user.screens.admin.ads.AdminAdsScreen
 import com.doubleclick.marktinhome.ui.user.screens.admin.categories.AdminCategoriesScreen
 import com.doubleclick.marktinhome.ui.user.screens.admin.form.AdminItemFormScreen
@@ -109,6 +112,24 @@ fun Navigator.openAdminCategories() = push(AdminCategoriesScreen())
 fun Navigator.openAdminTrademarks() = push(AdminTrademarksScreen())
 
 fun Navigator.openAdminAds() = push(AdminAdsScreen())
+
+/** My name, avatar and the QR code others scan to chat with me. */
+fun Navigator.openMyQr() = push(MyQrScreen())
+
+fun Navigator.openScanQr() = push(ScanQrScreen())
+
+/**
+ * What a scanned code points at, in place of the scanner (Back then returns to where the scan started,
+ * not to a camera that would read the same code again). A product code's id is always a positive number.
+ */
+fun Navigator.replaceWithQrTarget(target: QrTarget) {
+    when (target) {
+        is QrTarget.User -> replace(ChatScreen(target.id))
+        is QrTarget.Group -> replace(GroupScreen(target.id))
+        is QrTarget.Product -> target.id.toLongOrNull()?.let { replace(ProductScreen(it)) }
+        QrTarget.Unknown -> Unit
+    }
+}
 
 /**
  * The admin form for [kind] (an AdminKind name: CATEGORY, CHILD, TRADEMARK or AD), editing the item in

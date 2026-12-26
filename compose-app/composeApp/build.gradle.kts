@@ -54,6 +54,11 @@ kotlin {
             // Push notifications (FCM); active only with google-services.json.
             implementation(project.dependencies.platform(libs.firebase.bom))
             implementation(libs.firebase.messaging)
+            // QR scanning: the camera preview and frames, read by ML Kit's bundled barcode model.
+            implementation(libs.camerax.camera2)
+            implementation(libs.camerax.lifecycle)
+            implementation(libs.camerax.view)
+            implementation(libs.mlkit.barcode.scanning)
         }
 
         iosMain.dependencies {
@@ -106,6 +111,8 @@ kotlin {
             implementation(libs.richeditor.compose.get().toString()) {
                 exclude(group = "org.jetbrains.compose.material3")
             }
+            // My QR code (drawn in Compose; built on Compose 1.10, so the app's 1.11.1 wins).
+            implementation(libs.qrose)
             implementation(project(":data"))
             implementation(project(":domain"))
         }

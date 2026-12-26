@@ -15,6 +15,7 @@ import com.doubleclick.marktinhome.app.BaseApp
 private fun AppPermission.names(): Array<String> = when (this) {
     AppPermission.MICROPHONE -> arrayOf(Manifest.permission.RECORD_AUDIO)
     AppPermission.LOCATION -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+    AppPermission.CAMERA -> arrayOf(Manifest.permission.CAMERA)
 }
 
 actual fun hasPermission(permission: AppPermission): Boolean {

@@ -43,6 +43,8 @@ import com.doubleclick.marktinhome.generated.resources.open_favorites
 import com.doubleclick.marktinhome.generated.resources.open_incoming_orders
 import com.doubleclick.marktinhome.generated.resources.open_my_orders
 import com.doubleclick.marktinhome.generated.resources.open_my_products
+import com.doubleclick.marktinhome.generated.resources.open_my_qr
+import com.doubleclick.marktinhome.generated.resources.open_scan_qr
 import com.doubleclick.marktinhome.generated.resources.profile_title
 import com.doubleclick.marktinhome.theme.AppIcons
 import com.doubleclick.marktinhome.theme.Dimens
@@ -58,6 +60,8 @@ import com.doubleclick.marktinhome.ui.user.openFavorites
 import com.doubleclick.marktinhome.ui.user.openIncomingOrders
 import com.doubleclick.marktinhome.ui.user.openMyOrders
 import com.doubleclick.marktinhome.ui.user.openMyProducts
+import com.doubleclick.marktinhome.ui.user.openMyQr
+import com.doubleclick.marktinhome.ui.user.openScanQr
 import com.doubleclick.marktinhome.ui.user.screens.profile.components.ProfileAvatar
 import com.doubleclick.marktinhome.ui.user.screens.profile.components.ProfileRow
 import org.jetbrains.compose.resources.stringResource
@@ -111,6 +115,8 @@ class ProfileScreen : Screen {
                     ProfileRow(AppIcons.MyProducts, stringResource(Res.string.open_my_products), onClick = { navigator.openMyProducts() })
                     // Same for the sales dashboard.
                     ProfileRow(AppIcons.Dashboard, stringResource(Res.string.open_dashboard), onClick = { navigator.openDashboard() })
+                    ProfileRow(AppIcons.MyQr, stringResource(Res.string.open_my_qr), onClick = { navigator.openMyQr() })
+                    ProfileRow(AppIcons.ScanQr, stringResource(Res.string.open_scan_qr), onClick = { navigator.openScanQr() })
                     // Admin rows show only for admins; the server is still the authority (a 403 shows its message).
                     if (state.user.isAdmin) {
                         Text(

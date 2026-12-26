@@ -2,8 +2,8 @@ package com.doubleclick.marktinhome.core.media
 
 import androidx.compose.runtime.Composable
 
-/** A runtime permission a chat feature asks for. */
-enum class AppPermission { MICROPHONE, LOCATION }
+/** A runtime permission a feature asks for (the chat's mic and location, the QR scanner's camera). */
+enum class AppPermission { MICROPHONE, LOCATION, CAMERA }
 
 /** Asks for a permission; the answer comes to the callback it was remembered with. */
 fun interface PermissionRequest {

@@ -29,6 +29,7 @@ import compose.icons.feathericons.Italic
 import compose.icons.feathericons.List
 import compose.icons.feathericons.LogOut
 import compose.icons.feathericons.MapPin
+import compose.icons.feathericons.Maximize
 import compose.icons.feathericons.MessageCircle
 import compose.icons.feathericons.MessageSquare
 import compose.icons.feathericons.MoreVertical
@@ -118,4 +119,7 @@ internal object AppIcons {
     val BulletList get() = FeatherIcons.List
     // Feather has no numbered-list icon: "#" stands for numbering.
     val NumberedList get() = FeatherIcons.Hash
+    // Feather has no QR icon: a grid of squares for my code, viewfinder corners for scanning.
+    val MyQr get() = FeatherIcons.Grid
+    val ScanQr get() = FeatherIcons.Maximize
 }

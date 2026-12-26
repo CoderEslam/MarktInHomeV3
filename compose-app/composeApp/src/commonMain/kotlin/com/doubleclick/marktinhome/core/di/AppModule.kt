@@ -75,6 +75,7 @@ import com.doubleclick.domain.repo.DashboardRepo
 import com.doubleclick.domain.usecase.SellerUseCase
 import com.doubleclick.marktinhome.ui.user.screens.selling.editor.ProductEditorViewModel
 import com.doubleclick.marktinhome.ui.user.screens.dashboard.DashboardViewModel
+import com.doubleclick.marktinhome.ui.user.screens.qr.scan.ScanQrViewModel
 import com.doubleclick.marktinhome.ui.user.screens.selling.mine.MyProductsViewModel
 import com.doubleclick.domain.usecase.AdminCatalogUseCase
 import com.doubleclick.domain.usecase.DashboardUseCase
@@ -158,6 +159,7 @@ val appModule = module {
     single { ChatUseCase(get()) }
     factory { ConversationsViewModel(get()) }
     factory { ChatUsersViewModel(get()) }
+    factory { ScanQrViewModel(get(), get()) }
     factory { params -> ChatViewModel(get(), get(), get(), params.get()) }
     single { StoryApiService(get()) }
     single<StoryRepo> { StoryRepoImpl(get()) }

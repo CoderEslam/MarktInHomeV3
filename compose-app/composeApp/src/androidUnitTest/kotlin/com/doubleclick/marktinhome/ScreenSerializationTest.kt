@@ -36,6 +36,8 @@ import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrder
 import com.doubleclick.marktinhome.ui.user.screens.product.ProductScreen
 import com.doubleclick.marktinhome.ui.user.screens.product.comments.CommentsScreen
 import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
+import com.doubleclick.marktinhome.ui.user.screens.qr.MyQrScreen
+import com.doubleclick.marktinhome.ui.user.screens.qr.scan.ScanQrScreen
 import com.doubleclick.marktinhome.ui.user.screens.profile.ProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.profile.editProfile.EditProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.search.SearchScreen
@@ -83,6 +85,7 @@ class ScreenSerializationTest {
         MyProductsScreen(), DashboardScreen(), ProductEditorScreen(productJson = null),
         ProductEditorScreen(productJson = json().encodeToString(ProductDetail(id = 9))),
         AdminCategoriesScreen(), AdminTrademarksScreen(), AdminAdsScreen(),
+        MyQrScreen(), ScanQrScreen(),
         AdminItemFormScreen(kind = "CATEGORY", itemJson = null, parentId = null),
         AdminItemFormScreen(kind = "CHILD", itemJson = null, parentId = 3),
         AdminItemFormScreen(kind = "AD", itemJson = json().encodeToString(Ad(id = 5, text = "Sale", imageUrl = "/files/a.png")), parentId = null)
@@ -131,6 +134,7 @@ class ScreenSerializationTest {
             { PostEditorScreen(groupId = 1, postJson = null) }, { PostScreen(postId = 4) },
             { MyProductsScreen() }, { DashboardScreen() }, { ProductEditorScreen(productJson = null) },
             { AdminCategoriesScreen() }, { AdminTrademarksScreen() }, { AdminAdsScreen() },
+            { MyQrScreen() }, { ScanQrScreen() },
             { AdminItemFormScreen(kind = "TRADEMARK", itemJson = null, parentId = null) }
         )
         twice.forEach { create ->

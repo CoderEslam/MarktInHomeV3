@@ -571,4 +571,19 @@
     <string name="month_short_10">Oct</string>
     <string name="month_short_11">Nov</string>
     <string name="month_short_12">Dec</string>
+    <!-- QR codes -->
+    <string name="open_my_qr">My QR code</string>
+    <string name="open_scan_qr">Scan a QR code</string>
+    <string name="my_qr_title">My QR code</string>
+    <string name="my_qr_hint">Scan this code in MarktInHome to chat with me.</string>
+    <string name="my_qr_description">QR code to chat with %1$s</string>
+    <string name="scan_qr_title">Scan a QR code</string>
+    <string name="scan_qr_hint">Point the camera at a MarktInHome QR code.</string>
+    <string name="qr_camera_denied">Allow camera access to scan codes.</string>
+    <string name="qr_open_settings">Open settings</string>
+    <string name="qr_settings_failed">The settings can't be opened on this device.</string>
+    <string name="qr_camera_unavailable">The camera can't be used to scan codes on this device.</string>
+    <string name="qr_not_ours">This QR code isn't from MarktInHome.</string>
+    <string name="qr_own_code">This is your own code.</string>
+    <string name="qr_account_gone">This account no longer exists.</string>
 </resources>
