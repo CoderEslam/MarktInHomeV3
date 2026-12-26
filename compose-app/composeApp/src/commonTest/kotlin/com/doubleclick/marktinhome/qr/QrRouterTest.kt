@@ -21,6 +21,13 @@ class QrRouterTest {
             "uid123/chat" to QrTarget.Unknown,
             "marktinhome://user/1/extra" to QrTarget.Unknown,
             "" to QrTarget.Unknown,
+            // A group id goes into `groups/$id`: only [A-Za-z0-9_-]{1,128}.
+            "marktinhome://group/-Nabc_12" to QrTarget.Group("-Nabc_12"),
+            "marktinhome://group/.." to QrTarget.Unknown,
+            "marktinhome://group/x?y=1" to QrTarget.Unknown,
+            "marktinhome://group/%2F" to QrTarget.Unknown,
+            "marktinhome://group/" + "a".repeat(129) to QrTarget.Unknown,
+            "marktinhome://group/" + "a".repeat(128) to QrTarget.Group("a".repeat(128)),
         )
         rows.forEach { (text, expected) ->
             assertEquals(expected, QrRouter.parse(text), "parse(\"$text\")")

@@ -20,7 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,14 +69,20 @@ class ScanQrScreen : Screen {
         val viewModel = koinScreenModel<ScanQrViewModel>()
         val state by viewModel.state.collectAsState()
 
-        var access by remember {
+        // Saved, with whether the system dialog was already asked for: a rotation while it is up
+        // does not ask a second time.
+        var access by rememberSaveable {
             mutableStateOf(if (hasPermission(AppPermission.CAMERA)) CameraAccess.GRANTED else CameraAccess.ASKING)
         }
+        var asked by rememberSaveable { mutableStateOf(false) }
         val permission = rememberPermissionRequest(AppPermission.CAMERA) { granted ->
             access = if (granted) CameraAccess.GRANTED else CameraAccess.DENIED
         }
         LaunchedEffect(Unit) {
-            if (access == CameraAccess.ASKING) permission.launch()
+            if (access == CameraAccess.ASKING && !asked) {
+                asked = true
+                permission.launch()
+            }
         }
         // Back from the settings: the camera may be allowed now.
         LifecycleResumeEffect(access) {

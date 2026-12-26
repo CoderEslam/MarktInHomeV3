@@ -99,6 +99,40 @@ class DashboardViewModelTest {
     }
 
     @Test
+    fun aMonthPickedBeforeTheYearAnswersKeepsThatYear() = runTest {
+        val vm = viewModel()
+        val held = CompletableDeferred<Unit>()
+        repo.gates[12] = held
+
+        vm.onEvent(DashboardEvent.SelectYear(2025))
+        runCurrent()
+        // 2025 has not answered yet: the month picked now is a month of 2025.
+        vm.onEvent(DashboardEvent.SelectMonth(3))
+        runCurrent()
+
+        assertEquals(FakeDashboardRepo.Call(2025, 3, repo.calls.last().tz), repo.calls.last())
+        assertEquals(2025, vm.state.value.selectedYear)
+        assertEquals(3, vm.state.value.selectedMonth)
+        held.complete(Unit)
+        runCurrent()
+        assertEquals(2025, vm.state.value.selectedYear)
+        assertEquals(3, vm.state.value.selectedMonth)
+    }
+
+    @Test
+    fun aFailedMonthCanBePickedAgain() = runTest {
+        val vm = viewModel()
+        repo.answer = { _, _ -> RequestState.Error("boom") }
+        vm.onEvent(DashboardEvent.SelectMonth(2))
+        runCurrent()
+        repo.answer = { y, m -> RequestState.Success(ApiBaseResponse(data = Dashboard(year = y ?: 2026, month = m ?: 12))) }
+        vm.onEvent(DashboardEvent.SelectMonth(2))
+        runCurrent()
+        assertEquals(listOf<Int?>(null, 2, 2), repo.calls.map { it.month })
+        assertEquals(2, vm.state.value.selectedMonth)
+    }
+
+    @Test
     fun errorThenRetry() = runTest {
         repo.answer = { _, _ -> RequestState.Error("boom") }
         val vm = viewModel()

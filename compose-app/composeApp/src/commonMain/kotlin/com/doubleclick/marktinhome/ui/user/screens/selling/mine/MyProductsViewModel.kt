@@ -121,9 +121,10 @@ class MyProductsViewModel(
                         when (response) {
                             is RequestState.Success -> ProductUpdates.deleted(productId)
                             is RequestState.Error -> {
-                                // Already deleted elsewhere: it leaves all the same.
-                                if (response.code == StatusCode.NotFound) ProductUpdates.deleted(productId)
-                                updateState { it.copy(message = response.message.screenErrorKey()) }
+                                // Already deleted elsewhere: it leaves all the same, with the product page's message.
+                                val gone = response.code == StatusCode.NotFound
+                                if (gone) ProductUpdates.deleted(productId)
+                                updateState { it.copy(message = if (gone) PRODUCT_GONE_KEY else response.message.screenErrorKey()) }
                             }
                             else -> Unit
                         }

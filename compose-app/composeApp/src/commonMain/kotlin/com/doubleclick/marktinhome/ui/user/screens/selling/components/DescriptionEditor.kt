@@ -66,10 +66,10 @@ fun DescriptionEditor(
     val currentOnChange = rememberUpdatedState(onChange)
     LaunchedEffect(rich) {
         // richeditor writes HTML its own way: what the original looks like once loaded is the baseline.
-        val baseline = rich.setHtml(originalHtml).toHtml()
+        val baseline = rich.setHtml(originalHtml).toDescriptionHtml()
         rich.setHtml(html)
         snapshotFlow { rich.annotatedString }.collect {
-            val now = if (rich.annotatedString.text.isBlank()) "" else rich.toHtml()
+            val now = rich.toDescriptionHtml()
             currentOnChange.value(if (now == baseline) originalHtml else now)
         }
     }
@@ -133,6 +133,10 @@ fun DescriptionEditor(
         }
     }
 }
+
+/** The description as it is saved: "" when empty, otherwise richeditor's HTML. */
+internal fun RichTextState.toDescriptionHtml(): String =
+    if (annotatedString.text.isBlank()) "" else toHtml()
 
 @Composable
 private fun ToolbarButton(icon: ImageVector, description: String, active: Boolean, enabled: Boolean, onClick: () -> Unit) {

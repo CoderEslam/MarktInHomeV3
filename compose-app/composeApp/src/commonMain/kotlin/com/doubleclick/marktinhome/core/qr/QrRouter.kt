@@ -19,9 +19,13 @@ object QrRouter {
 
     private const val SCHEME = "marktinhome://"
 
+    /** A group's numeric id or old Firebase key (`-Nabc_12`): nothing that could change the request path. */
+    private val GROUP_ID = Regex("[A-Za-z0-9_-]{1,128}")
+
     /**
      * The trimmed [text] when it is our scheme with exactly two path parts. A user or product id must
-     * be a positive number (products open by their numeric id); anything else is [QrTarget.Unknown].
+     * be a positive number (products open by their numeric id), a group id a plain key ([GROUP_ID]);
+     * anything else is [QrTarget.Unknown].
      */
     fun parse(text: String): QrTarget {
         val trimmed = text.trim()
@@ -31,7 +35,8 @@ object QrRouter {
         val (kind, id) = parts
         return when (kind.lowercase()) {
             "user" -> id.positiveId()?.let { QrTarget.User(it) }
-            "group" -> QrTarget.Group(id)
+            // The id goes into the `groups/{id}` path: only a plain key gets that far.
+            "group" -> id.takeIf { GROUP_ID.matches(it) }?.let { QrTarget.Group(it) }
             "product" -> id.positiveId()?.let { QrTarget.Product(id) }
             else -> null
         } ?: QrTarget.Unknown

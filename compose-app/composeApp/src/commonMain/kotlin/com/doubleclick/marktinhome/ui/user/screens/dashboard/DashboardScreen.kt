@@ -180,7 +180,7 @@ private fun DashboardContent(state: DashboardState, onEvent: (DashboardEvent) ->
                 values = days,
                 labels = days.indices.map { (it + 1).toString() },
                 selected = null,
-                onSelect = {},
+                onSelect = null,
                 descriptions = days.indices.map { describe((it + 1).toString(), days[it], state.metric) }
             )
         }

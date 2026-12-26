@@ -166,6 +166,19 @@ class MyProductsViewModelTest {
     }
 
     @Test
+    fun deletingAProductAlreadyGoneSaysSoAndDropsTheRow() = runTest {
+        repo.myProductsResult = { page(1, 2) }
+        repo.deleteResult = RequestState.Error(ServerMessage.wrap("Product not found."), StatusCode.NotFound)
+        val vm = open()
+        vm.onEvent(MyProductsEvent.AskDelete(2))
+        vm.onEvent(MyProductsEvent.ConfirmDelete)
+        assertEquals(listOf(1L), vm.state.value.items.map { it.id })
+        assertEquals("product_gone", vm.state.value.message)
+        assertNull(vm.state.value.pendingDelete)
+        assertFalse(vm.state.value.isDeleting)
+    }
+
+    @Test
     fun editLoadsTheWholeProductFirst() = runTest {
         repo.myProductsResult = { page(1, 2) }
         val full = ProductDetail(id = 2, name = "P2", sizes = listOf("M"), descriptionHtml = "<p>Hi</p>")

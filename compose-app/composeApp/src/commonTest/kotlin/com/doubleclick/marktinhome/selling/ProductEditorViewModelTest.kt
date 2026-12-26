@@ -363,6 +363,35 @@ class ProductEditorViewModelTest {
     }
 
     @Test
+    fun theSharedPickersPhotoLimitSpeaksOfAProduct() = runTest {
+        val vm = open()
+        // The images picker is shared with the post editor and reports the post's key.
+        vm.onEvent(ProductEditorEvent.Message("post_too_many_photos"))
+        runCurrent()
+        assertEquals("product_too_many_photos", vm.state.value.message)
+
+        vm.onEvent(ProductEditorEvent.Message(""))
+        runCurrent()
+        assertEquals("", vm.state.value.message)
+    }
+
+    @Test
+    fun aKeywordChipLosesItsCommas() = runTest {
+        // Keywords are saved joined by ",": a chip "a,b" would come back as two.
+        val vm = open()
+        vm.onEvent(ProductEditorEvent.AddKeyword("desk,lamp"))
+        vm.onEvent(ProductEditorEvent.AddKeyword(" , "))
+        vm.onEvent(ProductEditorEvent.AddKeyword("deskl,amp"))
+        runCurrent()
+        assertEquals(listOf("desklamp"), vm.state.value.keywords)
+
+        vm.fill()
+        vm.onEvent(ProductEditorEvent.Save)
+        runCurrent()
+        assertEquals("desklamp", seller.createRequests.single().keywords)
+    }
+
+    @Test
     fun savePublishesProductUpdates() = runTest {
         val handedBack = mutableListOf<ProductChange>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { ProductUpdates.events.collect { handedBack += it } }

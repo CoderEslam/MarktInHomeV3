@@ -85,13 +85,17 @@ class ProductEditorViewModel(
             is ProductEditorEvent.RemoveColor -> edit("colors") { it.copy(colors = it.colors.filterNot { c -> c.name == event.name }) }
             is ProductEditorEvent.AddSize -> edit("sizes") { it.copy(sizes = it.sizes.withChip(event.text)) }
             is ProductEditorEvent.RemoveSize -> edit("sizes") { it.copy(sizes = it.sizes - event.text) }
-            is ProductEditorEvent.AddKeyword -> edit("keywords") { it.copy(keywords = it.keywords.withChip(event.text)) }
+            // Keywords are saved joined by ",": a comma inside a chip would split it in two on reload.
+            is ProductEditorEvent.AddKeyword -> edit("keywords") { it.copy(keywords = it.keywords.withChip(event.text.replace(",", ""))) }
             is ProductEditorEvent.RemoveKeyword -> edit("keywords") { it.copy(keywords = it.keywords - event.text) }
             is ProductEditorEvent.DescriptionChanged -> edit("descriptionHtml") { it.copy(descriptionHtml = event.html) }
             ProductEditorEvent.RetryOptions -> loadOptions()
             ProductEditorEvent.Save -> save()
             ProductEditorEvent.Discard -> discarded = true
-            is ProductEditorEvent.Message -> updateState { it.copy(message = event.message) }
+            // The images picker is shared with the post editor: its photo limit speaks of a product here.
+            is ProductEditorEvent.Message -> updateState {
+                it.copy(message = if (event.message == "post_too_many_photos") "product_too_many_photos" else event.message)
+            }
         }
     }
 

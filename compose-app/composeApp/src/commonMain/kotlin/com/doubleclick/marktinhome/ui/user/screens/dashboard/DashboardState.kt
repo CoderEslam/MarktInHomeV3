@@ -16,7 +16,13 @@ data class DashboardState(
     val isLoading: Boolean = true,
     /** The key of the failure of the first load (a later failure goes to [message]). */
     val error: String = "",
-    val message: String = ""
+    val message: String = "",
+    /**
+     * The year and month last asked for (null: the server's current one). A pick builds its request
+     * from these, not from the last answer: a month picked while a new year loads is that year's.
+     */
+    val requestedYear: Int? = null,
+    val requestedMonth: Int? = null
 ) {
     val showSkeleton: Boolean get() = isLoading && dashboard == null
     val isRefreshing: Boolean get() = isLoading && dashboard != null
@@ -24,6 +30,10 @@ data class DashboardState(
     /** The year and month on screen: the server's answer says which ones "current" is. */
     val selectedYear: Int? get() = dashboard?.year?.takeIf { it > 0 }
     val selectedMonth: Int? get() = dashboard?.month?.takeIf { it in 1..12 }
+
+    /** The year and month the next pick keeps: the ones last asked for, else the ones on screen. */
+    val wantedYear: Int? get() = requestedYear ?: selectedYear
+    val wantedMonth: Int? get() = requestedMonth ?: selectedMonth
 
     private fun Dashboard.value(orders: Int, sales: Double): Float =
         if (metric == DashboardMetric.Orders) orders.toFloat() else sales.toFloat()

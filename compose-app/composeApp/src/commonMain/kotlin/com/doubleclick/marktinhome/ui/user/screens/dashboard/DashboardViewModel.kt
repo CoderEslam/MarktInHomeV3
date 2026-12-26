@@ -31,9 +31,9 @@ class DashboardViewModel(
 
     override fun onEvent(event: DashboardEvent) {
         when (event) {
-            DashboardEvent.Retry -> load(currentState.selectedYear, currentState.selectedMonth)
-            is DashboardEvent.SelectYear -> if (event.year != currentState.selectedYear) load(event.year, currentState.selectedMonth)
-            is DashboardEvent.SelectMonth -> if (event.month != currentState.selectedMonth) load(currentState.selectedYear, event.month)
+            DashboardEvent.Retry -> load(currentState.requestedYear, currentState.requestedMonth)
+            is DashboardEvent.SelectYear -> if (event.year != currentState.wantedYear) load(event.year, currentState.wantedMonth)
+            is DashboardEvent.SelectMonth -> if (event.month != currentState.wantedMonth) load(currentState.wantedYear, event.month)
             is DashboardEvent.SetMetric -> updateState { it.copy(metric = event.metric) }
             DashboardEvent.ClearMessage -> updateState { it.copy(message = "") }
         }
@@ -43,19 +43,22 @@ class DashboardViewModel(
         loadJob?.cancel()
         val mine = ++generation
         // Set before `launch`: the screen must not show stale data as final for a frame.
-        updateState { it.copy(isLoading = true, error = "") }
+        updateState { it.copy(isLoading = true, error = "", requestedYear = year, requestedMonth = month) }
         loadJob = screenModelScope.launch {
             useCase.getDashboard(year, month, tz) { response ->
                 if (mine != generation) return@getDashboard
                 when (response) {
                     is RequestState.Success -> updateState {
-                        it.copy(dashboard = response.data.data ?: it.dashboard, isLoading = false, error = "")
+                        val shown = it.copy(dashboard = response.data.data ?: it.dashboard, isLoading = false, error = "")
+                        // From now on the answer says which year and month "current" was.
+                        shown.copy(requestedYear = shown.selectedYear ?: year, requestedMonth = shown.selectedMonth ?: month)
                     }
                     is RequestState.Error -> updateState {
                         val key = response.message.screenErrorKey()
-                        // The first load has nothing to show: the error view. A later one keeps the data and says it.
+                        // The first load has nothing to show: the error view. A later one keeps the data
+                        // and says it; the year and month on screen are then the ones a pick starts from.
                         if (it.dashboard == null) it.copy(isLoading = false, error = key)
-                        else it.copy(isLoading = false, message = key)
+                        else it.copy(isLoading = false, message = key, requestedYear = it.selectedYear, requestedMonth = it.selectedMonth)
                     }
                     else -> Unit
                 }

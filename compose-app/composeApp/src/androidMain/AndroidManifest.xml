@@ -11,6 +11,7 @@
     <!-- Scanning QR codes; asked when the scanner opens. Phones without a camera can still install. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application
         android:name="com.doubleclick.marktinhome.app.BaseApp"

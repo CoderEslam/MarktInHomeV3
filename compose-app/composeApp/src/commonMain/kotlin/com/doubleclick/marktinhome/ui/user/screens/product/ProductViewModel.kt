@@ -49,8 +49,19 @@ class ProductViewModel(
                 val shownId = currentState.product?.id ?: productId.toLongOrNull()
                 when (change) {
                     // Changes of other products are not this page's.
+                    // The editor's answer is the seller's view: my heart and stars stay mine, and a
+                    // colour or size no longer offered is no longer chosen.
                     is ProductChange.Saved -> if (change.product.id == shownId) {
-                        updateState { it.copy(product = change.product) }
+                        updateState {
+                            val old = it.product
+                            val product = if (old == null) change.product
+                            else change.product.copy(isFavorite = old.isFavorite, myRating = old.myRating)
+                            it.copy(
+                                product = product,
+                                selectedColor = it.selectedColor.takeIf { c -> product.colors.any { o -> o.name == c } }.orEmpty(),
+                                selectedSize = it.selectedSize.takeIf { s -> s in product.sizes }.orEmpty()
+                            )
+                        }
                     }
                     is ProductChange.Deleted -> if (change.id == shownId) {
                         updateState { it.copy(isGone = true, confirmDelete = false, message = PRODUCT_GONE_KEY) }

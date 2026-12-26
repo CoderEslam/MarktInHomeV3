@@ -334,6 +334,29 @@ class ProductViewModelTest {
     }
 
     @Test
+    fun aSavedEditKeepsMyHeartAndStarsAndDropsAGoneChoice() = runTest {
+        val vm = open(product(colors = listOf("Red", "Blue"), sizes = listOf("M", "L"), favorite = true).copy(myRating = 4))
+        vm.onEvent(ProductEvent.SelectColor("Red"))
+        vm.onEvent(ProductEvent.SelectSize("L"))
+
+        // The seller's editor hands back the product as the seller sees it: no heart, no stars of mine.
+        ProductUpdates.saved(
+            product(colors = listOf("Blue"), sizes = listOf("M", "L")).copy(name = "Desk lamp", isFavorite = false, myRating = null),
+            isNew = false
+        )
+        val state = vm.state.value
+        assertEquals("Desk lamp", state.product?.name)
+        assertEquals(true, state.product?.isFavorite)
+        assertEquals(4, state.product?.myRating)
+        // Red is no longer offered; L still is.
+        assertEquals("", state.selectedColor)
+        assertEquals("L", state.selectedSize)
+
+        ProductUpdates.saved(product(colors = listOf("Blue"), sizes = listOf("M")), isNew = false)
+        assertEquals("", vm.state.value.selectedSize)
+    }
+
+    @Test
     fun deleteFromProductPagePublishes() = runTest {
         val handedBack = mutableListOf<ProductChange>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { ProductUpdates.events.collect { handedBack += it } }

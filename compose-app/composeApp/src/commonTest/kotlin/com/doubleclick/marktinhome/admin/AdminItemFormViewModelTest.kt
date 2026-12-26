@@ -153,6 +153,21 @@ class AdminItemFormViewModelTest {
     }
 
     @Test
+    fun anAdConflictShowsAsTheMessage() = runTest {
+        // The AD form has no name field, so a 409 there must reach the message.
+        val vm = open("AD", Ad(id = 5, text = "Old", imageUrl = "/files/old.png"))
+        val text = "That conflicts with a recent change. Please try again."
+        admin.adResult = RequestState.Error(ServerMessage.wrap(text), StatusCode.Conflict)
+        vm.onEvent(AdminItemFormEvent.TextChanged("New"))
+        vm.onEvent(AdminItemFormEvent.Save)
+        runCurrent()
+
+        assertEquals(ServerMessage.wrap(text), vm.state.value.message)
+        assertTrue(vm.state.value.fieldErrors.isEmpty())
+        assertFalse(vm.state.value.saved)
+    }
+
+    @Test
     fun childFormNeedsParent() = runTest {
         catalog.categoriesResult = RequestState.Success(
             ApiBaseResponse(data = listOf(ParentCategory(id = 1, name = "Toys"), ParentCategory(id = 2, name = "Books")))

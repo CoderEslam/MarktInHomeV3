@@ -50,14 +50,15 @@ fun barFractions(values: List<Float>): List<Float> {
 /**
  * A bar chart drawn with Canvas: one bar per value, a [labels] entry under each, [selected] bar
  * highlighted. A slot is at least 48dp wide (the chart scrolls sideways when that does not fit),
- * and each one reads [descriptions] (for example "March: 12 orders") to a screen reader.
+ * and each one reads [descriptions] (for example "March: 12 orders") to a screen reader. With
+ * [onSelect] null the bars are not buttons (nothing to pick), only read out.
  */
 @Composable
 fun BarChart(
     values: List<Float>,
     labels: List<String>,
     selected: Int?,
-    onSelect: (Int) -> Unit,
+    onSelect: ((Int) -> Unit)?,
     modifier: Modifier = Modifier,
     descriptions: List<String> = labels
 ) {
@@ -72,11 +73,13 @@ fun BarChart(
                 Column(
                     Modifier
                         .width(slot)
-                        .clickable(role = Role.Button) { onSelect(index) }
+                        .then(if (onSelect != null) Modifier.clickable(role = Role.Button) { onSelect(index) } else Modifier)
                         .clearAndSetSemantics {
                             contentDescription = descriptions.getOrElse(index) { labels.getOrElse(index) { "" } }
-                            role = Role.Button
-                            this.selected = isSelected
+                            if (onSelect != null) {
+                                role = Role.Button
+                                this.selected = isSelected
+                            }
                         },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {

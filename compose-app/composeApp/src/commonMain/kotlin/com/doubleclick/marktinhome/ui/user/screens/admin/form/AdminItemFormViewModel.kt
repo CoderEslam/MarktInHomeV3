@@ -152,8 +152,9 @@ class AdminItemFormViewModel(
                 val display = response.toErrorDisplay(FORM_FIELDS)
                 val conflict = ServerMessage.unwrap(response.message)?.takeIf { response.code == StatusCode.Conflict }
                 when {
-                    // A 409 ("A trademark with this name already exists.") is about the name.
-                    conflict != null -> it.copy(fieldErrors = mapOf("name" to conflict))
+                    // A 409 ("A trademark with this name already exists.") is about the name; an ad
+                    // has no name, so its 409 is the message (below).
+                    conflict != null && kind != AdminKind.AD -> it.copy(fieldErrors = mapOf("name" to conflict))
                     // A 403 ("Only admins can do this.") has no field: its text is the message.
                     else -> it.copy(
                         message = display.message.takeIf { m -> m.isNotEmpty() }?.screenErrorKey().orEmpty(),
