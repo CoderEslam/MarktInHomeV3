@@ -224,6 +224,49 @@ class SocialImportTest extends ApiTestBase {
     }
 
     @Test
+    void repliesStayOneLevelDeep(@TempDir Path dir) throws Exception {
+        importer.run(CatalogImportTest.fixture());
+        long comment = id("post_comments", "-Ngc1");
+        int before = count("post_comments");
+
+        // a second file whose keys resolve through the rows the fixture already imported
+        Path file = dir.resolve("more.json");
+        Files.writeString(file, """
+                {"commentsGroup": {"%1$s": {"%2$s": {
+                    "-Nrep1": {"comment": "Comment reusing a reply key", "time": 1650003970000, "userId": "uidAdmin"}}}},
+                 "ReplyOnComments": {"%1$s": {
+                    "-Nrep1": {"-NrepDeep": {"replyComment": "Reply to a reply", "time": 1650003900000, "userId": "uidAdmin"}},
+                    "-Ngc1": {
+                        "-Ngc2": {"replyComment": "Reply reusing a comment key", "time": 1650003950000, "userId": "uidAdmin"},
+                        "-Ngc1": {"replyComment": "Reply reusing its parent's key", "time": 1650003960000, "userId": "uidAdmin"}}}}}
+                """.formatted(CLUB, POST1));
+        ImportReport report = importer.run(file);
+        Map<String, String> skips = skips(report);
+
+        assertEquals("comment -Nrep1 is a reply", skips.get("ReplyOnComments/" + CLUB + "/-Nrep1/-NrepDeep"));
+        assertEquals("key -Ngc2 is already used by another comment or reply",
+                skips.get("ReplyOnComments/" + CLUB + "/-Ngc1/-Ngc2"));
+        assertEquals("key -Ngc1 is already used by another comment or reply",
+                skips.get("ReplyOnComments/" + CLUB + "/-Ngc1/-Ngc1"));
+        assertEquals("key -Nrep1 is already used by another reply",
+                skips.get("commentsGroup/" + CLUB + "/" + POST1 + "/-Nrep1"));
+        assertEquals(4, report.skipped().size(), report.skipped().toString());
+
+        // nothing changed: the comments stay top-level, the reply keeps its parent, no reply to a reply exists
+        assertEquals(before, count("post_comments"));
+        Map<String, Object> gc2 = jdbc.queryForMap("select * from post_comments where legacy_id = '-Ngc2'");
+        assertNull(gc2.get("parent_comment_id"));
+        assertEquals("Thanks", gc2.get("body"));
+        assertNull(jdbc.queryForObject(
+                "select parent_comment_id from post_comments where legacy_id = '-Ngc1'", Long.class));
+        Map<String, Object> reply = jdbc.queryForMap("select * from post_comments where legacy_id = '-Nrep1'");
+        assertEquals(comment, ((Number) reply.get("parent_comment_id")).longValue());
+        assertEquals("Agreed", reply.get("body"));
+        assertEquals(0, count("post_comments c join post_comments p on p.id = c.parent_comment_id "
+                + "where p.parent_comment_id is not null"));
+    }
+
+    @Test
     void aRecordFailingAfterItsFirstWriteIsRolledBack(@TempDir Path dir) throws Exception {
         // the post row is written first, then its media insert fails (URL longer than 1024 characters)
         String longUrl = "https://x/" + "a".repeat(1100) + ".png";

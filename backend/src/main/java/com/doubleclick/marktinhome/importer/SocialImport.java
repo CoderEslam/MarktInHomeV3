@@ -386,21 +386,37 @@ public class SocialImport {
                             if (body == null) {
                                 throw new SkipRecord("reply is empty");
                             }
-                            Long postId = jdbc.queryForObject(
-                                    "SELECT post_id FROM post_comments WHERE id = ?", Long.class, parentId);
+                            // threads are one level deep (as CommentService enforces): never reply to a reply
+                            Map<String, Object> parent = jdbc.queryForMap(
+                                    "SELECT post_id, parent_comment_id FROM post_comments WHERE id = ?", parentId);
+                            if (parent.get("parent_comment_id") != null) {
+                                throw new SkipRecord("comment " + commentKey + " is a reply");
+                            }
+                            long postId = ((Number) parent.get("post_id")).longValue();
                             long id = comment(replyKey, postId, userId, parentId, body, time(r.get("time")));
                             report.count("post_comments", 1);
                             ids.postComments.put(replyKey, id);
                         })))));
     }
 
+    /**
+     * Upserts a comment ({@code parentId} null) or a reply. Comments and replies share {@code legacy_id}, so a key
+     * already used by the other kind, or by a reply to another parent, is a skip: it never turns a comment into a
+     * reply, a reply into a comment, or a row into its own parent.
+     */
     private long comment(String legacyId, long postId, long userId, Long parentId, String body, OffsetDateTime at) {
-        return jdbc.queryForObject("""
+        List<Long> id = jdbc.queryForList("""
                 INSERT INTO post_comments (legacy_id, post_id, user_id, parent_comment_id, body, created_at)
                 VALUES (?, ?, ?, ?, ?, coalesce(CAST(? AS timestamptz), now()))
                 ON CONFLICT (legacy_id) DO UPDATE SET post_id = excluded.post_id, user_id = excluded.user_id,
-                    parent_comment_id = excluded.parent_comment_id, body = excluded.body
+                    body = excluded.body
+                WHERE post_comments.parent_comment_id IS NOT DISTINCT FROM excluded.parent_comment_id
                 RETURNING id""", Long.class, legacyId, postId, userId, parentId, body, at);
+        if (id.isEmpty()) {
+            throw new SkipRecord("key " + legacyId + " is already used by another "
+                    + (parentId == null ? "reply" : "comment or reply"));
+        }
+        return id.get(0);
     }
 
     private void commentLikes(JsonNode node, ImportReport report, Lookups ids) {
