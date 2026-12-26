@@ -189,4 +189,18 @@ class ScanQrViewModelTest {
         runCurrent()
         assertFalse(vm.state.value.isHandling)
     }
+
+    @Test
+    fun aTransientFailureIsLookedUpAgainOnTheNextScan() = runTest {
+        repo.userResult = RequestState.Error("timeout")
+        val vm = open()
+        vm.onEvent(ScanQrEvent.Code(QrRouter.userCode(12)))
+        runCurrent()
+        advanceTimeBy(ScanQrViewModel.RESUME_DELAY_MS + 1)
+        runCurrent()
+        // Only a 404 is remembered: a network or server error is tried again.
+        vm.onEvent(ScanQrEvent.Code(QrRouter.userCode(12)))
+        runCurrent()
+        assertEquals(listOf(12L, 12L), repo.userRequests)
+    }
 }

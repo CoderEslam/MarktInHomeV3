@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  * [ScanQrState.isHandling] at once (before anything is launched) and the rest are dropped: one
  * lookup, one screen. A code that opens nothing shows its message and scanning resumes after
  * [RESUME_DELAY_MS]; one that opens a screen stays handled (the screen is replaced). A user whose account is gone is
- * remembered: that code is ignored while it stays in view.
+ * remembered: that code is ignored for as long as this scanner stays open (a new scanner starts afresh).
  */
 class ScanQrViewModel(
     private val chatUseCase: ChatUseCase,
@@ -35,7 +35,7 @@ class ScanQrViewModel(
         }
     }
 
-    // The user whose account answered "gone": the same code, still in view, is not looked up again.
+    // The user whose account answered "gone": that code is not looked up again while this scanner stays open.
     private var goneUserId: Long? = null
 
     private fun handle(text: String) {

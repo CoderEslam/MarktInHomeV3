@@ -63,7 +63,7 @@ class GroupsViewModelTest {
     }
 
     @Test
-    fun onlyANewPostOrAGroupChangeReloadsTheList() = runTest {
+    fun editedPostDoesNotReloadTheList() = runTest {
         open()
         assertEquals(1, repo.groupsRequests.size)
 
