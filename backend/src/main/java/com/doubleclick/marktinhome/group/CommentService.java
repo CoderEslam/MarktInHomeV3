@@ -23,6 +23,8 @@ import java.util.Set;
 @Service("postCommentService")
 public class CommentService {
 
+    private static final String REPLY_MESSAGE = "You can only reply to a comment on this post.";
+
     private final PostCommentRepository comments;
     private final CommentLikeRepository likes;
     private final PostRepository posts;
@@ -62,15 +64,18 @@ public class CommentService {
         Post p = post(postId);
         Long parentId = req.parentCommentId();
         if (parentId != null) {
-            PostComment parent = comments.findById(parentId).orElse(null);
+            PostComment parent = comments.shareLockById(parentId).orElse(null);
             if (parent == null || parent.getParentCommentId() != null || parent.getPostId() != postId) {
-                throw ApiException.unprocessable("parentCommentId", "You can only reply to a comment on this post.");
+                throw ApiException.unprocessable("parentCommentId", REPLY_MESSAGE);
             }
         }
         PostComment c;
         try {
             c = comments.saveAndFlush(new PostComment(postId, me, parentId, req.body().trim(), Timestamps.now()));
         } catch (DataIntegrityViolationException e) {
+            if (parentId != null) {
+                throw ApiException.unprocessable("parentCommentId", REPLY_MESSAGE); // parent deleted meanwhile
+            }
             throw ApiException.notFound("Post not found."); // deleted between the check and the insert
         }
         return build(me, p, List.of(c), false).get(c.getId());

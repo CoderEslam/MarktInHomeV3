@@ -3,14 +3,23 @@ package com.doubleclick.marktinhome.group;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
+
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface PostCommentRepository extends JpaRepository<PostComment, Long> {
+
+    /** Loads the comment with a share lock (FOR SHARE) so it cannot be deleted before a reply to it commits. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select c from PostComment c where c.id = :id")
+    Optional<PostComment> shareLockById(@Param("id") long id);
 
     Page<PostComment> findByPostIdAndParentCommentIdIsNullOrderByCreatedAtAscIdAsc(Long postId, Pageable pageable);
 

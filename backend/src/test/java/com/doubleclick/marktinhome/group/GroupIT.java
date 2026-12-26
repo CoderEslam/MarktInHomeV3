@@ -171,7 +171,13 @@ class GroupIT extends ApiTestBase {
     void blankNameIs422() throws Exception {
         String a = register("a@x.com");
         create(a, body("  ", "d", null, null)).andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.data.errors.name").exists());
+                .andExpect(jsonPath("$.data.errors.name[0]").value("Enter a name of up to 100 characters."));
+        create(a, body("x".repeat(101), "d", null, null)).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.name[0]").value("Enter a name of up to 100 characters."));
+        create(a, body("n", "x".repeat(2001), null, null)).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.details[0]").value("Enter details of up to 2000 characters."));
+        create(a, body("n", "d", "x".repeat(1025), null)).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.imageUrl[0]").value("The link is too long."));
     }
 
     @Test

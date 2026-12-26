@@ -157,6 +157,10 @@ class PostCommentIT extends ApiTestBase {
                 .andExpect(jsonPath("$.message").value("You can't delete this comment."));
         mvc.perform(get("/api/v1/posts/" + pid + "/comments").with(auth(stranger)))
                 .andExpect(jsonPath("$.data[0].canDelete").value(false));
+        mvc.perform(get("/api/v1/posts/" + pid + "/comments").with(auth(author)))
+                .andExpect(jsonPath("$.data[0].canDelete").value(true));
+        mvc.perform(get("/api/v1/posts/" + pid + "/comments").with(auth(owner)))
+                .andExpect(jsonPath("$.data[0].canDelete").value(true));
         mvc.perform(delete("/api/v1/comments/" + c1).with(auth(writer))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
         long c2 = commentOk(writer, pid, "c2", null);
@@ -164,6 +168,37 @@ class PostCommentIT extends ApiTestBase {
         long c3 = commentOk(writer, pid, "c3", null);
         mvc.perform(delete("/api/v1/comments/" + c3).with(auth(owner))).andExpect(status().isOk());
         mvc.perform(delete("/api/v1/comments/" + c3).with(auth(owner))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void sameTimestampCommentsAndRepliesOrderById() throws Exception {
+        String a = register("a@x.com");
+        long pid = postIn(a, group(a));
+        long c1 = commentOk(a, pid, "c1", null);
+        long c2 = commentOk(a, pid, "c2", null);
+        long c3 = commentOk(a, pid, "c3", null);
+        long r1 = commentOk(a, pid, "r1", c1);
+        long r2 = commentOk(a, pid, "r2", c1);
+        long r3 = commentOk(a, pid, "r3", c1);
+        jdbc.update("update post_comments set created_at = '2026-01-01T00:00:00Z' where post_id = ?", pid);
+        mvc.perform(get("/api/v1/posts/" + pid + "/comments").with(auth(a)))
+                .andExpect(jsonPath("$.data[0].id").value(c1))
+                .andExpect(jsonPath("$.data[1].id").value(c2))
+                .andExpect(jsonPath("$.data[2].id").value(c3));
+        mvc.perform(get("/api/v1/comments/" + c1 + "/replies").with(auth(a)))
+                .andExpect(jsonPath("$.data[0].id").value(r1))
+                .andExpect(jsonPath("$.data[1].id").value(r2))
+                .andExpect(jsonPath("$.data[2].id").value(r3));
+    }
+
+    @Test
+    void replyToDeletedParentIs422OnParentCommentId() throws Exception {
+        String a = register("a@x.com");
+        long pid = postIn(a, group(a));
+        long top = commentOk(a, pid, "top", null);
+        jdbc.update("delete from post_comments where id = ?", top);
+        comment(a, pid, "late", top).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.parentCommentId[0]").value("You can only reply to a comment on this post."));
     }
 
     @Test
@@ -221,7 +256,8 @@ class PostCommentIT extends ApiTestBase {
         long pid = postIn(a, group(a));
         comment(a, pid, "   ", null).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.data.errors.body").exists());
-        comment(a, pid, "x".repeat(2001), null).andExpect(status().isUnprocessableContent());
+        comment(a, pid, "x".repeat(2001), null).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.body[0]").value("Write a comment of up to 2000 characters."));
     }
 
     @Test

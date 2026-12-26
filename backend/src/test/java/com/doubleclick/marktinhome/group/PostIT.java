@@ -150,7 +150,7 @@ class PostIT extends ApiTestBase {
         List<Map<String, String>> eleven = new ArrayList<>();
         for (int i = 0; i < 11; i++) eleven.add(item(uploaded("a@x.com", "image/png"), "IMAGE"));
         createPost(a, gid, req(null, eleven)).andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.data.errors.media").exists());
+                .andExpect(jsonPath("$.data.errors.media[0]").value("Add 1 to 10 photos, or a single video."));
     }
 
     @Test
@@ -451,7 +451,7 @@ class PostIT extends ApiTestBase {
         String a = register("a@x.com");
         long gid = group(a);
         createPost(a, gid, req("x".repeat(5001), List.of())).andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.data.errors.body").exists());
+                .andExpect(jsonPath("$.data.errors.body[0]").value("A post can be up to 5000 characters."));
         createPost(a, gid, req("x".repeat(5000), List.of())).andExpect(status().isOk());
     }
 
@@ -466,6 +466,8 @@ class PostIT extends ApiTestBase {
     void editChangesUpdatedAtAndKeepsCreatedAt() throws Exception {
         String a = register("a@x.com");
         long pid = postOk(a, group(a), "x");
+        jdbc.update("update posts set created_at = created_at - interval '1 minute', "
+                + "updated_at = updated_at - interval '1 minute' where id = ?", pid);
         String before = json.readTree(mvc.perform(get("/api/v1/posts/" + pid).with(auth(a))).andReturn()
                 .getResponse().getContentAsString()).get("data").toString();
         editPost(a, pid, req("y", List.of())).andExpect(status().isOk());
@@ -475,6 +477,7 @@ class PostIT extends ApiTestBase {
         var c = json.readTree(after);
         assertEquals(b.get("createdAt").asString(), c.get("createdAt").asString());
         assertEquals(true, c.get("updatedAt").asString().compareTo(b.get("updatedAt").asString()) > 0);
+        assertEquals(true, c.get("edited").asBoolean());
     }
 
     @Test

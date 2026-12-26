@@ -5,5 +5,6 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
-public record PostRequest(@Size(max = 5000) String body, @Valid @Size(max = 10) List<PostMediaDto> media) {
+public record PostRequest(@Size(max = 5000, message = "A post can be up to 5000 characters.") String body,
+                          @Valid List<PostMediaDto> media) {
 }
