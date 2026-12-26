@@ -35,9 +35,17 @@ class GroupsViewModel(
         screenModelScope.launch {
             pager.state.collect { paged -> onPage(paged) }
         }
-        // A group created or renamed elsewhere: the list shows it when the user comes back.
+        // A group created or renamed elsewhere, or a new post (the rows show post counts): the list
+        // shows it when the user comes back. An edited or deleted post changes nothing here.
         screenModelScope.launch {
-            GroupUpdates.changes.collect { load(debounced = false, keepVisibleItems = true) }
+            GroupUpdates.changes.collect { change ->
+                val shown = when (change) {
+                    is GroupUpdates.Change.Created, is GroupUpdates.Change.Edited -> true
+                    is GroupUpdates.Change.PostSaved -> change.isNew
+                    is GroupUpdates.Change.PostGone -> false
+                }
+                if (shown) load(debounced = false, keepVisibleItems = true)
+            }
         }
     }
 

@@ -39,10 +39,11 @@ class PostEditorViewModel(
 ) : BaseViewModel<PostEditorState, PostEditorEvent>(
     PostEditorState(
         body = editedPost?.body.orEmpty(),
-        // Media this app cannot show is left out: it could not be sent back either.
+        // Media this app cannot show is left out: it could not be sent back either (the editor says so).
         items = editedPost?.media.orEmpty().filter { it.type != PostMediaType.UNKNOWN }
             .mapIndexed { index, media -> EditorMedia.Remote(index.toLong() + 1, media.url, media.type) },
-        isEditing = editedPost != null
+        isEditing = editedPost != null,
+        droppedAttachments = editedPost?.media.orEmpty().count { it.type == PostMediaType.UNKNOWN }
     )
 ) {
 
@@ -51,13 +52,18 @@ class PostEditorViewModel(
     private var posting = false
     private var discarded = false
     private var nextId = currentState.items.size.toLong() + 1
+    // The files picked in this editor (still there), uploaded or not: "Uploading 2 of 3" counts them all.
+    private val pickedIds = mutableSetOf<Long>()
 
     override fun onEvent(event: PostEditorEvent) {
         when (event) {
             is PostEditorEvent.BodyChanged -> updateState { it.copy(body = event.text, fieldErrors = it.fieldErrors - "body") }
             is PostEditorEvent.AddPhotos -> addPhotos(event.photos)
             is PostEditorEvent.AddVideo -> addVideo(event.video.bytes, event.video.fileName, event.video.mimeType)
-            is PostEditorEvent.Remove -> if (!posting) updateState { it.copy(items = it.items.filterNot { item -> item.id == event.id }) }
+            is PostEditorEvent.Remove -> if (!posting) {
+                pickedIds -= event.id
+                updateState { it.copy(items = it.items.filterNot { item -> item.id == event.id }) }
+            }
             PostEditorEvent.Post -> post()
             PostEditorEvent.Discard -> discarded = true
             is PostEditorEvent.Message -> updateState { it.copy(message = event.message) }
@@ -77,6 +83,7 @@ class PostEditorViewModel(
         val fitting = accepted.take(now.photosLeft.coerceAtLeast(0))
         val message = problems.firstOrNull() ?: "post_too_many_photos".takeIf { fitting.size < accepted.size }
         val added = fitting.map { EditorMedia.Local(nextId++, it.bytes, it.fileName, it.mimeType, PostMediaType.IMAGE) }
+        pickedIds += added.map { it.id }
         updateState { it.copy(items = it.items + added, message = message ?: it.message) }
     }
 
@@ -92,6 +99,7 @@ class PostEditorViewModel(
             return
         }
         val video = EditorMedia.Local(nextId++, bytes, fileName, mimeType, PostMediaType.VIDEO)
+        pickedIds += video.id
         updateState { it.copy(items = listOf(video)) }
     }
 
@@ -113,14 +121,18 @@ class PostEditorViewModel(
         }
         posting = true
         discarded = false
-        val pending = currentState.items.filterIsInstance<EditorMedia.Local>()
-        updateState { it.copy(isPosting = true, uploaded = 0, toUpload = pending.size, message = "", fieldErrors = emptyMap()) }
+        val alreadyUploaded = currentState.items.count { it is EditorMedia.Remote && it.id in pickedIds }
+        updateState {
+            it.copy(isPosting = true, uploaded = alreadyUploaded, toUpload = pickedIds.size, message = "", fieldErrors = emptyMap())
+        }
         screenModelScope.launch {
             // Leaving the screen does not cancel a post the user asked for (Discard stops it before it is sent).
             withContext(NonCancellable) {
                 try {
-                    for (file in pending) {
+                    while (true) {
                         if (discarded) return@withContext
+                        // Read from the state each time: once a file is uploaded nothing holds its bytes any more.
+                        val file = currentState.items.firstNotNullOfOrNull { it as? EditorMedia.Local } ?: break
                         val url = uploadUseCase.uploadFile(file.bytes, file.fileName, file.mimeType) { message ->
                             updateState { it.copy(message = message) }
                         } ?: return@withContext
@@ -157,15 +169,17 @@ class PostEditorViewModel(
                     if (saved == null || saved.id == 0L) {
                         updateState { it.copy(message = GENERIC_ERROR_KEY) }
                     } else {
-                        GroupUpdates.postSaved(saved)
+                        GroupUpdates.postSaved(saved, isNew = editedPost == null)
                         updateState { it.copy(savedPostId = saved.id) }
                     }
                 }
-                is RequestState.Error -> updateState {
-                    if (response.code == StatusCode.NotFound) {
-                        it.copy(message = POST_GONE_KEY)
-                    } else {
-                        val display = response.toErrorDisplay(POST_FORM_FIELDS)
+                is RequestState.Error -> if (response.code == StatusCode.NotFound) {
+                    // The edited post was deleted meanwhile: the feed takes it away too.
+                    editedPost?.let { gone -> GroupUpdates.postGone(gone.id) }
+                    updateState { it.copy(message = POST_GONE_KEY) }
+                } else {
+                    val display = response.toErrorDisplay(POST_FORM_FIELDS)
+                    updateState {
                         it.copy(
                             message = display.message.takeIf { m -> m.isNotEmpty() }?.screenErrorKey().orEmpty(),
                             fieldErrors = display.fieldErrors

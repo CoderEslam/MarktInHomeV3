@@ -16,11 +16,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,10 +33,15 @@ class GroupViewModelTest {
     private val repo = FakeGroupRepo().apply { groupResult = RequestState.Success(ApiBaseResponse(data = group)) }
     private val models = TestScreenModels()
 
+    /** A screen left listening by an earlier test would make GroupUpdates drop events. */
+    @BeforeTest
+    fun noScreenIsStillListening() {
+        assertEquals(0, GroupUpdates.subscriptionCount.value, "a GroupUpdates subscriber leaked from an earlier test")
+    }
+
     @AfterTest
     fun tearDown() {
-        models.disposeAll()
-        Dispatchers.resetMain()
+        models.tearDown()
     }
 
     /** A non-immediate main dispatcher, like Voyager's `screenModelScope` on a device. */

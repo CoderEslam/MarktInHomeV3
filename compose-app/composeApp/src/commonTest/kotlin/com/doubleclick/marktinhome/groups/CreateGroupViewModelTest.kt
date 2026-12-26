@@ -11,6 +11,7 @@ import com.doubleclick.domain.usecase.UploadUseCase
 import com.doubleclick.marktinhome.TestScreenModels
 import com.doubleclick.marktinhome.core.image.PickedImage
 import com.doubleclick.marktinhome.profile.FakeUploadRepo
+import com.doubleclick.marktinhome.ui.user.screens.groups.GroupUpdates
 import com.doubleclick.marktinhome.ui.user.screens.groups.create.CreateGroupEvent
 import com.doubleclick.marktinhome.ui.user.screens.groups.create.CreateGroupViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -18,11 +19,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,10 +41,15 @@ class CreateGroupViewModelTest {
     private val photo = PickedImage(ByteArray(10), "photo.jpg", "image/jpeg")
     private val cover = PickedImage(ByteArray(20), "cover.jpg", "image/jpeg")
 
+    /** A screen left listening by an earlier test would make GroupUpdates drop events. */
+    @BeforeTest
+    fun noScreenIsStillListening() {
+        assertEquals(0, GroupUpdates.subscriptionCount.value, "a GroupUpdates subscriber leaked from an earlier test")
+    }
+
     @AfterTest
     fun tearDown() {
-        models.disposeAll()
-        Dispatchers.resetMain()
+        models.tearDown()
     }
 
     /** A non-immediate main dispatcher, like Voyager's `screenModelScope` on a device. */

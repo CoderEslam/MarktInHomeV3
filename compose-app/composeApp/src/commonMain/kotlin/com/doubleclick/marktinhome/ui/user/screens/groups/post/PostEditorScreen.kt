@@ -67,6 +67,7 @@ import com.doubleclick.marktinhome.generated.resources.post_keep_editing
 import com.doubleclick.marktinhome.generated.resources.post_posting
 import com.doubleclick.marktinhome.generated.resources.post_publish
 import com.doubleclick.marktinhome.generated.resources.post_remove_media
+import com.doubleclick.marktinhome.generated.resources.post_unknown_dropped
 import com.doubleclick.marktinhome.generated.resources.post_uploading
 import com.doubleclick.marktinhome.generated.resources.save
 import com.doubleclick.marktinhome.theme.AppIcons
@@ -75,6 +76,7 @@ import com.doubleclick.marktinhome.ui.components.AppTopBar
 import com.doubleclick.marktinhome.ui.components.MessageSnackbar
 import com.doubleclick.marktinhome.ui.components.PrimaryButton
 import com.doubleclick.marktinhome.ui.components.RemoteImage
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.parameter.parametersOf
 
@@ -148,6 +150,13 @@ class PostEditorScreen(
                         enabled = !state.isPosting,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)
                     )
+                    if (state.droppedAttachments > 0) {
+                        Text(
+                            pluralStringResource(Res.plurals.post_unknown_dropped, state.droppedAttachments, state.droppedAttachments),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceSm)) {
                         OutlinedButton(onClick = { photosPicker.launch() }, enabled = state.canAddPhotos) {
                             Icon(AppIcons.Photo, contentDescription = null, modifier = Modifier.size(18.dp))

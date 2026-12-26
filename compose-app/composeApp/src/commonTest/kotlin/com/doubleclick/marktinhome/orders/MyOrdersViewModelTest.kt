@@ -17,7 +17,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -34,8 +33,7 @@ class MyOrdersViewModelTest {
 
     @AfterTest
     fun tearDown() {
-        models.disposeAll()
-        Dispatchers.resetMain()
+        models.tearDown()
     }
 
     private fun TestScope.open(): MyOrdersViewModel {

@@ -6,6 +6,7 @@ import compose.icons.feathericons.ArrowLeft
 import compose.icons.feathericons.Camera
 import compose.icons.feathericons.Check
 import compose.icons.feathericons.ChevronRight
+import compose.icons.feathericons.ChevronUp
 import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Copy
 import compose.icons.feathericons.CornerUpLeft
@@ -90,5 +91,6 @@ internal object AppIcons {
     val Like get() = FeatherIcons.ThumbsUp
     val Comment get() = FeatherIcons.MessageSquare
     val More get() = FeatherIcons.MoreVertical
+    val MoreReactions get() = FeatherIcons.ChevronUp
     val NewPost get() = FeatherIcons.Edit2
 }

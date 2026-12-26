@@ -4,6 +4,7 @@ import com.doubleclick.domain.ApiBaseResponse
 import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.model.order.Order
 import com.doubleclick.domain.usecase.OrderUseCase
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -36,7 +37,8 @@ object OrderUpdates {
         data object Pushed : Change
     }
 
-    private val _changes = MutableSharedFlow<Change>(extraBufferCapacity = 8)
+    // A listener that falls behind loses the oldest change, never the newest: tryEmit always succeeds.
+    private val _changes = MutableSharedFlow<Change>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val changes: SharedFlow<Change> = _changes.asSharedFlow()
 
     fun decided(order: Order) {

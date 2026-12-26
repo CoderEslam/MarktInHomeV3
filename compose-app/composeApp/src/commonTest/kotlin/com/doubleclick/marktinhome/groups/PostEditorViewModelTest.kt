@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome.groups
 
 import com.doubleclick.domain.ApiBaseResponse
 import com.doubleclick.domain.RequestState
+import com.doubleclick.domain.ServerMessage
 import com.doubleclick.domain.StatusCode
 import com.doubleclick.domain.model.group.Post
 import com.doubleclick.domain.model.group.PostMedia
@@ -25,11 +26,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,10 +47,15 @@ class PostEditorViewModelTest {
     }
     private val models = TestScreenModels()
 
+    /** A screen left listening by an earlier test would make GroupUpdates drop events. */
+    @BeforeTest
+    fun noScreenIsStillListening() {
+        assertEquals(0, GroupUpdates.subscriptionCount.value, "a GroupUpdates subscriber leaked from an earlier test")
+    }
+
     @AfterTest
     fun tearDown() {
-        models.disposeAll()
-        Dispatchers.resetMain()
+        models.tearDown()
     }
 
     private fun photo(name: String) = PickedImage(ByteArray(10), name, "image/jpeg")
@@ -224,7 +230,7 @@ class PostEditorViewModelTest {
             repo.createPostRequests.single().second
         )
         // The saved post still reaches the feed.
-        assertEquals(listOf<GroupUpdates.Change>(GroupUpdates.Change.PostSaved(saved)), handedBack)
+        assertEquals(listOf<GroupUpdates.Change>(GroupUpdates.Change.PostSaved(saved, isNew = true)), handedBack)
     }
 
     @Test
@@ -242,5 +248,67 @@ class PostEditorViewModelTest {
         runCurrent()
         assertTrue(repo.createPostRequests.isEmpty())
         assertNull(vm.state.value.savedPostId)
+    }
+
+    @Test
+    fun resumedUploadCountsOutOfAllPickedFiles() = runTest {
+        uploads.resultFor = { name ->
+            if (name == "p2.jpg" && uploads.uploads.size == 2) RequestState.Error("boom", StatusCode.InternalServerError)
+            else RequestState.Success(ApiBaseResponse(data = Upload(id = 1, url = "/files/$name")))
+        }
+        val vm = open()
+        vm.onEvent(PostEditorEvent.AddPhotos(listOf(photo("p1.jpg"), photo("p2.jpg"), photo("p3.jpg"))))
+        vm.onEvent(PostEditorEvent.Post)
+        runCurrent()
+        assertEquals(1, vm.state.value.uploaded)
+
+        // The retry goes on from the 2nd of 3 ("Uploading 2 of 3"), not "1 of 2".
+        uploads.gate = CompletableDeferred()
+        vm.onEvent(PostEditorEvent.Post)
+        runCurrent()
+        assertTrue(vm.state.value.isUploading)
+        assertEquals(1, vm.state.value.uploaded)
+        assertEquals(3, vm.state.value.toUpload)
+
+        uploads.gate!!.complete(Unit)
+        runCurrent()
+        assertEquals(3, vm.state.value.uploaded)
+        assertEquals(50L, vm.state.value.savedPostId)
+    }
+
+    @Test
+    fun editingWarnsThatUnknownMediaIsDropped() = runTest {
+        repo.postResult = RequestState.Success(ApiBaseResponse(data = Post(id = 9, groupId = 5, body = "Hello")))
+        val post = Post(
+            id = 9,
+            groupId = 5,
+            body = "Hello",
+            media = listOf(PostMedia("/files/a.jpg", PostMediaType.IMAGE), PostMedia("/files/x.bin", PostMediaType.UNKNOWN))
+        )
+        val vm = open(post)
+        assertEquals(1, vm.state.value.droppedAttachments)
+        assertEquals(listOf("/files/a.jpg"), vm.state.value.items.map { (it as EditorMedia.Remote).url })
+
+        vm.onEvent(PostEditorEvent.Post)
+        runCurrent()
+        // Never sent back: the backend would refuse the type.
+        assertEquals(listOf(PostMedia("/files/a.jpg", PostMediaType.IMAGE)), repo.updatePostRequests.single().second.media)
+
+        // A new post has nothing to drop.
+        models.disposeAll()
+        assertEquals(0, open().state.value.droppedAttachments)
+    }
+
+    @Test
+    fun editingADeletedPostTakesItOffTheFeed() = runTest {
+        repo.postResult = RequestState.Error(ServerMessage.wrap("Post not found."), StatusCode.NotFound)
+        val handedBack = mutableListOf<GroupUpdates.Change>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { GroupUpdates.changes.collect { handedBack += it } }
+        val vm = open(Post(id = 9, groupId = 5, body = "Hello"))
+        vm.onEvent(PostEditorEvent.Post)
+        runCurrent()
+        assertEquals("post_gone", vm.state.value.message)
+        assertNull(vm.state.value.savedPostId)
+        assertEquals(listOf<GroupUpdates.Change>(GroupUpdates.Change.PostGone(9)), handedBack)
     }
 }

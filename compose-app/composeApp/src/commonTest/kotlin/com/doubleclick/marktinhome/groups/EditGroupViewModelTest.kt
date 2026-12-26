@@ -17,17 +17,15 @@ import com.doubleclick.marktinhome.ui.user.screens.groups.group.edit.EditGroupVi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,10 +42,15 @@ class EditGroupViewModelTest {
     private val uploads = FakeUploadRepo()
     private val models = TestScreenModels()
 
+    /** A screen left listening by an earlier test would make GroupUpdates drop events. */
+    @BeforeTest
+    fun noScreenIsStillListening() {
+        assertEquals(0, GroupUpdates.subscriptionCount.value, "a GroupUpdates subscriber leaked from an earlier test")
+    }
+
     @AfterTest
     fun tearDown() {
-        models.disposeAll()
-        Dispatchers.resetMain()
+        models.tearDown()
     }
 
     /** A non-immediate main dispatcher, like Voyager's `screenModelScope` on a device. */
@@ -75,7 +78,9 @@ class EditGroupViewModelTest {
     @Test
     fun saveSendsUnchangedUrlsBack() = runTest {
         val vm = open()
-        val edited = async(UnconfinedTestDispatcher(testScheduler)) { GroupUpdates.changes.first() }
+        // Collected as they come (not awaited): a lost event fails the assertion at once.
+        val edited = mutableListOf<GroupUpdates.Change>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { GroupUpdates.changes.collect { edited += it } }
         repo.groupResult = RequestState.Success(ApiBaseResponse(data = group.copy(name = "Cairo Traders")))
         vm.onEvent(EditGroupEvent.NameChanged("Cairo Traders"))
         vm.onEvent(EditGroupEvent.Save)
@@ -88,7 +93,7 @@ class EditGroupViewModelTest {
         assertTrue(uploads.uploads.isEmpty())
         assertTrue(vm.state.value.saved)
         // The group page follows the saved group.
-        assertEquals(GroupUpdates.Change.Edited(group.copy(name = "Cairo Traders")), edited.await())
+        assertEquals(listOf<GroupUpdates.Change>(GroupUpdates.Change.Edited(group.copy(name = "Cairo Traders"))), edited)
     }
 
     @Test

@@ -52,6 +52,8 @@ class GroupViewModel(
                     is GroupUpdates.Change.Edited ->
                         if (change.group.id == currentState.group?.id) onEvent(GroupEvent.GroupEdited(change.group))
                     is GroupUpdates.Change.PostSaved -> onEvent(GroupEvent.PostSaved(change.post))
+                    // Deleted meanwhile (the editor's save got a 404): its row goes too.
+                    is GroupUpdates.Change.PostGone -> pager.mutate { rows -> rows.filterNot { it.id == change.postId } }
                     is GroupUpdates.Change.Created -> Unit
                 }
             }

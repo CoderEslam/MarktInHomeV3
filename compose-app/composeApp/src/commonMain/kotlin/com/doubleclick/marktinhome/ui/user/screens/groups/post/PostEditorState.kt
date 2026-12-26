@@ -31,7 +31,7 @@ data class PostEditorState(
     val items: List<EditorMedia> = emptyList(),
     /** The uploads and the request are running: further taps are ignored. */
     val isPosting: Boolean = false,
-    /** Files of this run uploaded so far, of [toUpload]: "Uploading 2 of 3". */
+    /** Picked files uploaded so far, of [toUpload] (every file picked here): "Uploading 2 of 3". */
     val uploaded: Int = 0,
     val toUpload: Int = 0,
     /** Resource key or ServerMessage text, shown with `getErrorMessage(isError = true)`. */
@@ -43,7 +43,9 @@ data class PostEditorState(
     /** The create or update request is out: leaving now still saves the post, so Back asks nothing. */
     val requestSent: Boolean = false,
     /** Saved and handed back to the feed: the editor closes. */
-    val savedPostId: Long? = null
+    val savedPostId: Long? = null,
+    /** Attachments of the edited post this app can't show: saving drops them, and the editor says so. */
+    val droppedAttachments: Int = 0
 ) {
     private val photoCount: Int get() = items.count { it.type == PostMediaType.IMAGE }
     private val hasVideo: Boolean get() = items.any { it.type == PostMediaType.VIDEO }

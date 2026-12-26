@@ -3,6 +3,11 @@ package com.doubleclick.marktinhome
 import cafe.adriel.voyager.core.annotation.InternalVoyagerApi
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.ScreenModelStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlin.random.Random
 
 /**
@@ -23,5 +28,18 @@ class TestScreenModels {
     fun disposeAll() {
         holders.forEach { ScreenModelStore.onDisposeNavigator(it) }
         holders.clear()
+    }
+
+    /**
+     * The end of a test (`@AfterTest`): disposes every model, then resets Main. After `runTest` has
+     * returned nobody runs the test's dispatcher any more, so the models' cancellation would never
+     * reach their collectors: a collector of a global flow (GroupUpdates, OrderUpdates) would stay
+     * subscribed for the rest of the run. An unconfined Main runs that cancellation in place.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun tearDown() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        disposeAll()
+        Dispatchers.resetMain()
     }
 }

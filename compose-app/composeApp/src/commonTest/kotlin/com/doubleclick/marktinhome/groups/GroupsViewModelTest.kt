@@ -3,9 +3,12 @@ package com.doubleclick.marktinhome.groups
 import com.doubleclick.domain.ApiPagedResponse
 import com.doubleclick.domain.PageMeta
 import com.doubleclick.domain.RequestState
+import com.doubleclick.domain.model.group.Group
 import com.doubleclick.domain.model.group.GroupSummary
+import com.doubleclick.domain.model.group.Post
 import com.doubleclick.domain.usecase.GroupUseCase
 import com.doubleclick.marktinhome.TestScreenModels
+import com.doubleclick.marktinhome.ui.user.screens.groups.GroupUpdates
 import com.doubleclick.marktinhome.ui.user.screens.groups.list.GroupsEvent
 import com.doubleclick.marktinhome.ui.user.screens.groups.list.GroupsState
 import com.doubleclick.marktinhome.ui.user.screens.groups.list.GroupsViewModel
@@ -16,11 +19,11 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -39,10 +42,15 @@ class GroupsViewModelTest {
     }
     private val models = TestScreenModels()
 
+    /** A screen left listening by an earlier test would make GroupUpdates drop events. */
+    @BeforeTest
+    fun noScreenIsStillListening() {
+        assertEquals(0, GroupUpdates.subscriptionCount.value, "a GroupUpdates subscriber leaked from an earlier test")
+    }
+
     @AfterTest
     fun tearDown() {
-        models.disposeAll()
-        Dispatchers.resetMain()
+        models.tearDown()
     }
 
     /** A non-immediate main dispatcher, like Voyager's `screenModelScope` on a device. */
@@ -52,6 +60,26 @@ class GroupsViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         runCurrent()
         return vm
+    }
+
+    @Test
+    fun onlyANewPostOrAGroupChangeReloadsTheList() = runTest {
+        open()
+        assertEquals(1, repo.groupsRequests.size)
+
+        // An edited or deleted post changes no row here (the rows show post counts only).
+        GroupUpdates.postSaved(Post(id = 9, groupId = 1), isNew = false)
+        GroupUpdates.postGone(9)
+        runCurrent()
+        assertEquals(1, repo.groupsRequests.size)
+
+        GroupUpdates.postSaved(Post(id = 10, groupId = 1), isNew = true)
+        runCurrent()
+        assertEquals(2, repo.groupsRequests.size)
+
+        GroupUpdates.edited(Group(id = 1, name = "Renamed"))
+        runCurrent()
+        assertEquals(3, repo.groupsRequests.size)
     }
 
     @Test

@@ -388,5 +388,12 @@
     <string name="post_discard">Discard</string>
     <string name="post_keep_editing">Keep editing</string>
     <string name="post_comments_soon">Comments are coming soon.</string>
+    <plurals name="post_unknown_dropped">
+        <item quantity="one">%1$d attachment can't be kept if you edit this post.</item>
+        <item quantity="other">%1$d attachments can't be kept if you edit this post.</item>
+    </plurals>
+    <string name="post_more_reactions">More reactions</string>
+    <string name="reaction_state_none">No reaction</string>
+    <string name="reaction_state">Your reaction: %1$s</string>
     <string name="video_pick_unavailable">Choosing a video is not available on this device.</string>
 </resources>

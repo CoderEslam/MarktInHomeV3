@@ -22,11 +22,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,10 +44,15 @@ class GroupFeedTest {
     }
     private val models = TestScreenModels()
 
+    /** A screen left listening by an earlier test would make GroupUpdates drop events. */
+    @BeforeTest
+    fun noScreenIsStillListening() {
+        assertEquals(0, GroupUpdates.subscriptionCount.value, "a GroupUpdates subscriber leaked from an earlier test")
+    }
+
     @AfterTest
     fun tearDown() {
-        models.disposeAll()
-        Dispatchers.resetMain()
+        models.tearDown()
     }
 
     private fun post(id: Long, reactionCount: Int = 0, myReaction: Reaction? = null, body: String = "Post $id") =
@@ -186,7 +191,7 @@ class GroupFeedTest {
         assertEquals(21, vm.state.value.posts.size)
 
         // Saved again (the editor's update reaching the page twice): still once.
-        GroupUpdates.postSaved(post(41, body = "Again"))
+        GroupUpdates.postSaved(post(41, body = "Again"), isNew = false)
         runCurrent()
         assertEquals(1, vm.state.value.posts.count { it.id == 41L })
 
@@ -210,5 +215,13 @@ class GroupFeedTest {
         vm.onEvent(GroupEvent.PostSaved(post(77).copy(groupId = 6)))
         runCurrent()
         assertNull(vm.post(77))
+    }
+
+    @Test
+    fun aPostDeletedWhileBeingEditedLeavesTheFeed() = runTest {
+        val vm = open()
+        GroupUpdates.postGone(2)
+        runCurrent()
+        assertEquals(listOf(1L), vm.state.value.posts.map { it.id })
     }
 }
