@@ -63,6 +63,18 @@ import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.Conversati
 import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersViewModel
 import com.doubleclick.marktinhome.ui.user.screens.chat.stories.StoriesRowViewModel
 import com.doubleclick.marktinhome.ui.user.screens.chat.stories.viewer.StoryViewerViewModel
+import com.doubleclick.data.remote.SellerApiService
+import com.doubleclick.data.remote.AdminCatalogApiService
+import com.doubleclick.data.remote.DashboardApiService
+import com.doubleclick.data.repo.SellerRepoImpl
+import com.doubleclick.data.repo.AdminCatalogRepoImpl
+import com.doubleclick.data.repo.DashboardRepoImpl
+import com.doubleclick.domain.repo.SellerRepo
+import com.doubleclick.domain.repo.AdminCatalogRepo
+import com.doubleclick.domain.repo.DashboardRepo
+import com.doubleclick.domain.usecase.SellerUseCase
+import com.doubleclick.domain.usecase.AdminCatalogUseCase
+import com.doubleclick.domain.usecase.DashboardUseCase
 import com.doubleclick.data.remote.GroupApiService
 import com.doubleclick.data.repo.GroupRepoImpl
 import com.doubleclick.domain.repo.GroupRepo
@@ -155,6 +167,15 @@ val appModule = module {
     // The group id, then the post being edited (null for a new one).
     factory { params -> PostEditorViewModel(get(), get(), params.get(), params.getOrNull()) }
     factory { params -> PostViewModel(get(), params.get()) }
+    single { SellerApiService(get()) }
+    single<SellerRepo> { SellerRepoImpl(get()) }
+    single { SellerUseCase(get()) }
+    single { AdminCatalogApiService(get()) }
+    single<AdminCatalogRepo> { AdminCatalogRepoImpl(get()) }
+    single { AdminCatalogUseCase(get()) }
+    single { DashboardApiService(get()) }
+    single<DashboardRepo> { DashboardRepoImpl(get()) }
+    single { DashboardUseCase(get()) }
     // Per feature, in this order (see ResturantKMP):
     // single { XApiService(get()) }
     // single<XRepo> { XRepoImpl(get()) }

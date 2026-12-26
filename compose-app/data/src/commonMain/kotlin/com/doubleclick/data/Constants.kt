@@ -50,6 +50,15 @@ object Constants {
     const val POSTS = "posts"
     const val COMMENTS = "comments"
 
+    const val MY_PRODUCTS = "products/mine"
+    const val TRADEMARKS = "trademarks"
+    const val ADS = "ads"
+    const val ADMIN_CATEGORIES = "admin/categories"
+    const val ADMIN_CHILD_CATEGORIES = "admin/child-categories"
+    const val ADMIN_TRADEMARKS = "admin/trademarks"
+    const val ADMIN_ADS = "admin/ads"
+    const val DASHBOARD = "dashboard"
+
     /** The live chat socket: [HOST] with http -> ws (https -> wss), plus "ws". */
     val SOCKET_URL = HOST.replaceFirst("http", "ws") + "ws"
 }

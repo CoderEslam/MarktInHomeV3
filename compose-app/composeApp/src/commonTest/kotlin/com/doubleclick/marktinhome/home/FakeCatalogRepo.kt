@@ -3,6 +3,7 @@ package com.doubleclick.marktinhome.home
 import com.doubleclick.domain.ApiBaseResponse
 import com.doubleclick.domain.ApiPagedResponse
 import com.doubleclick.domain.RequestState
+import com.doubleclick.domain.model.catalog.Ad
 import com.doubleclick.domain.model.catalog.Comment
 import com.doubleclick.domain.model.catalog.Home
 import com.doubleclick.domain.model.catalog.ParentCategory
@@ -10,6 +11,7 @@ import com.doubleclick.domain.model.catalog.ProductDetail
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSummary
 import com.doubleclick.domain.model.catalog.Rating
+import com.doubleclick.domain.model.catalog.Trademark
 import com.doubleclick.domain.repo.CatalogRepo
 import kotlinx.coroutines.CompletableDeferred
 
@@ -35,6 +37,20 @@ class FakeCatalogRepo : CatalogRepo {
         categoriesCalls++
         response(RequestState.Loading)
         response(categoriesResult)
+    }
+
+    var trademarksResult: RequestState<ApiBaseResponse<List<Trademark>>> =
+        RequestState.Success(ApiBaseResponse(data = Home.Sample.trademarks))
+    var adsResult: RequestState<ApiBaseResponse<List<Ad>>> = RequestState.Success(ApiBaseResponse(data = Home.Sample.ads))
+
+    override suspend fun getTrademarks(response: (RequestState<ApiBaseResponse<List<Trademark>>>) -> Unit) {
+        response(RequestState.Loading)
+        response(trademarksResult)
+    }
+
+    override suspend fun getAds(response: (RequestState<ApiBaseResponse<List<Ad>>>) -> Unit) {
+        response(RequestState.Loading)
+        response(adsResult)
     }
 
     /** Every getProducts call, in order. */

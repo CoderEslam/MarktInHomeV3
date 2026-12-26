@@ -16,3 +16,6 @@ data class User(
     val imageUrl: String? = null,
     val role: String = "USER"
 )
+
+/** Admin screens show only for admins; the server is still the authority. */
+val User.isAdmin: Boolean get() = role == "ADMIN"

@@ -7,6 +7,7 @@ import com.doubleclick.data.postApiResponseSync
 import com.doubleclick.domain.ApiBaseResponse
 import com.doubleclick.domain.ApiPagedResponse
 import com.doubleclick.domain.RequestState
+import com.doubleclick.domain.model.catalog.Ad
 import com.doubleclick.domain.model.catalog.Comment
 import com.doubleclick.domain.model.catalog.CommentRequest
 import com.doubleclick.domain.model.catalog.Home
@@ -16,6 +17,7 @@ import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSummary
 import com.doubleclick.domain.model.catalog.RateRequest
 import com.doubleclick.domain.model.catalog.Rating
+import com.doubleclick.domain.model.catalog.Trademark
 import io.ktor.client.HttpClient
 import io.ktor.client.request.parameter
 
@@ -31,6 +33,16 @@ class CatalogApiService(private val client: HttpClient) {
     suspend fun getCategories(response: (RequestState<ApiBaseResponse<List<ParentCategory>>>) -> Unit) {
         response(RequestState.Loading)
         response(client.getApiResponseSync<ApiBaseResponse<List<ParentCategory>>>(Constants.CATEGORIES))
+    }
+
+    suspend fun getTrademarks(response: (RequestState<ApiBaseResponse<List<Trademark>>>) -> Unit) {
+        response(RequestState.Loading)
+        response(client.getApiResponseSync<ApiBaseResponse<List<Trademark>>>(Constants.TRADEMARKS))
+    }
+
+    suspend fun getAds(response: (RequestState<ApiBaseResponse<List<Ad>>>) -> Unit) {
+        response(RequestState.Loading)
+        response(client.getApiResponseSync<ApiBaseResponse<List<Ad>>>(Constants.ADS))
     }
 
     suspend fun getProducts(

@@ -3,6 +3,7 @@ package com.doubleclick.domain.repo
 import com.doubleclick.domain.ApiBaseResponse
 import com.doubleclick.domain.ApiPagedResponse
 import com.doubleclick.domain.RequestState
+import com.doubleclick.domain.model.catalog.Ad
 import com.doubleclick.domain.model.catalog.Comment
 import com.doubleclick.domain.model.catalog.Home
 import com.doubleclick.domain.model.catalog.ParentCategory
@@ -10,11 +11,16 @@ import com.doubleclick.domain.model.catalog.ProductDetail
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSummary
 import com.doubleclick.domain.model.catalog.Rating
+import com.doubleclick.domain.model.catalog.Trademark
 
 interface CatalogRepo {
     suspend fun getHome(response: (RequestState<ApiBaseResponse<Home>>) -> Unit)
 
     suspend fun getCategories(response: (RequestState<ApiBaseResponse<List<ParentCategory>>>) -> Unit)
+
+    suspend fun getTrademarks(response: (RequestState<ApiBaseResponse<List<Trademark>>>) -> Unit)
+
+    suspend fun getAds(response: (RequestState<ApiBaseResponse<List<Ad>>>) -> Unit)
 
     suspend fun getProducts(query: ProductQuery, page: Int, response: (RequestState<ApiPagedResponse<ProductSummary>>) -> Unit)
 
