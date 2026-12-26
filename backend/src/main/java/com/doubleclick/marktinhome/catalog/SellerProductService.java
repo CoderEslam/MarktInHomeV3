@@ -76,7 +76,7 @@ public class SellerProductService {
         p.setUpdatedAt(Timestamps.now());
         p = products.saveAndFlush(p);
         saveLists(id, req);
-        return productService.buildDetail(p, null, false);
+        return productService.buildDetail(p, null, favorites.existsByUserIdAndProductId(me, id));
     }
 
     @Transactional

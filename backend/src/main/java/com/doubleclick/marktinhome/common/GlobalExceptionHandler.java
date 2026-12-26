@@ -42,12 +42,33 @@ public class GlobalExceptionHandler {
         return unprocessable("The given data was invalid", Map.of("errors", errors));
     }
 
-    /** A constraint tripped by a concurrent change (for example a product added to a category being deleted). */
+    /**
+     * A foreign-key (23001/23503) or unique (23505) violation tripped by a concurrent change (for example a product
+     * added to a category being deleted) is a 409. Any other integrity failure (overflow, value too long, ...)
+     * is permanent and falls through to the generic 500.
+     */
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
-    ResponseEntity<ApiResponse<Object>> handleIntegrity(org.springframework.dao.DataIntegrityViolationException e) {
-        log.warn("Constraint violation", e);
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(ApiResponse.error("That conflicts with a recent change. Please try again.", null));
+    ResponseEntity<ApiResponse<Object>> handleIntegrity(org.springframework.dao.DataIntegrityViolationException e)
+            throws Exception {
+        if (isConflict(e)) {
+            log.warn("Constraint violation", e);
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.error("That conflicts with a recent change. Please try again.", null));
+        }
+        return handleOther(e);
+    }
+
+    /** True when the most specific cause is an SQLException with SQLState 23001 (restrict), 23503 (FK) or 23505 (unique). */
+    public static boolean isConflict(Throwable e) {
+        Throwable cause = org.springframework.core.NestedExceptionUtils.getMostSpecificCause(e);
+        if (cause instanceof java.sql.SQLException sql) {
+            // 23001 is what ON DELETE RESTRICT raises (NO ACTION raises 23503).
+            return switch (String.valueOf(sql.getSQLState())) {
+                case "23001", "23503", "23505" -> true;
+                default -> false;
+            };
+        }
+        return false;
     }
 
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})

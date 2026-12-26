@@ -26,6 +26,8 @@ class AdminCatalogIT extends ApiTestBase {
     @Autowired UserRepository users;
     @Autowired UploadRepository uploads;
     @Autowired ProductRepository products;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
 
     private int counter;
 
@@ -143,6 +145,58 @@ class AdminCatalogIT extends ApiTestBase {
         data.child(lone, "B");
         send(delete("/api/v1/admin/categories/" + lone.getId()), admin, null).andExpect(status().isOk());
         assertEquals(1, categories().size());
+    }
+
+    @Test
+    void productInsertRacingChildDeleteEndsAs409WithReadableMessage() throws Exception {
+        String admin = register("boss@x.com");
+        ChildCategory child = data.child(data.parent("P", 1), "Racy");
+        long sellerId = data.user("s@x.com").getId();
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            java.util.concurrent.Future<org.springframework.test.web.servlet.MvcResult> del = tx.execute(status -> {
+                // A product insert still uncommitted: it holds KEY SHARE on the sub-category row.
+                jdbc.update("insert into products (seller_id, child_category_id, name, price, last_price, condition) "
+                        + "values (?, ?, 'Racer', 1, 1, 'NEW')", sellerId, child.getId());
+                java.util.concurrent.Future<org.springframework.test.web.servlet.MvcResult> f = pool.submit(() ->
+                        mvc.perform(delete("/api/v1/admin/child-categories/" + child.getId()).with(auth(admin)))
+                                .andReturn());
+                // The delete's count does not see our row; its DELETE statement then waits on our lock.
+                org.awaitility.Awaitility.await().atMost(10, java.util.concurrent.TimeUnit.SECONDS).until(() ->
+                        jdbc.queryForObject("select count(*) from pg_stat_activity where wait_event_type = 'Lock' "
+                                + "and query ilike 'delete from child_categories%'", Integer.class) > 0);
+                return f;
+            });
+            org.springframework.test.web.servlet.MvcResult res = del.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(409, res.getResponse().getStatus(), res.getResponse().getContentAsString());
+            assertTrue(res.getResponse().getContentAsString().contains("Move or delete this category's products first."),
+                    res.getResponse().getContentAsString());
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    @Test
+    void validationMessagesAreReadable() throws Exception {
+        String admin = register("boss@x.com");
+        String longName = "x".repeat(101);
+        send(post("/api/v1/admin/categories"), admin, Map.of("name", " ", "sortOrder", 10000))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.name[0]").value("Enter a name."))
+                .andExpect(jsonPath("$.data.errors.sortOrder[0]").value("Choose a sort order from 0 to 9999."));
+        send(post("/api/v1/admin/categories"), admin, Map.of("name", longName))
+                .andExpect(jsonPath("$.data.errors.name[0]").value("Enter a name of up to 100 characters."))
+                .andExpect(jsonPath("$.data.errors.sortOrder[0]").value("Choose a sort order from 0 to 9999."));
+        send(post("/api/v1/admin/child-categories"), admin, Map.of("name", " "))
+                .andExpect(jsonPath("$.data.errors.parentId[0]").value("Choose a parent category."))
+                .andExpect(jsonPath("$.data.errors.name[0]").value("Enter a name."));
+        send(post("/api/v1/admin/trademarks"), admin, Map.of("name", longName))
+                .andExpect(jsonPath("$.data.errors.name[0]").value("Enter a name of up to 100 characters."));
+        send(post("/api/v1/admin/ads"), admin, Map.of("text", "t".repeat(501)))
+                .andExpect(jsonPath("$.data.errors.text[0]").value("Write up to 500 characters."))
+                .andExpect(jsonPath("$.data.errors.imageUrl[0]").value("Add an image."));
+        send(post("/api/v1/admin/ads"), admin, Map.of("imageUrl", "u".repeat(1025)))
+                .andExpect(jsonPath("$.data.errors.imageUrl[0]").value("The image link is too long."));
     }
 
     @Test

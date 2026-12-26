@@ -117,6 +117,48 @@ class OrderIT extends ApiTestBase {
     }
 
     @Test
+    void oversizedOrderTotalIs422AndChangesNothing() throws Exception {
+        sellerToken("a@x.com");
+        String buyer = register("buyer@x.com");
+        Product p = product("a@x.com", "Gold", "9000000000.00");
+        addToCart(buyer, p, 2);
+        checkout(buyer, CHECKOUT)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.cart[0]")
+                        .value("This order is too large. Lower the quantities and try again."));
+        assertEquals(0, jdbc.queryForObject("select count(*) from orders", Integer.class));
+        mvc.perform(get("/api/v1/cart").with(auth(buyer)))
+                .andExpect(jsonPath("$.data.items.length()").value(1));
+    }
+
+    @Test
+    void staleVariantAtCheckoutIs422AndCartLineStaysListed() throws Exception {
+        sellerToken("a@x.com");
+        String buyer = register("buyer@x.com");
+        Product p = product("a@x.com", "Shirt", "10.00");
+        data.colorAndSize(p, "Red", "#f00", "M");
+        mvc.perform(post("/api/v1/cart").with(auth(buyer)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productId\":" + p.getId() + ",\"quantity\":1,\"color\":\"Red\",\"size\":\"M\"}"))
+                .andExpect(status().isOk());
+        jdbc.update("delete from product_sizes where product_id = ?", p.getId());
+        jdbc.update("insert into product_sizes (product_id, label, position) values (?, 'L', 0)", p.getId());
+        checkout(buyer, CHECKOUT)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.cart[0]").value("Shirt is no longer available in that colour or size. "
+                        + "Remove it from your cart and add it again."));
+        assertEquals(0, jdbc.queryForObject("select count(*) from orders", Integer.class));
+        mvc.perform(get("/api/v1/cart").with(auth(buyer)))
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].size").value("M"));
+        // A stale colour is refused the same way.
+        jdbc.update("delete from product_colors where product_id = ?", p.getId());
+        jdbc.update("insert into product_sizes (product_id, label, position) values (?, 'M', 1)", p.getId());
+        jdbc.update("insert into product_colors (product_id, name, hex, position) values (?, 'Blue', '#00f', 0)", p.getId());
+        checkout(buyer, CHECKOUT).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.cart").exists());
+    }
+
+    @Test
     void emptyCartIs422() throws Exception {
         String buyer = register("buyer@x.com");
         checkout(buyer, CHECKOUT)

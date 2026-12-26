@@ -40,9 +40,13 @@ public class MediaRules {
         if (urls == null || urls.isEmpty() || urls.size() > 10) {
             throw ApiException.unprocessable("images", "Add 1 to 10 photos.");
         }
+        java.util.Set<String> seen = new java.util.HashSet<>();
         for (String url : urls) {
             if (url == null || url.isBlank()) {
                 throw ApiException.unprocessable("images", MESSAGE);
+            }
+            if (!seen.add(url)) {
+                throw ApiException.unprocessable("images", "Each photo can only be added once.");
             }
             requireOwnImage(url, userId, "images", existing.contains(url) ? url : null);
         }

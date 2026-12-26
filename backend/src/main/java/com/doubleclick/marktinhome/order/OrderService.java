@@ -3,7 +3,9 @@ package com.doubleclick.marktinhome.order;
 import com.doubleclick.marktinhome.cart.CartItem;
 import com.doubleclick.marktinhome.cart.CartItemRepository;
 import com.doubleclick.marktinhome.catalog.Product;
+import com.doubleclick.marktinhome.catalog.ProductColorRepository;
 import com.doubleclick.marktinhome.catalog.ProductRepository;
+import com.doubleclick.marktinhome.catalog.ProductSizeRepository;
 import com.doubleclick.marktinhome.catalog.ProductService;
 import com.doubleclick.marktinhome.catalog.dto.ProductSummaryDto;
 import com.doubleclick.marktinhome.catalog.dto.UserRef;
@@ -30,6 +32,10 @@ import java.util.stream.Collectors;
 @Service
 public class OrderService {
 
+    private static final BigDecimal MAX_TOTAL = new BigDecimal("9999999999.99");
+
+    private final ProductColorRepository colors;
+    private final ProductSizeRepository sizes;
     private final OrderRepository orders;
     private final OrderItemRepository orderItems;
     private final CartItemRepository cartItems;
@@ -40,7 +46,10 @@ public class OrderService {
 
     public OrderService(OrderRepository orders, OrderItemRepository orderItems, CartItemRepository cartItems,
                         ProductRepository products, ProductService productService, UserRepository users,
-                        ApplicationEventPublisher events) {
+                        ApplicationEventPublisher events,
+                        ProductColorRepository colors, ProductSizeRepository sizes) {
+        this.colors = colors;
+        this.sizes = sizes;
         this.orders = orders;
         this.orderItems = orderItems;
         this.cartItems = cartItems;
@@ -85,6 +94,8 @@ public class OrderService {
             bySeller.computeIfAbsent(seller, k -> new ArrayList<>()).add(l);
         }
 
+        requireVariantsStillOffered(lines, byId);
+
         List<Order> placed = new ArrayList<>();
         List<OrderItem> allItems = new ArrayList<>();
         for (Map.Entry<Long, List<CartItem>> e : bySeller.entrySet()) {
@@ -101,7 +112,11 @@ public class OrderService {
             for (CartItem l : e.getValue()) {
                 total = total.add(byId.get(l.getProductId()).getPrice().multiply(BigDecimal.valueOf(l.getQuantity())));
             }
-            o.setTotal(total.setScale(2, RoundingMode.HALF_UP));
+            total = total.setScale(2, RoundingMode.HALF_UP);
+            if (total.compareTo(MAX_TOTAL) > 0) { // orders.total is NUMERIC(12,2)
+                throw ApiException.unprocessable("cart", "This order is too large. Lower the quantities and try again.");
+            }
+            o.setTotal(total);
             o = orders.save(o);
             for (CartItem l : e.getValue()) {
                 BigDecimal unit = byId.get(l.getProductId()).getPrice().setScale(2, RoundingMode.HALF_UP);
@@ -114,6 +129,24 @@ public class OrderService {
         orders.flush();
         placed.forEach(o -> events.publishEvent(new OrderPlacedEvent(o.getId())));
         return toDtos(placed, allItems);
+    }
+
+    /** A product edit may have removed a colour or size that a cart line still names. */
+    private void requireVariantsStillOffered(List<CartItem> lines, Map<Long, Product> byId) {
+        for (CartItem l : lines) {
+            boolean hasColor = l.getColor() != null && !l.getColor().isEmpty();
+            boolean hasSize = l.getSize() != null && !l.getSize().isEmpty();
+            if (!hasColor && !hasSize) continue;
+            Long pid = l.getProductId();
+            boolean stale = (hasColor && colors.findByProductIdOrderByPositionAscIdAsc(pid).stream()
+                    .noneMatch(c -> c.getName().equals(l.getColor())))
+                    || (hasSize && sizes.findByProductIdOrderByPositionAscIdAsc(pid).stream()
+                    .noneMatch(z -> z.getLabel().equals(l.getSize())));
+            if (stale) {
+                throw ApiException.unprocessable("cart", byId.get(pid).getName()
+                        + " is no longer available in that colour or size. Remove it from your cart and add it again.");
+            }
+        }
     }
 
     @Transactional(readOnly = true)

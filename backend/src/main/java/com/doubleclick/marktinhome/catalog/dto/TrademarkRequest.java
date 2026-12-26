@@ -3,6 +3,6 @@ package com.doubleclick.marktinhome.catalog.dto;
 import jakarta.validation.constraints.*;
 
 public record TrademarkRequest(
-        @NotBlank @Size(max = 100) String name,
-        @Size(max = 1024) String imageUrl) {
+        @NotBlank(message = "Enter a name.") @Size(max = 100, message = "Enter a name of up to 100 characters.") String name,
+        @Size(max = 1024, message = "The image link is too long.") String imageUrl) {
 }

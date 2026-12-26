@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome.catalog;
 
 import com.doubleclick.marktinhome.catalog.dto.*;
 import com.doubleclick.marktinhome.common.ApiException;
+import com.doubleclick.marktinhome.common.GlobalExceptionHandler;
 import com.doubleclick.marktinhome.common.MediaRules;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -52,14 +53,24 @@ public class AdminCatalogService {
 
     public void deleteCategory(long id) {
         ParentCategory p = parents.lockById(id).orElseThrow(() -> ApiException.notFound("Category not found."));
-        // Locking the children (FOR UPDATE) makes a concurrent product insert, which takes KEY SHARE on its
-        // sub-category row in the FK check, wait for this transaction instead of slipping in after the count.
+        // The row locks serialise concurrent admin edits only: Hibernate's PESSIMISTIC_WRITE is FOR NO KEY UPDATE,
+        // which does not conflict with the KEY SHARE a concurrent product insert takes in its FK check. The real
+        // guard against a racing insert is the FK RESTRICT at DELETE time, mapped to the same 409 below.
         List<Long> childIds = children.lockByParentId(id).stream().map(ChildCategory::getId).toList();
         if (!childIds.isEmpty() && products.countByChildCategoryIds(childIds) > 0) {
             throw ApiException.conflict(HAS_PRODUCTS);
         }
-        parents.delete(p);
-        parents.flush();
+        try {
+            parents.delete(p);
+            parents.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw hasProducts(e);
+        }
+    }
+
+    /** A product slipped in after the count: the FK (23503) refused the delete. Anything else is not ours. */
+    private static RuntimeException hasProducts(DataIntegrityViolationException e) {
+        return GlobalExceptionHandler.isConflict(e) ? ApiException.conflict(HAS_PRODUCTS) : e;
     }
 
     private void apply(ParentCategory p, CategoryRequest req) {
@@ -101,8 +112,12 @@ public class AdminCatalogService {
         if (products.countByChildCategoryIds(List.of(id)) > 0) {
             throw ApiException.conflict(HAS_PRODUCTS);
         }
-        children.delete(c);
-        children.flush();
+        try {
+            children.delete(c);
+            children.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw hasProducts(e);
+        }
     }
 
     private void requireParent(Long parentId) {

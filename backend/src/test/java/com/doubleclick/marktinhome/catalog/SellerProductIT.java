@@ -231,6 +231,28 @@ class SellerProductIT extends ApiTestBase {
     }
 
     @Test
+    void editReportsTheCallersRealFavouriteState() throws Exception {
+        String a = register("a@x.com");
+        List<String> imgs = images("a@x.com", 1);
+        JsonNode created = data(create(a, body(imgs)).andExpect(status().isOk()));
+        assertFalse(created.get("isFavorite").asBoolean());
+        long id = created.get("id").asLong();
+        jdbc.update("insert into favorites (user_id, product_id) values (?, ?)", id("a@x.com"), id);
+        JsonNode edited = data(putProduct(a, id, body(imgs)).andExpect(status().isOk()));
+        assertTrue(edited.get("isFavorite").asBoolean());
+    }
+
+    @Test
+    void sameImageTwiceIs422() throws Exception {
+        String a = register("a@x.com");
+        String one = upload("a@x.com", "image/png");
+        ResultActions r = create(a, body(List.of(one, one)));
+        assert422(r, "images");
+        assertEquals("Each photo can only be added once.", json.readTree(
+                r.andReturn().getResponse().getContentAsString()).get("data").get("errors").get("images").get(0).asString());
+    }
+
+    @Test
     void editKeepsLegacyImageUrl() throws Exception {
         String a = register("a@x.com");
         long id = createOk(a, body(images("a@x.com", 1)));
