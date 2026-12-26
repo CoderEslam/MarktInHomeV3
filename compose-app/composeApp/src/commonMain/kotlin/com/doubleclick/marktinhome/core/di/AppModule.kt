@@ -51,12 +51,16 @@ import com.doubleclick.domain.usecase.UserUseCase
 import com.doubleclick.marktinhome.ui.user.screens.profile.ProfileViewModel
 import com.doubleclick.marktinhome.ui.user.screens.profile.editProfile.EditProfileViewModel
 import com.doubleclick.data.remote.ChatApiService
+import com.doubleclick.data.remote.LinkApiService
 import com.doubleclick.data.remote.StoryApiService
 import com.doubleclick.data.repo.ChatRepoImpl
+import com.doubleclick.data.repo.LinkRepoImpl
 import com.doubleclick.data.repo.StoryRepoImpl
 import com.doubleclick.domain.repo.ChatRepo
+import com.doubleclick.domain.repo.LinkRepo
 import com.doubleclick.domain.repo.StoryRepo
 import com.doubleclick.domain.usecase.ChatUseCase
+import com.doubleclick.domain.usecase.LinkUseCase
 import com.doubleclick.domain.usecase.StoryUseCase
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatViewModel
 import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsViewModel
@@ -157,6 +161,9 @@ val appModule = module {
     single { ChatApiService(get()) }
     single<ChatRepo> { ChatRepoImpl(get(), get()) }
     single { ChatUseCase(get()) }
+    single { LinkApiService(get()) }
+    single<LinkRepo> { LinkRepoImpl(get()) }
+    single { LinkUseCase(get()) }
     factory { ConversationsViewModel(get()) }
     factory { ChatUsersViewModel(get()) }
     factory { ScanQrViewModel(get(), get()) }

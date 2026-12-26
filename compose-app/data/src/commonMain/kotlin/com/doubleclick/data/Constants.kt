@@ -44,6 +44,7 @@ object Constants {
     const val CONVERSATIONS = "conversations"
     const val UNREAD_COUNT = "conversations/unread-count"
     const val USERS = "users"
+    const val LINKS = "links"
     const val MESSAGES = "messages"
     const val STORIES = "stories"
     const val GROUPS = "groups"
