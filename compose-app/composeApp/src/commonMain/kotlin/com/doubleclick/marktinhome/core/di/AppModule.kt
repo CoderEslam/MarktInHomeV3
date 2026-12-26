@@ -68,6 +68,9 @@ import com.doubleclick.data.repo.GroupRepoImpl
 import com.doubleclick.domain.repo.GroupRepo
 import com.doubleclick.domain.usecase.GroupUseCase
 import com.doubleclick.marktinhome.ui.user.screens.groups.list.GroupsViewModel
+import com.doubleclick.marktinhome.ui.user.screens.groups.create.CreateGroupViewModel
+import com.doubleclick.marktinhome.ui.user.screens.groups.group.GroupViewModel
+import com.doubleclick.marktinhome.ui.user.screens.groups.group.edit.EditGroupViewModel
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
@@ -144,6 +147,9 @@ val appModule = module {
     single<GroupRepo> { GroupRepoImpl(get()) }
     single { GroupUseCase(get()) }
     factory { GroupsViewModel(get()) }
+    factory { CreateGroupViewModel(get(), get()) }
+    factory { params -> GroupViewModel(get(), params.get()) }
+    factory { params -> EditGroupViewModel(get(), get(), params.get()) }
     // Per feature, in this order (see ResturantKMP):
     // single { XApiService(get()) }
     // single<XRepo> { XRepoImpl(get()) }

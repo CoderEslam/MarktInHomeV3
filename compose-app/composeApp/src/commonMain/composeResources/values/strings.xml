@@ -313,4 +313,28 @@
     </plurals>
     <string name="group_title">Group</string>
     <string name="create_group_title">Create group</string>
+    <string name="group_name">Group name</string>
+    <string name="group_details">Details</string>
+    <string name="group_name_empty">Please enter the group's name.</string>
+    <string name="group_name_too_long">The name can be at most 100 characters.</string>
+    <string name="group_details_empty">Please say what the group is about.</string>
+    <string name="group_details_too_long">The details can be at most 2000 characters.</string>
+    <string name="create_group_step">Step %1$d of 3</string>
+    <string name="create_group_photo_title">Add a group photo</string>
+    <string name="create_group_photo_hint">It shows next to the group's name everywhere.</string>
+    <string name="create_group_cover_title">Add a cover photo</string>
+    <string name="create_group_cover_hint">It shows at the top of the group's page.</string>
+    <string name="group_choose_photo">Choose photo</string>
+    <string name="group_change_photo">Change photo</string>
+    <string name="group_remove_photo">Remove photo</string>
+    <string name="group_photo">Group photo</string>
+    <string name="group_cover">Cover photo</string>
+    <string name="next">Next</string>
+    <string name="skip">Skip</string>
+    <string name="create">Create</string>
+    <string name="group_created_by">Created by %1$s · %2$s</string>
+    <string name="group_gone">This group is no longer available.</string>
+    <string name="group_share">Share group</string>
+    <string name="group_edit">Edit group</string>
+    <string name="edit_group_title">Edit group</string>
 </resources>

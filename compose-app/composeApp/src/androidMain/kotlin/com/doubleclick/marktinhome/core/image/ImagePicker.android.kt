@@ -1,5 +1,6 @@
 package com.doubleclick.marktinhome.core.image
 
+import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -44,7 +45,14 @@ actual fun rememberImagePicker(onPicked: (PickedImage) -> Unit, onFailed: (Strin
         }
     }
     return remember(launcher) {
-        ImagePicker { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        ImagePicker {
+            try {
+                launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            } catch (_: ActivityNotFoundException) {
+                // No photo picker or gallery on the device.
+                latestFailed("image_pick_unavailable")
+            }
+        }
     }
 }
 

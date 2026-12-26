@@ -7,6 +7,7 @@ import com.doubleclick.domain.usecase.GroupsPager
 import com.doubleclick.domain.usecase.Pager
 import com.doubleclick.marktinhome.BaseViewModel
 import com.doubleclick.marktinhome.core.extension.screenErrorKey
+import com.doubleclick.marktinhome.ui.user.screens.groups.GroupUpdates
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -33,6 +34,10 @@ class GroupsViewModel(
     init {
         screenModelScope.launch {
             pager.state.collect { paged -> onPage(paged) }
+        }
+        // A group created or renamed elsewhere: the list shows it when the user comes back.
+        screenModelScope.launch {
+            GroupUpdates.changes.collect { load(debounced = false, keepVisibleItems = true) }
         }
     }
 

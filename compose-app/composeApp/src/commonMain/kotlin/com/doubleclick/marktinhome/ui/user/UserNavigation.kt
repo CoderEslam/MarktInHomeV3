@@ -12,6 +12,7 @@ import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersScreen
 import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.create.CreateGroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.group.GroupScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.group.edit.EditGroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.details.OrderDetailsScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.incoming.IncomingOrdersScreen
@@ -74,3 +75,6 @@ fun Navigator.openStoryViewer(userId: Long) = push(StoryViewerScreen(userId))
 fun Navigator.openGroup(groupId: String) = push(GroupScreen(groupId))
 
 fun Navigator.openCreateGroup() = push(CreateGroupScreen())
+
+/** Editing group [groupId] (its owner only). */
+fun Navigator.openEditGroup(groupId: Long) = push(EditGroupScreen(groupId))

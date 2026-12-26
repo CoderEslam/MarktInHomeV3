@@ -18,6 +18,7 @@ import com.doubleclick.marktinhome.ui.user.screens.chat.users.ChatUsersScreen
 import com.doubleclick.marktinhome.ui.user.screens.favorites.FavoritesScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.create.CreateGroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.group.GroupScreen
+import com.doubleclick.marktinhome.ui.user.screens.groups.group.edit.EditGroupScreen
 import com.doubleclick.marktinhome.ui.user.screens.groups.list.GroupsScreen
 import com.doubleclick.marktinhome.ui.user.screens.home.HomeScreen
 import com.doubleclick.marktinhome.ui.user.screens.orders.MyOrdersScreen
@@ -64,7 +65,7 @@ class ScreenSerializationTest {
         ProfileScreen(), EditProfileScreen(), SearchScreen(),
         ConversationsScreen(), ChatUsersScreen(), ChatScreen(userId = 7), StoryViewerScreen(startUserId = 7),
         ImageViewerScreen(url = "/files/a.jpg"), VideoPlayerScreen(url = "/files/a.mp4"),
-        GroupScreen(groupId = "1"), CreateGroupScreen()
+        GroupScreen(groupId = "1"), CreateGroupScreen(), EditGroupScreen(groupId = 1)
     )
 
     private fun <T : Any> roundTrip(value: T): T {
@@ -106,7 +107,7 @@ class ScreenSerializationTest {
             { CommentsScreen(productId = 3) }, { OrderDetailsScreen(json().encodeToString(Order(id = 5)), asSeller = true) },
             { ImageViewerScreen(url = "/files/a.jpg") }, { VideoPlayerScreen(url = "/files/a.mp4") },
             { MyOrdersScreen() }, { IncomingOrdersScreen() }, { GroupsScreen() }, { GroupScreen(groupId = "1") },
-            { CreateGroupScreen() }
+            { CreateGroupScreen() }, { EditGroupScreen(groupId = 1) }
         )
         twice.forEach { create ->
             val first = create()

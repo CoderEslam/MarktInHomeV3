@@ -14,6 +14,7 @@ import com.doubleclick.domain.model.group.PostRequest
 import com.doubleclick.domain.model.group.Reaction
 import com.doubleclick.domain.model.group.ReactionSummary
 import com.doubleclick.domain.repo.GroupRepo
+import kotlinx.coroutines.CompletableDeferred
 
 /** Answers every call with the preset result (Loading first, like the real service) and records each request. */
 class FakeGroupRepo : GroupRepo {
@@ -34,6 +35,8 @@ class FakeGroupRepo : GroupRepo {
     val groupRequests = mutableListOf<String>()
     val createGroupRequests = mutableListOf<GroupRequest>()
     val updateGroupRequests = mutableListOf<Pair<Long, GroupRequest>>()
+    /** Holds the create / update answer until completed (one request in flight). */
+    var writeGate: CompletableDeferred<Unit>? = null
 
     override suspend fun getGroup(id: String, response: (RequestState<ApiBaseResponse<Group>>) -> Unit) {
         groupRequests += id
@@ -44,12 +47,14 @@ class FakeGroupRepo : GroupRepo {
     override suspend fun createGroup(request: GroupRequest, response: (RequestState<ApiBaseResponse<Group>>) -> Unit) {
         createGroupRequests += request
         response(RequestState.Loading)
+        writeGate?.await()
         response(groupResult)
     }
 
     override suspend fun updateGroup(id: Long, request: GroupRequest, response: (RequestState<ApiBaseResponse<Group>>) -> Unit) {
         updateGroupRequests += id to request
         response(RequestState.Loading)
+        writeGate?.await()
         response(groupResult)
     }
 
