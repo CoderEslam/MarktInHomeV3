@@ -5,6 +5,8 @@ import com.doubleclick.domain.RequestState
 import com.doubleclick.domain.model.dashboard.Dashboard
 import com.doubleclick.domain.repo.DashboardRepo
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** Answers by (year, month), Loading first like the real service; a gate holds one month's answer open. */
 class FakeDashboardRepo : DashboardRepo {
@@ -27,7 +29,9 @@ class FakeDashboardRepo : DashboardRepo {
     ) {
         calls += Call(year, month, tz)
         response(RequestState.Loading)
-        gates[month]?.await()
+        // Like a data layer whose callback still fires after its request was cancelled: the held
+        // answer arrives late whatever the caller did, so only the view model's own check can drop it.
+        withContext(NonCancellable) { gates[month]?.await() }
         response(answer(year, month))
     }
 }
