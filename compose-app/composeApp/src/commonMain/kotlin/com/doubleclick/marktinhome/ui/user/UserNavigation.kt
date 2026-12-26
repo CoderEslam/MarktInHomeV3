@@ -5,6 +5,10 @@ import com.doubleclick.data.json
 import com.doubleclick.domain.model.catalog.ProductQuery
 import com.doubleclick.domain.model.catalog.ProductSort
 import com.doubleclick.domain.model.order.Order
+import com.doubleclick.marktinhome.ui.user.screens.admin.ads.AdminAdsScreen
+import com.doubleclick.marktinhome.ui.user.screens.admin.categories.AdminCategoriesScreen
+import com.doubleclick.marktinhome.ui.user.screens.admin.form.AdminItemFormScreen
+import com.doubleclick.marktinhome.ui.user.screens.admin.trademarks.AdminTrademarksScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.conversations.ConversationsScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.stories.viewer.StoryViewerScreen
@@ -94,3 +98,17 @@ fun Navigator.openMyProducts() = push(MyProductsScreen())
 
 /** Creating a product, or editing the one in [productJson] (my own; null for a new one). */
 fun Navigator.openProductEditor(productJson: String?) = push(ProductEditorScreen(productJson))
+
+/** Admin: the categories with their sub-categories. */
+fun Navigator.openAdminCategories() = push(AdminCategoriesScreen())
+
+fun Navigator.openAdminTrademarks() = push(AdminTrademarksScreen())
+
+fun Navigator.openAdminAds() = push(AdminAdsScreen())
+
+/**
+ * The admin form for [kind] (an AdminKind name: CATEGORY, CHILD, TRADEMARK or AD), editing the item in
+ * [itemJson] (null for a new one); [parentId] is the parent a new sub-category starts with.
+ */
+fun Navigator.openAdminItemForm(kind: String, itemJson: String?, parentId: Long?) =
+    push(AdminItemFormScreen(kind, itemJson, parentId))

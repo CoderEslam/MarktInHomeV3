@@ -77,6 +77,10 @@ import com.doubleclick.marktinhome.ui.user.screens.selling.editor.ProductEditorV
 import com.doubleclick.marktinhome.ui.user.screens.selling.mine.MyProductsViewModel
 import com.doubleclick.domain.usecase.AdminCatalogUseCase
 import com.doubleclick.domain.usecase.DashboardUseCase
+import com.doubleclick.marktinhome.ui.user.screens.admin.ads.AdminAdsViewModel
+import com.doubleclick.marktinhome.ui.user.screens.admin.categories.AdminCategoriesViewModel
+import com.doubleclick.marktinhome.ui.user.screens.admin.form.AdminItemFormViewModel
+import com.doubleclick.marktinhome.ui.user.screens.admin.trademarks.AdminTrademarksViewModel
 import com.doubleclick.data.remote.GroupApiService
 import com.doubleclick.data.repo.GroupRepoImpl
 import com.doubleclick.domain.repo.GroupRepo
@@ -178,6 +182,11 @@ val appModule = module {
     single { AdminCatalogApiService(get()) }
     single<AdminCatalogRepo> { AdminCatalogRepoImpl(get()) }
     single { AdminCatalogUseCase(get()) }
+    factory { AdminCategoriesViewModel(get(), get()) }
+    factory { AdminTrademarksViewModel(get(), get()) }
+    factory { AdminAdsViewModel(get(), get()) }
+    // The kind, the item being edited (null for a new one) and the parent a new sub-category starts with (null).
+    factory { params -> AdminItemFormViewModel(get(), get(), get(), params[0], params[1], params[2]) }
     single { DashboardApiService(get()) }
     single<DashboardRepo> { DashboardRepoImpl(get()) }
     single { DashboardUseCase(get()) }

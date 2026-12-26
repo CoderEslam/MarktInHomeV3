@@ -12,6 +12,11 @@ import com.doubleclick.marktinhome.ui.auth.register.RegisterScreen
 import com.doubleclick.marktinhome.ui.onboarding.OnboardingScreen
 import com.doubleclick.marktinhome.ui.start.StartScreen
 import com.doubleclick.marktinhome.ui.user.MainScreen
+import com.doubleclick.domain.model.catalog.Ad
+import com.doubleclick.marktinhome.ui.user.screens.admin.ads.AdminAdsScreen
+import com.doubleclick.marktinhome.ui.user.screens.admin.categories.AdminCategoriesScreen
+import com.doubleclick.marktinhome.ui.user.screens.admin.form.AdminItemFormScreen
+import com.doubleclick.marktinhome.ui.user.screens.admin.trademarks.AdminTrademarksScreen
 import com.doubleclick.marktinhome.ui.user.screens.cart.CartScreen
 import com.doubleclick.marktinhome.ui.user.screens.cart.CheckoutScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.chat.ChatScreen
@@ -75,7 +80,11 @@ class ScreenSerializationTest {
         PostEditorScreen(groupId = 1, postJson = null), PostEditorScreen(groupId = 1, postJson = json().encodeToString(Post(id = 4))),
         PostScreen(postId = 4),
         MyProductsScreen(), ProductEditorScreen(productJson = null),
-        ProductEditorScreen(productJson = json().encodeToString(ProductDetail(id = 9)))
+        ProductEditorScreen(productJson = json().encodeToString(ProductDetail(id = 9))),
+        AdminCategoriesScreen(), AdminTrademarksScreen(), AdminAdsScreen(),
+        AdminItemFormScreen(kind = "CATEGORY", itemJson = null, parentId = null),
+        AdminItemFormScreen(kind = "CHILD", itemJson = null, parentId = 3),
+        AdminItemFormScreen(kind = "AD", itemJson = json().encodeToString(Ad(id = 5, text = "Sale", imageUrl = "/files/a.png")), parentId = null)
     )
 
     private fun <T : Any> roundTrip(value: T): T {
@@ -119,7 +128,9 @@ class ScreenSerializationTest {
             { MyOrdersScreen() }, { IncomingOrdersScreen() }, { GroupsScreen() }, { GroupScreen(groupId = "1") },
             { CreateGroupScreen() }, { EditGroupScreen(groupId = 1) },
             { PostEditorScreen(groupId = 1, postJson = null) }, { PostScreen(postId = 4) },
-            { MyProductsScreen() }, { ProductEditorScreen(productJson = null) }
+            { MyProductsScreen() }, { ProductEditorScreen(productJson = null) },
+            { AdminCategoriesScreen() }, { AdminTrademarksScreen() }, { AdminAdsScreen() },
+            { AdminItemFormScreen(kind = "TRADEMARK", itemJson = null, parentId = null) }
         )
         twice.forEach { create ->
             val first = create()
