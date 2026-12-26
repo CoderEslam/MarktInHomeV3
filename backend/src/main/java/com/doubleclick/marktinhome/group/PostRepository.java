@@ -28,6 +28,8 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("select p from Post p where p.id = :id")
     Optional<Post> shareLockById(@Param("id") long id);
 
+    Optional<Post> findByLegacyId(String legacyId);
+
     Page<Post> findByGroupIdOrderByCreatedAtDescIdDesc(Long groupId, Pageable pageable);
 
     /** Bulk delete so the database cascades to media, reactions, comments and likes. */

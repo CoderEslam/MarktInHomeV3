@@ -1,0 +1,2 @@
+ALTER TABLE product_comments ADD COLUMN legacy_id VARCHAR(128) UNIQUE;
+ALTER TABLE post_comments ADD COLUMN legacy_id VARCHAR(128) UNIQUE;
