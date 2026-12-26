@@ -94,7 +94,7 @@ fun ReactionButton(
                 }
             }
             // The picker without a long press: a visible target of its own.
-            IconButton(onClick = { picking = true }, enabled = enabled, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = { picking = true }, enabled = enabled, modifier = Modifier.size(48.dp)) {
                 Icon(
                     AppIcons.MoreReactions,
                     contentDescription = stringResource(Res.string.post_more_reactions),

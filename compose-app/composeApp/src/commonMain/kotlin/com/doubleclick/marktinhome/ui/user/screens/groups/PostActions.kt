@@ -27,6 +27,7 @@ const val POST_GONE_KEY = "post_gone"
  * - Quick changes on one post never race: one request at a time per post, and a choice made while one
  *   is in flight is sent once it is answered, so the server always ends on the last choice.
  * - A 404 on any action takes the post away with [POST_GONE_KEY].
+ * - Leaving the screen cancels neither a reaction (with the choice queued behind it) nor a delete.
  */
 class PostActions(
     private val scope: CoroutineScope,
@@ -60,11 +61,14 @@ class PostActions(
         // The request in flight sends this choice once it is answered.
         if (running) return
         scope.launch {
-            try {
-                sendReactions(postId)
-            } finally {
-                wanted.remove(postId)
-                confirmed.remove(postId)
+            // Leaving the screen does not cancel a reaction the user chose, nor the newer one queued.
+            withContext(NonCancellable) {
+                try {
+                    sendReactions(postId)
+                } finally {
+                    wanted.remove(postId)
+                    confirmed.remove(postId)
+                }
             }
         }
     }

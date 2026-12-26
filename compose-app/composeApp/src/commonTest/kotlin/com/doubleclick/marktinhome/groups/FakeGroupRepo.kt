@@ -130,16 +130,24 @@ class FakeGroupRepo : GroupRepo {
     var repliesResult: (commentId: Long, page: Int) -> RequestState<ApiPagedResponse<PostComment>> =
         { _, _ -> RequestState.Success(ApiPagedResponse()) }
     val repliesRequests = mutableListOf<Pair<Long, Int>>()
+    /** Holds every comments page answer until completed. */
+    var commentsGate: CompletableDeferred<Unit>? = null
+    /** Holds every replies page answer until completed. */
+    var repliesGate: CompletableDeferred<Unit>? = null
 
     override suspend fun getComments(postId: Long, page: Int, response: (RequestState<ApiPagedResponse<PostComment>>) -> Unit) {
         commentsRequests += postId to page
         response(RequestState.Loading)
-        response(commentsResult(postId, page))
+        // Read when asked: the server's rows as they were then.
+        val result = commentsResult(postId, page)
+        commentsGate?.await()
+        response(result)
     }
 
     override suspend fun getReplies(commentId: Long, page: Int, response: (RequestState<ApiPagedResponse<PostComment>>) -> Unit) {
         repliesRequests += commentId to page
         response(RequestState.Loading)
+        repliesGate?.await()
         response(repliesResult(commentId, page))
     }
 
@@ -150,6 +158,8 @@ class FakeGroupRepo : GroupRepo {
     val deleteCommentRequests = mutableListOf<Long>()
     /** Holds the add-comment answer until completed. */
     var addCommentGate: CompletableDeferred<Unit>? = null
+    /** Holds the delete-comment answer until completed. */
+    var deleteCommentGate: CompletableDeferred<Unit>? = null
 
     override suspend fun addComment(postId: Long, request: PostCommentRequest, response: (RequestState<ApiBaseResponse<PostComment>>) -> Unit) {
         addCommentRequests += postId to request
@@ -161,12 +171,15 @@ class FakeGroupRepo : GroupRepo {
     override suspend fun deleteComment(id: Long, response: (RequestState<ApiBaseResponse<Unit?>>) -> Unit) {
         deleteCommentRequests += id
         response(RequestState.Loading)
+        deleteCommentGate?.await()
         response(deleteCommentResult)
     }
 
     // Comment likes: true is "like", false "unlike".
     var commentLikeResult: RequestState<ApiBaseResponse<CommentLike>> =
         RequestState.Success(ApiBaseResponse(data = CommentLike()))
+    /** The answer may depend on the choice sent (true: like). */
+    var commentLikeAnswer: (id: Long, like: Boolean) -> RequestState<ApiBaseResponse<CommentLike>> = { _, _ -> commentLikeResult }
     val commentLikeRequests = mutableListOf<Pair<Long, Boolean>>()
     /** Holds every like / unlike answer until completed. */
     var commentLikeGate: CompletableDeferred<Unit>? = null
@@ -175,13 +188,13 @@ class FakeGroupRepo : GroupRepo {
         commentLikeRequests += id to true
         response(RequestState.Loading)
         commentLikeGate?.await()
-        response(commentLikeResult)
+        response(commentLikeAnswer(id, true))
     }
 
     override suspend fun unlikeComment(id: Long, response: (RequestState<ApiBaseResponse<CommentLike>>) -> Unit) {
         commentLikeRequests += id to false
         response(RequestState.Loading)
         commentLikeGate?.await()
-        response(commentLikeResult)
+        response(commentLikeAnswer(id, false))
     }
 }

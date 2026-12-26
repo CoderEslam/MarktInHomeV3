@@ -43,7 +43,9 @@ class PostEditorViewModel(
         items = editedPost?.media.orEmpty().filter { it.type != PostMediaType.UNKNOWN }
             .mapIndexed { index, media -> EditorMedia.Remote(index.toLong() + 1, media.url, media.type) },
         isEditing = editedPost != null,
-        droppedAttachments = editedPost?.media.orEmpty().count { it.type == PostMediaType.UNKNOWN }
+        droppedAttachments = editedPost?.media.orEmpty().count { it.type == PostMediaType.UNKNOWN },
+        originalBody = editedPost?.body.orEmpty(),
+        originalMediaIds = (1L..editedPost?.media.orEmpty().count { it.type != PostMediaType.UNKNOWN }).toList()
     )
 ) {
 

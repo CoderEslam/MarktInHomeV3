@@ -31,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,17 +109,18 @@ class PostEditorScreen(
             onFailed = showMessage
         )
         val videoPicker = rememberVideoPicker(onPicked = { viewModel.onEvent(PostEditorEvent.AddVideo(it)) }, onFailed = showMessage)
-        var askDiscard by remember { mutableStateOf(false) }
+        // Saved: rotating the screen keeps the question open.
+        var askDiscard by rememberSaveable { mutableStateOf(false) }
 
         LaunchedEffect(state.savedPostId) {
             if (state.savedPostId != null) navigator.pop()
         }
 
-        // While the files upload, leaving asks first; once the request is out it goes on by itself.
+        // A draft, or files still uploading, ask first; once the request is out it goes on by itself.
         val leave: () -> Unit = {
-            if (state.isPosting && !state.requestSent) askDiscard = true else navigator.pop()
+            if (state.hasDraft || (state.isPosting && !state.requestSent)) askDiscard = true else navigator.pop()
         }
-        SystemBackHandler(enabled = state.isPosting) { leave() }
+        SystemBackHandler(enabled = state.isPosting || state.hasDraft) { leave() }
 
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
@@ -262,7 +264,7 @@ private fun MediaThumb(item: EditorMedia, onRemove: () -> Unit, enabled: Boolean
     }
 }
 
-/** "Discard this post?" when leaving while its files are still uploading. */
+/** "Discard this post?" when leaving with a draft, or while its files are still uploading. */
 @Composable
 private fun DiscardPostDialog(onDiscard: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(

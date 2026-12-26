@@ -10,6 +10,7 @@ import com.doubleclick.domain.model.group.PostCommentRequest
 import com.doubleclick.domain.usecase.GroupUseCase
 import com.doubleclick.domain.usecase.Pager
 import com.doubleclick.domain.usecase.PostCommentsPager
+import com.doubleclick.marktinhome.core.extension.GENERIC_ERROR_KEY
 import com.doubleclick.marktinhome.core.extension.screenErrorKey
 import com.doubleclick.marktinhome.core.extension.toErrorDisplay
 import kotlinx.coroutines.CoroutineScope
@@ -24,8 +25,12 @@ import kotlinx.coroutines.withContext
  * `commentCount` through [changePost].
  *
  * - A new comment goes at the end of the list when its last page is loaded; otherwise it only counts
- *   (it comes with the next page). A reply goes under its top-level comment, whose replies open.
- * - A like shows at once; the server's counts then replace it, and a failure puts it back.
+ *   (it comes with the next page). One sent while a page loads is put back at the end if that page is
+ *   the last and came without it. A reply goes under its top-level comment, whose replies open.
+ * - A like shows at once; the server's counts then replace it, and a failure undoes only my change.
+ *   One request at a time per comment: a tap while one is in flight is sent once it is answered.
+ * - A refresh makes the reply pages still in flight stale: their answers are dropped.
+ * - Leaving the screen cancels no write the user started (a comment, a like, a delete).
  * - A 404 on an action against a comment, or the 422 on `parentCommentId` for a reply, means the
  *   comment was deleted meanwhile: it leaves the list with its replies, with [COMMENT_GONE_KEY].
  */
@@ -44,8 +49,14 @@ internal class PostComments(
     // Set before launch, so a second tap right behind the first sends nothing.
     private var sending = false
     private val loadingReplies = mutableSetOf<Long>()
-    private val liking = mutableSetOf<Long>()
+    // Per top-level comment: bumped by a refresh, so a reply page asked for before it is dropped.
+    private val repliesGeneration = mutableMapOf<Long, Int>()
+    // Per comment with a like request running: the choice wanted now and what the server last confirmed.
+    private val wantedLikes = mutableMapOf<Long, Boolean>()
+    private val confirmedLikes = mutableMapOf<Long, Boolean>()
     private val deleting = mutableSetOf<Long>()
+    // My top-level comments added while a page of comments was loading: that page may come without them.
+    private val sentDuringLoad = mutableListOf<PostComment>()
 
     init {
         scope.launch {
@@ -65,6 +76,11 @@ internal class PostComments(
     /** The first page again, and the replies on screen (hidden ones load again when opened). */
     fun refresh() {
         scope.launch { pager.refresh() }
+        // Every reply page asked for until now is stale (the dropped ones would land in a fresh entry).
+        state().replies.keys.forEach { id ->
+            repliesGeneration[id] = (repliesGeneration[id] ?: 0) + 1
+            loadingReplies -= id
+        }
         val shown = state().replies.filterValues { it.expanded }
         update { it.copy(replies = shown) }
         shown.keys.forEach { loadReplies(it, page = 1, replace = true) }
@@ -95,7 +111,8 @@ internal class PostComments(
         if (text.isEmpty() || sending) return
         sending = true
         // A reply to a reply goes under the same comment (replies are one level deep).
-        val parentId = now.replyingTo?.let { it.parentCommentId ?: it.id }
+        val answered = now.replyingTo
+        val parentId = answered?.let { it.parentCommentId ?: it.id }
         update { it.copy(isSending = true) }
         scope.launch {
             // Leaving the screen does not cancel a comment the user sent.
@@ -104,7 +121,14 @@ internal class PostComments(
                     groupUseCase.addComment(postId, PostCommentRequest(text, parentId)) { response ->
                         when (response) {
                             is RequestState.Success -> {
-                                update { it.copy(isSending = false, input = "", replyingTo = null) }
+                                // Only what was sent is cleared: text typed or a reply chosen meanwhile stays.
+                                update {
+                                    it.copy(
+                                        isSending = false,
+                                        input = if (it.input.trim() == text) "" else it.input,
+                                        replyingTo = if (it.replyingTo == answered) null else it.replyingTo
+                                    )
+                                }
                                 response.data.data?.let { added(it, parentId) }
                             }
                             is RequestState.Error -> {
@@ -123,32 +147,59 @@ internal class PostComments(
 
     fun toggleLike(commentId: Long) {
         val comment = find(commentId) ?: return
-        if (!liking.add(commentId)) return
+        val running = wantedLikes.containsKey(commentId)
+        if (!running) confirmedLikes[commentId] = comment.likedByMe
         val wanted = !comment.likedByMe
-        changeComment(commentId) {
-            it.copy(likedByMe = wanted, likeCount = (it.likeCount + if (wanted) 1 else -1).coerceAtLeast(0))
-        }
+        wantedLikes[commentId] = wanted
+        changeComment(commentId) { it.withLike(wanted) }
+        // The request in flight sends this choice once it is answered.
+        if (running) return
         scope.launch {
-            try {
-                val answer: (RequestState<ApiBaseResponse<CommentLike>>) -> Unit = { response ->
-                    when (response) {
-                        is RequestState.Success -> response.data.data?.let { like ->
-                            changeComment(commentId) { it.copy(likeCount = like.likeCount, likedByMe = like.likedByMe) }
-                        }
-                        is RequestState.Error ->
-                            if (response.code == StatusCode.NotFound) {
-                                remove(commentId, gone = true)
-                            } else {
-                                changeComment(commentId) { it.copy(likeCount = comment.likeCount, likedByMe = comment.likedByMe) }
-                                update { it.copy(message = response.message.screenErrorKey()) }
-                            }
-                        else -> Unit
-                    }
+            // Leaving the screen does not cancel a like the user chose, nor the newer choice queued.
+            withContext(NonCancellable) {
+                try {
+                    sendLikes(commentId)
+                } finally {
+                    wantedLikes.remove(commentId)
+                    confirmedLikes.remove(commentId)
                 }
-                if (wanted) groupUseCase.likeComment(commentId, answer) else groupUseCase.unlikeComment(commentId, answer)
-            } finally {
-                liking.remove(commentId)
             }
+        }
+    }
+
+    /** Sends the wanted like until the server has the last choice (or a request fails). */
+    private suspend fun sendLikes(commentId: Long) {
+        while (true) {
+            val sent = wantedLikes[commentId] ?: return
+            var like: CommentLike? = null
+            var failure: RequestState.Error? = null
+            val answer: (RequestState<ApiBaseResponse<CommentLike>>) -> Unit = { response ->
+                when (response) {
+                    is RequestState.Success -> like = response.data.data
+                    is RequestState.Error -> failure = response
+                    else -> Unit
+                }
+            }
+            if (sent) groupUseCase.likeComment(commentId, answer) else groupUseCase.unlikeComment(commentId, answer)
+
+            val error = failure
+            val result = like
+            if (error?.code == StatusCode.NotFound) {
+                remove(commentId, gone = true)
+                return
+            }
+            if (result != null) confirmedLikes[commentId] = result.likedByMe
+            when {
+                // A newer choice came while this one was in flight: send it now.
+                wantedLikes[commentId] != sent -> continue
+                result != null -> changeComment(commentId) { it.copy(likeCount = result.likeCount, likedByMe = result.likedByMe) }
+                else -> {
+                    // Undo only my change, on the row as it is now (a refresh may have brought newer counts).
+                    confirmedLikes[commentId]?.let { back -> changeComment(commentId) { it.withLike(back) } }
+                    update { it.copy(message = error?.message?.screenErrorKey() ?: GENERIC_ERROR_KEY) }
+                }
+            }
+            return
         }
     }
 
@@ -195,6 +246,9 @@ internal class PostComments(
         if (parentId == null) {
             val paged = pager.state.value
             if (paged.page >= 1 && !paged.hasMore) pager.mutate { rows -> (rows + comment).distinctBy { it.id } }
+            // Counted only: it comes with a later page.
+            else pager.addToTotal(1)
+            if (paged.isLoading || paged.isLoadingMore) sentDuringLoad += comment
         } else {
             val parent = find(parentId)
             val before = state().replies[parentId]
@@ -213,10 +267,14 @@ internal class PostComments(
     /** [replace]: a refresh, the page replaces the replies shown; otherwise it adds to them. */
     private fun loadReplies(commentId: Long, page: Int, replace: Boolean = false) {
         if (!loadingReplies.add(commentId)) return
+        val generation = repliesGeneration[commentId] ?: 0
+        val stale = { (repliesGeneration[commentId] ?: 0) != generation }
         setReplies(commentId) { it.copy(isLoading = true, error = "") }
         scope.launch {
             try {
                 groupUseCase.getReplies(commentId, page) { response ->
+                    // Asked for before a refresh: dropped.
+                    if (stale()) return@getReplies
                     when (response) {
                         is RequestState.Success -> {
                             val body = response.data
@@ -237,7 +295,7 @@ internal class PostComments(
                     }
                 }
             } finally {
-                loadingReplies.remove(commentId)
+                if (!stale()) loadingReplies.remove(commentId)
             }
         }
     }
@@ -248,6 +306,7 @@ internal class PostComments(
         if (comment != null) {
             val parentId = comment.parentCommentId
             if (parentId == null) {
+                sentDuringLoad.removeAll { it.id == commentId }
                 pager.mutate { rows -> rows.filterNot { it.id == commentId } }
                 update { s ->
                     val answered = s.replyingTo?.let { it.id == commentId || it.parentCommentId == commentId } == true
@@ -296,6 +355,12 @@ internal class PostComments(
         // when that load ends: a later change to the rows (a like) must not show it again.
         val refreshFailed = commentsWereLoading && !paged.isLoading && failure.isNotEmpty() && paged.items.isNotEmpty()
         commentsWereLoading = paged.isLoading
+        if (sentDuringLoad.isNotEmpty() && !paged.isLoading && !paged.isLoadingMore) {
+            val missing = sentDuringLoad.filter { mine -> paged.items.none { it.id == mine.id } }
+            sentDuringLoad.clear()
+            // The last page came without them (read before they were added): they go back at the end.
+            if (missing.isNotEmpty() && paged.page >= 1 && !paged.hasMore) pager.mutate { rows -> (rows + missing).distinctBy { it.id } }
+        }
         update {
             it.copy(
                 comments = paged.items,
@@ -315,6 +380,11 @@ internal class PostComments(
         const val PARENT_FIELD = "parentCommentId"
     }
 }
+
+/** The comment with my like set to [liked], the count following (one per person). */
+private fun PostComment.withLike(liked: Boolean): PostComment =
+    if (likedByMe == liked) this
+    else copy(likedByMe = liked, likeCount = (likeCount + if (liked) 1 else -1).coerceAtLeast(0))
 
 /** Replies oldest first (ids grow with time), each once: a reply I sent stays in place when its page arrives. */
 private fun List<PostComment>.withReplies(more: List<PostComment>): List<PostComment> =

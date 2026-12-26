@@ -221,9 +221,6 @@ class PostViewModelTest {
         runCurrent()
         assertTrue(vm.comment(1)?.likedByMe == true)
         assertEquals(4, vm.comment(1)?.likeCount)
-        // A second tap while the first is in flight sends nothing.
-        vm.onEvent(PostEvent.ToggleLike(1))
-        runCurrent()
         assertEquals(listOf(1L to true), repo.commentLikeRequests)
 
         gate.complete(Unit)
@@ -412,5 +409,196 @@ class PostViewModelTest {
         assertEquals("Edited", vm.state.value.post?.body)
         assertTrue(vm.state.value.post?.edited == true)
         assertEquals(4, vm.state.value.post?.commentCount)
+    }
+
+    @Test
+    fun likeThenUnlikeWhileTheLikeIsInFlightEndsUnliked() = runTest {
+        repo.commentsResult = { _, _ -> page(listOf(comment(1, likeCount = 3), c2)) }
+        repo.commentLikeGate = CompletableDeferred()
+        repo.commentLikeAnswer = { _, like -> RequestState.Success(ApiBaseResponse(data = CommentLike(likeCount = if (like) 4 else 3, likedByMe = like))) }
+        val vm = open()
+
+        vm.onEvent(PostEvent.ToggleLike(1))
+        runCurrent()
+        vm.onEvent(PostEvent.ToggleLike(1))
+        runCurrent()
+        // The second choice waits for the first answer, then goes.
+        assertFalse(vm.comment(1)?.likedByMe == true)
+        assertEquals(listOf(1L to true), repo.commentLikeRequests)
+
+        repo.commentLikeGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(1L to true, 1L to false), repo.commentLikeRequests)
+        assertFalse(vm.comment(1)?.likedByMe == true)
+        assertEquals(3, vm.comment(1)?.likeCount)
+        assertEquals("", vm.state.value.message)
+    }
+
+    @Test
+    fun failedLikeUndoesItsOwnChangeOnTheRowAsItIsNow() = runTest {
+        repo.commentsResult = { _, _ -> page(listOf(comment(1, likeCount = 3), c2)) }
+        val vm = open()
+        repo.commentLikeGate = CompletableDeferred()
+        repo.commentLikeResult = RequestState.Error("boom", StatusCode.InternalServerError)
+
+        vm.onEvent(PostEvent.ToggleLike(1))
+        runCurrent()
+        // A refresh meanwhile brings newer counts (others liked it too).
+        repo.commentsResult = { _, _ -> page(listOf(comment(1, likeCount = 7, likedByMe = true), c2)) }
+        vm.onEvent(PostEvent.RefreshComments)
+        runCurrent()
+        assertEquals(7, vm.comment(1)?.likeCount)
+
+        repo.commentLikeGate!!.complete(Unit)
+        runCurrent()
+        // Only my like is taken back, not the others' newer ones.
+        assertFalse(vm.comment(1)?.likedByMe == true)
+        assertEquals(6, vm.comment(1)?.likeCount)
+    }
+
+    @Test
+    fun commentLikesStillReachTheServerAfterLeaving() = runTest {
+        repo.commentLikeGate = CompletableDeferred()
+        val vm = open()
+        vm.onEvent(PostEvent.ToggleLike(1))
+        runCurrent()
+        vm.onEvent(PostEvent.ToggleLike(1))
+        runCurrent()
+
+        models.disposeAll()
+        repo.commentLikeGate!!.complete(Unit)
+        runCurrent()
+        // The queued newer choice is sent too: the server ends on it.
+        assertEquals(listOf(1L to true, 1L to false), repo.commentLikeRequests)
+    }
+
+    @Test
+    fun leavingWhileACommentIsSentStillAddsIt() = runTest {
+        repo.addCommentGate = CompletableDeferred()
+        repo.addCommentResult = added(comment(3))
+        val vm = open()
+        val heard = mutableListOf<GroupUpdates.Change>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { GroupUpdates.changes.collect { heard += it } }
+        vm.onEvent(PostEvent.InputChanged("Bye"))
+        vm.onEvent(PostEvent.Send)
+        runCurrent()
+
+        models.disposeAll()
+        repo.addCommentGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(1, repo.addCommentRequests.size)
+        // The answer was still handled: the feed hears the new count.
+        assertEquals(5, (heard.last() as GroupUpdates.Change.PostChanged).post.commentCount)
+    }
+
+    @Test
+    fun leavingWhileACommentIsDeletedStillDeletesIt() = runTest {
+        repo.deleteCommentGate = CompletableDeferred()
+        val vm = open()
+        val heard = mutableListOf<GroupUpdates.Change>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { GroupUpdates.changes.collect { heard += it } }
+        vm.onEvent(PostEvent.DeleteComment(1))
+        runCurrent()
+
+        models.disposeAll()
+        repo.deleteCommentGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(1L), repo.deleteCommentRequests)
+        // The comment and its two replies.
+        assertEquals(1, (heard.last() as GroupUpdates.Change.PostChanged).post.commentCount)
+    }
+
+    @Test
+    fun replyingToACommentDeletedMeanwhile404RemovesIt() = runTest {
+        val vm = open()
+        repo.addCommentResult = RequestState.Error(ServerMessage.wrap("Comment not found."), StatusCode.NotFound)
+        vm.onEvent(PostEvent.ReplyTo(c1))
+        vm.onEvent(PostEvent.InputChanged("Too late"))
+        vm.onEvent(PostEvent.Send)
+        runCurrent()
+        assertNull(vm.comment(1))
+        assertNull(vm.state.value.replyingTo)
+        assertEquals("comment_gone", vm.state.value.message)
+        assertEquals("Too late", vm.state.value.input)
+        assertFalse(vm.state.value.gone)
+    }
+
+    @Test
+    fun staleRepliesPageAfterARefreshIsIgnored() = runTest {
+        repo.repliesResult = { _, number ->
+            if (number == 1) page(listOf(reply1), page = 1, lastPage = 2, total = 2)
+            else page(listOf(reply2), page = 2, lastPage = 2, total = 2)
+        }
+        val vm = open()
+        vm.onEvent(PostEvent.ToggleReplies(1))
+        runCurrent()
+
+        // More replies in flight, then hide, refresh and open again before page 2 answers.
+        repo.repliesGate = CompletableDeferred()
+        vm.onEvent(PostEvent.LoadMoreReplies(1))
+        runCurrent()
+        vm.onEvent(PostEvent.ToggleReplies(1))
+        vm.onEvent(PostEvent.Refresh)
+        runCurrent()
+        vm.onEvent(PostEvent.ToggleReplies(1))
+        runCurrent()
+        assertTrue(vm.state.value.replies.getValue(1).isLoading)
+
+        repo.repliesGate!!.complete(Unit)
+        runCurrent()
+        val replies = vm.state.value.replies.getValue(1)
+        assertEquals(listOf(11L), replies.items.map { it.id })
+        assertEquals(1, replies.page)
+        assertTrue(replies.hasMore)
+        assertFalse(replies.isLoading)
+    }
+
+    @Test
+    fun sentCommentKeepsWhatWasTypedMeanwhile() = runTest {
+        repo.addCommentGate = CompletableDeferred()
+        repo.addCommentResult = added(comment(3))
+        val vm = open()
+        vm.onEvent(PostEvent.InputChanged("First"))
+        vm.onEvent(PostEvent.Send)
+        runCurrent()
+        vm.onEvent(PostEvent.InputChanged("Second"))
+        vm.onEvent(PostEvent.ReplyTo(c2))
+        runCurrent()
+
+        repo.addCommentGate!!.complete(Unit)
+        runCurrent()
+        assertEquals("Second", vm.state.value.input)
+        assertEquals(c2, vm.state.value.replyingTo)
+    }
+
+    @Test
+    fun commentSentDuringARefreshStays() = runTest {
+        val vm = open()
+        val mine = comment(3)
+        repo.addCommentResult = added(mine)
+        // The refresh's answer was read before the comment existed.
+        repo.commentsGate = CompletableDeferred()
+        vm.onEvent(PostEvent.RefreshComments)
+        runCurrent()
+        vm.onEvent(PostEvent.InputChanged("Mine"))
+        vm.onEvent(PostEvent.Send)
+        runCurrent()
+
+        repo.commentsGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(1L, 2L, 3L), vm.state.value.comments.map { it.id })
+        assertEquals(3, vm.state.value.total)
+    }
+
+    @Test
+    fun countedOnlyCommentRaisesTheTotal() = runTest {
+        repo.commentsResult = { _, _ -> page(listOf(c1, c2), lastPage = 2, total = 25) }
+        val vm = open()
+        repo.addCommentResult = added(comment(30))
+        vm.onEvent(PostEvent.InputChanged("Late"))
+        vm.onEvent(PostEvent.Send)
+        runCurrent()
+        assertEquals(listOf(1L, 2L), vm.state.value.comments.map { it.id })
+        assertEquals(26, vm.state.value.total)
     }
 }

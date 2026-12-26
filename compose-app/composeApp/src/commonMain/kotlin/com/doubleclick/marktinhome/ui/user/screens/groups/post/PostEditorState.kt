@@ -45,7 +45,10 @@ data class PostEditorState(
     /** Saved and handed back to the feed: the editor closes. */
     val savedPostId: Long? = null,
     /** Attachments of the edited post this app can't show: saving drops them, and the editor says so. */
-    val droppedAttachments: Int = 0
+    val droppedAttachments: Int = 0,
+    /** The text and media the editor opened with (empty for a new post): anything else is a draft. */
+    val originalBody: String = "",
+    val originalMediaIds: List<Long> = emptyList()
 ) {
     private val photoCount: Int get() = items.count { it.type == PostMediaType.IMAGE }
     private val hasVideo: Boolean get() = items.any { it.type == PostMediaType.VIDEO }
@@ -61,4 +64,7 @@ data class PostEditorState(
 
     /** Uploading picked files (not sending the post yet). */
     val isUploading: Boolean get() = isPosting && uploaded < toUpload
+
+    /** Text or media that leaving would lose (not while posting): Back asks "Discard this post?" first. */
+    val hasDraft: Boolean get() = !isPosting && (body.trim() != originalBody.trim() || items.map { it.id } != originalMediaIds)
 }

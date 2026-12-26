@@ -39,7 +39,7 @@ import com.doubleclick.marktinhome.generated.resources.post_delete
 import com.doubleclick.marktinhome.generated.resources.post_delete_message
 import com.doubleclick.marktinhome.generated.resources.post_delete_title
 import com.doubleclick.marktinhome.generated.resources.post_edit
-import com.doubleclick.marktinhome.generated.resources.post_edited
+import com.doubleclick.marktinhome.generated.resources.post_date_edited
 import com.doubleclick.marktinhome.generated.resources.post_options
 import com.doubleclick.marktinhome.generated.resources.post_see_more
 import com.doubleclick.marktinhome.generated.resources.post_share
@@ -58,7 +58,8 @@ private const val COLLAPSED_LINES = 6
  * was), the text (collapsed after [COLLAPSED_LINES] lines with "See more"), the media, then the reaction
  * button, "N comments" ([onOpenComments]) and Share. The menu offers Edit when [Post.canEdit] and
  * Delete when [Post.canDelete], Delete after a confirmation. With [enabled] false (the skeleton's
- * stand-ins) nothing reacts to a tap.
+ * stand-ins) nothing reacts to a tap. A video shows its first frame only with [videoFrame] (the post
+ * page): in the feed a placeholder stands in, so no video is downloaded to draw a frame.
  */
 @Composable
 fun PostCard(
@@ -71,7 +72,8 @@ fun PostCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    videoFrame: Boolean = false
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth().padding(vertical = Dimens.spaceSm)) {
@@ -85,6 +87,7 @@ fun PostCard(
                 onOpenImage = onOpenImage,
                 onOpenVideo = onOpenVideo,
                 enabled = enabled,
+                videoFrame = videoFrame,
                 modifier = Modifier.padding(top = Dimens.spaceSm)
             )
         }
@@ -144,7 +147,7 @@ private fun PostAuthor(post: Post, enabled: Boolean, onEdit: () -> Unit, onDelet
             )
             val date = formatLocalDateTime(post.createdAt)
             Text(
-                if (post.edited) "$date · ${stringResource(Res.string.post_edited)}" else date,
+                if (post.edited) stringResource(Res.string.post_date_edited, date) else date,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

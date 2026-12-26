@@ -125,7 +125,8 @@ class PostScreen(val postId: Long) : Screen {
                                     onOpenImage = { navigator.push(ImageViewerScreen(it)) },
                                     onOpenVideo = { navigator.push(VideoPlayerScreen(it)) },
                                     onEdit = { navigator.openPostEditor(post.groupId, json().encodeToString(post)) },
-                                    onDelete = { viewModel.onEvent(PostEvent.DeletePost) }
+                                    onDelete = { viewModel.onEvent(PostEvent.DeletePost) },
+                                    videoFrame = true
                                 )
                             }
                             comments(state, viewModel::onEvent)

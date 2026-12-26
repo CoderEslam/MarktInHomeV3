@@ -23,8 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -40,7 +42,9 @@ import com.doubleclick.marktinhome.generated.resources.comment_hide_replies
 import com.doubleclick.marktinhome.generated.resources.comment_like
 import com.doubleclick.marktinhome.generated.resources.comment_options
 import com.doubleclick.marktinhome.generated.resources.comment_reply
-import com.doubleclick.marktinhome.generated.resources.comment_unlike
+import com.doubleclick.marktinhome.generated.resources.comment_liked
+import com.doubleclick.marktinhome.generated.resources.comment_like_count
+import com.doubleclick.marktinhome.generated.resources.comment_like_description
 import com.doubleclick.marktinhome.generated.resources.comment_view_replies
 import com.doubleclick.marktinhome.generated.resources.confirm_no
 import com.doubleclick.marktinhome.theme.AppIcons
@@ -157,18 +161,28 @@ internal fun CommentItem(
     }
 }
 
-/** Like with its count, in the accent color while I like it. */
+/** Like with its count, in the accent color while I like it ("Liked" to a screen reader). */
 @Composable
 private fun LikeButton(liked: Boolean, count: Int, onClick: () -> Unit) {
     val color = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    val description = stringResource(if (liked) Res.string.comment_unlike else Res.string.comment_like)
-    TextButton(onClick = onClick, contentPadding = ActionPadding, modifier = Modifier.semantics { contentDescription = description }) {
+    val description = if (count > 0) pluralStringResource(Res.plurals.comment_like_description, count, count)
+    else stringResource(Res.string.comment_like)
+    val likedState = stringResource(Res.string.comment_liked)
+    TextButton(
+        onClick = onClick,
+        contentPadding = ActionPadding,
+        modifier = Modifier.semantics {
+            contentDescription = description
+            if (liked) stateDescription = likedState
+        }
+    ) {
         Icon(AppIcons.Like, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Text(
-            if (count > 0) "${stringResource(Res.string.comment_like)} · $count" else stringResource(Res.string.comment_like),
+            if (count > 0) pluralStringResource(Res.plurals.comment_like_count, count, count) else stringResource(Res.string.comment_like),
             color = color,
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(start = Dimens.spaceXs)
+            // The button's description already says it, with the count.
+            modifier = Modifier.padding(start = Dimens.spaceXs).clearAndSetSemantics {}
         )
     }
 }

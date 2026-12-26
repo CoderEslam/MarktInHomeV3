@@ -51,7 +51,7 @@ class GroupViewModel(
                 when (change) {
                     is GroupUpdates.Change.Edited ->
                         if (change.group.id == currentState.group?.id) onEvent(GroupEvent.GroupEdited(change.group))
-                    is GroupUpdates.Change.PostSaved -> onEvent(GroupEvent.PostSaved(change.post))
+                    is GroupUpdates.Change.PostSaved -> onEvent(GroupEvent.PostSaved(change.post, change.isNew))
                     // Deleted meanwhile (the editor's save got a 404): its row goes too.
                     is GroupUpdates.Change.PostGone -> pager.mutate { rows -> rows.filterNot { it.id == change.postId } }
                     // Reacted to or commented on its own page: the row follows (a post not shown stays out).
@@ -78,7 +78,8 @@ class GroupViewModel(
             is GroupEvent.React -> postActions.react(event.postId, event.reaction)
             is GroupEvent.ToggleLike -> postActions.toggleLike(event.postId)
             is GroupEvent.DeletePost -> postActions.delete(event.postId)
-            is GroupEvent.PostSaved -> onPostSaved(event.post)
+            is GroupEvent.PostSaved -> onPostSaved(event.post, event.isNew)
+            GroupEvent.ScrolledToTop -> updateState { it.copy(scrollToTop = false) }
         }
     }
 
@@ -121,14 +122,20 @@ class GroupViewModel(
         }
     }
 
-    /** A new post goes first; an edited one replaces its row. Posts of other groups are not this page's. */
-    private fun onPostSaved(post: Post) {
+    /**
+     * A new post goes first (once) and the feed scrolls to it; an edited one replaces its row if shown
+     * and is never added. Posts of other groups are not this page's.
+     */
+    private fun onPostSaved(post: Post, isNew: Boolean) {
         val shownId = currentState.group?.id ?: return
         if (post.groupId != shownId || pager.state.value.query != shownId) return
+        val shown = pager.state.value.items.any { it.id == post.id }
         pager.mutate { rows ->
-            if (rows.any { it.id == post.id }) rows.map { if (it.id == post.id) post else it }
-            else listOf(post) + rows
+            if (shown) rows.map { if (it.id == post.id) post else it }
+            else if (isNew) listOf(post) + rows
+            else rows
         }
+        if (isNew && !shown) updateState { it.copy(scrollToTop = true) }
     }
 
     private fun onPage(paged: Pager.State<Long, Post>) {

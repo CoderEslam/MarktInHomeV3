@@ -185,7 +185,7 @@ class GroupFeedTest {
         val vm = open()
         assertEquals(20, vm.state.value.posts.size)
 
-        vm.onEvent(GroupEvent.PostSaved(post(41)))
+        vm.onEvent(GroupEvent.PostSaved(post(41), isNew = true))
         runCurrent()
         assertEquals(41L, vm.state.value.posts.first().id)
         assertEquals(21, vm.state.value.posts.size)
@@ -205,14 +205,14 @@ class GroupFeedTest {
     @Test
     fun editedPostReplacesItsRow() = runTest {
         val vm = open()
-        vm.onEvent(GroupEvent.PostSaved(post(2, body = "Edited").copy(edited = true)))
+        vm.onEvent(GroupEvent.PostSaved(post(2, body = "Edited").copy(edited = true), isNew = false))
         runCurrent()
         assertEquals(listOf(1L, 2L), vm.state.value.posts.map { it.id })
         assertEquals("Edited", vm.post(2)?.body)
         assertTrue(vm.post(2)?.edited == true)
 
         // A post of another group is not this page's.
-        vm.onEvent(GroupEvent.PostSaved(post(77).copy(groupId = 6)))
+        vm.onEvent(GroupEvent.PostSaved(post(77).copy(groupId = 6), isNew = true))
         runCurrent()
         assertNull(vm.post(77))
     }
@@ -242,5 +242,68 @@ class GroupFeedTest {
         GroupUpdates.postChanged(post(40).copy(commentCount = 1))
         runCurrent()
         assertEquals(listOf(1L, 2L), vm.state.value.posts.map { it.id })
+    }
+
+    @Test
+    fun anEditedPostThatIsNotShownIsNotAdded() = runTest {
+        val vm = open()
+        // Edited from its own page while its row is on a page not loaded here.
+        GroupUpdates.postSaved(post(40, body = "Edited"), isNew = false)
+        runCurrent()
+        assertEquals(listOf(1L, 2L), vm.state.value.posts.map { it.id })
+    }
+
+    @Test
+    fun myNewPostScrollsTheFeedToTheTop() = runTest {
+        val vm = open()
+        assertFalse(vm.state.value.scrollToTop)
+        GroupUpdates.postSaved(post(41), isNew = true)
+        runCurrent()
+        assertTrue(vm.state.value.scrollToTop)
+        vm.onEvent(GroupEvent.ScrolledToTop)
+        runCurrent()
+        assertFalse(vm.state.value.scrollToTop)
+
+        // An edit stays where it is.
+        GroupUpdates.postSaved(post(2, body = "Edited"), isNew = false)
+        runCurrent()
+        assertFalse(vm.state.value.scrollToTop)
+    }
+
+    @Test
+    fun reactionsStillReachTheServerAfterLeaving() = runTest {
+        repo.reactionGate = CompletableDeferred()
+        val vm = open()
+        vm.onEvent(GroupEvent.React(1, Reaction.LOVE))
+        runCurrent()
+        vm.onEvent(GroupEvent.React(1, Reaction.WOW))
+        runCurrent()
+
+        models.disposeAll()
+        repo.reactionGate!!.complete(Unit)
+        runCurrent()
+        // The queued newer choice is sent too: the server ends on it.
+        assertEquals(listOf<Pair<Long, Reaction?>>(1L to Reaction.LOVE, 1L to Reaction.WOW), repo.reactionRequests)
+    }
+
+    @Test
+    fun aFailureInTheMiddleOfAReactionChainEndsOnTheLastChoice() = runTest {
+        repo.reactionGate = CompletableDeferred()
+        repo.reactionAnswer = { _, reaction ->
+            if (reaction == Reaction.LOVE) RequestState.Error("boom", StatusCode.InternalServerError)
+            else RequestState.Success(ApiBaseResponse(data = ReactionSummary(reactionCount = 4, myReaction = reaction)))
+        }
+        val vm = open()
+        vm.onEvent(GroupEvent.React(1, Reaction.LOVE))
+        runCurrent()
+        vm.onEvent(GroupEvent.React(1, Reaction.WOW))
+        runCurrent()
+
+        repo.reactionGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(listOf<Pair<Long, Reaction?>>(1L to Reaction.LOVE, 1L to Reaction.WOW), repo.reactionRequests)
+        assertEquals(Reaction.WOW, vm.post(1)?.myReaction)
+        assertEquals(4, vm.post(1)?.reactionCount)
+        assertEquals("", vm.state.value.message)
     }
 }

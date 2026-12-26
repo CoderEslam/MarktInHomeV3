@@ -32,6 +32,7 @@ import com.doubleclick.marktinhome.generated.resources.chat_open_photo
 import com.doubleclick.marktinhome.generated.resources.chat_play_video
 import com.doubleclick.marktinhome.generated.resources.image_position
 import com.doubleclick.marktinhome.generated.resources.message_preview_photo
+import com.doubleclick.marktinhome.generated.resources.message_preview_video
 import com.doubleclick.marktinhome.generated.resources.post_media_unknown
 import com.doubleclick.marktinhome.generated.resources.post_photo_counter
 import com.doubleclick.marktinhome.theme.AppIcons
@@ -40,9 +41,10 @@ import com.doubleclick.marktinhome.ui.components.RemoteImage
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * A post's media, full width: one photo; 2 to 10 photos as a pager with "1/3" and dots; or a video as
- * its first frame (Coil's video decoder on Android) under a play icon. A photo opens [onOpenImage], the
- * video [onOpenVideo]. Media of a type this app does not know is never drawn as a photo: it gets a line
+ * A post's media, full width: one photo; 2 to 10 photos as a pager with "1/3" and dots; or a video
+ * under a play icon. With [videoFrame] (the post page) the video shows its first frame (Coil's video
+ * decoder on Android, which downloads the file); without it (the feed) a dark placeholder labelled
+ * "Video" stands in and nothing is fetched. A photo opens [onOpenImage], the video [onOpenVideo]. Media of a type this app does not know is never drawn as a photo: it gets a line
  * of text instead.
  */
 @Composable
@@ -51,7 +53,8 @@ fun PostMediaView(
     onOpenImage: (String) -> Unit,
     onOpenVideo: (String) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    videoFrame: Boolean = false
 ) {
     val video = media.firstOrNull { it.type == PostMediaType.VIDEO }
     val photos = media.filter { it.type == PostMediaType.IMAGE }
@@ -59,7 +62,7 @@ fun PostMediaView(
     if (video == null && photos.isEmpty() && !hasUnknown) return
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceSm)) {
         when {
-            video != null -> VideoFrame(video.url, onClick = { onOpenVideo(video.url) }, enabled = enabled)
+            video != null -> VideoFrame(video.url, showFrame = videoFrame, onClick = { onOpenVideo(video.url) }, enabled = enabled)
             photos.size == 1 -> {
                 val url = photos.single().url
                 RemoteImage(
@@ -126,7 +129,7 @@ private fun PhotoPager(urls: List<String>, onOpenImage: (String) -> Unit, enable
 }
 
 @Composable
-private fun VideoFrame(url: String, onClick: () -> Unit, enabled: Boolean) {
+private fun VideoFrame(url: String, showFrame: Boolean, onClick: () -> Unit, enabled: Boolean) {
     val playLabel = stringResource(Res.string.chat_play_video)
     Box(
         Modifier
@@ -136,16 +139,21 @@ private fun VideoFrame(url: String, onClick: () -> Unit, enabled: Boolean) {
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = playLabel, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        RemoteImage(url = url, modifier = Modifier.fillMaxSize())
-        Icon(
-            AppIcons.Play,
-            contentDescription = playLabel,
-            tint = Color.White,
-            modifier = Modifier
-                .size(56.dp)
-                .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-                .padding(14.dp)
-        )
+        if (showFrame) RemoteImage(url = url, modifier = Modifier.fillMaxSize())
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimens.spaceSm)) {
+            Icon(
+                AppIcons.Play,
+                contentDescription = playLabel,
+                tint = Color.White,
+                modifier = Modifier
+                    .size(56.dp)
+                    .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                    .padding(14.dp)
+            )
+            if (!showFrame) {
+                Text(stringResource(Res.string.message_preview_video), style = MaterialTheme.typography.labelLarge, color = Color.White)
+            }
+        }
     }
 }
 

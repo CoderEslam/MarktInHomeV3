@@ -25,7 +25,9 @@ data class GroupState(
     /** The next page failed: the posts stay, the footer offers a retry. */
     val loadMoreError: String = "",
     /** A first answer came for the posts: later loads show the spinner, not the skeleton. */
-    val postsLoaded: Boolean = false
+    val postsLoaded: Boolean = false,
+    /** My new post was put first: the feed scrolls to the top once, then sends `ScrolledToTop`. */
+    val scrollToTop: Boolean = false
 ) {
     /** Only the owner may edit the group. */
     val canEdit: Boolean get() = group?.isOwner == true

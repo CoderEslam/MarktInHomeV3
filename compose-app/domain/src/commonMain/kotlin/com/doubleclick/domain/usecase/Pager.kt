@@ -17,7 +17,8 @@ import kotlinx.coroutines.flow.update
  *   overwrite newer results.
  * - A failed first page sets [State.error]; a failed next page keeps the rows already shown and
  *   sets [State.loadMoreError] ([loadMore] retries it).
- * - [mutate] changes the rows already loaded (an order was accepted and must change or leave).
+ * - [mutate] changes the rows already loaded (an order was accepted and must change or leave);
+ *   [addToTotal] counts a row that will come with a later page.
  */
 open class Pager<Q : Any, T>(
     private val idOf: (T) -> Any,
@@ -78,6 +79,11 @@ open class Pager<Q : Any, T>(
             val rows = transform(s.items)
             s.copy(items = rows, total = (s.total + rows.size - s.items.size).coerceAtLeast(0))
         }
+    }
+
+    /** Changes only the total: a row added on the server that comes with a page not loaded yet. */
+    fun addToTotal(delta: Int) {
+        _state.update { it.copy(total = (it.total + delta).coerceAtLeast(0)) }
     }
 
     private suspend fun fetchPage(query: Q, page: Int, requestGeneration: Int) {

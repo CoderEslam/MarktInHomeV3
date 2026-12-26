@@ -20,6 +20,8 @@ sealed interface GroupEvent {
     data class ToggleLike(val postId: Long) : GroupEvent
     /** Confirmed in the dialog. */
     data class DeletePost(val postId: Long) : GroupEvent
-    /** A post saved in the post editor: a new one goes first, an edited one replaces its row. */
-    data class PostSaved(val post: Post) : GroupEvent
+    /** A post saved in the post editor: a new one ([isNew]) goes first, an edited one replaces its row if shown. */
+    data class PostSaved(val post: Post, val isNew: Boolean) : GroupEvent
+    /** The feed was scrolled to the top after [GroupState.scrollToTop]. */
+    data object ScrolledToTop : GroupEvent
 }

@@ -24,9 +24,13 @@ actual fun rememberImagesPicker(
     val scope = rememberCoroutineScope()
     val latestPicked by rememberUpdatedState(onPicked)
     val latestFailed by rememberUpdatedState(onFailed)
-    // The system picker refuses a limit below 2; the caller refuses photos past its own limit.
+    // The system picker refuses a limit below 2, and the older fallback picker has no limit at all:
+    // the photos past [maxCount] are cut below, before any of them is decoded.
     val contract = remember(maxCount) { ActivityResultContracts.PickMultipleVisualMedia(maxCount.coerceAtLeast(2)) }
-    val launcher = rememberLauncherForActivityResult(contract) { uris ->
+    val launcher = rememberLauncherForActivityResult(contract) { picked ->
+        val uris = picked.take(maxCount.coerceAtLeast(0))
+        val cut = uris.size < picked.size
+        if (uris.isEmpty() && cut) latestFailed("post_too_many_photos")
         if (uris.isNotEmpty()) {
             scope.launch {
                 // Decoding and compressing camera photos is heavy: off the main thread, one by one.
@@ -39,6 +43,7 @@ actual fun rememberImagesPicker(
                 when {
                     encoded.any { it == null } -> latestFailed("image_pick_failed")
                     photos.size < encoded.size -> latestFailed("image_too_large")
+                    cut -> latestFailed("post_too_many_photos")
                 }
                 if (photos.isNotEmpty()) latestPicked(photos)
             }

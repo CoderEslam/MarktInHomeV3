@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,7 +38,8 @@ private val PhotoSize = 88.dp
 /**
  * The top of a group's page: the cover as the background, the round group photo over its lower
  * edge, the name, the details, and "Created by {owner} · {date}". Tapping the owner's name opens
- * the chat with them ([onOpenOwner]); on my own group the name is plain text.
+ * the chat with them ([onOpenOwner]) through a 48dp target; on my own group, or with no name, it is
+ * plain text.
  */
 @Composable
 fun GroupHeader(
@@ -85,22 +88,27 @@ private fun CreatedBy(group: Group, onOpenOwner: (Long) -> Unit) {
     val template = stringResource(Res.string.group_created_by)
     val prefix = template.substringBefore(OWNER_ARG).replace(DATE_ARG, date)
     val suffix = template.substringAfter(OWNER_ARG, missingDelimiterValue = "").replace(DATE_ARG, date)
-    // The owner's name opens the chat with them, unless the owner is me.
-    val tappable = !group.isOwner && owner.id > 0
+    // The owner's name opens the chat with them, unless the owner is me (or has no name to tap).
+    val tappable = !group.isOwner && owner.id > 0 && owner.name.isNotBlank()
     val style = MaterialTheme.typography.bodyMedium
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     FlowRow(verticalArrangement = Arrangement.Center) {
-        Text(prefix, style = style, color = color)
+        Text(prefix, style = style, color = color, modifier = Modifier.align(Alignment.CenterVertically))
         Text(
             owner.name,
             style = style,
             color = if (tappable) MaterialTheme.colorScheme.primary else color,
             fontWeight = if (tappable) FontWeight.SemiBold else null,
             modifier = if (tappable) {
-                Modifier.clickable(role = Role.Button, onClick = { onOpenOwner(owner.id) })
-            } else Modifier
+                // A 48dp target, the name centered in it.
+                Modifier
+                    .align(Alignment.CenterVertically)
+                    .clickable(role = Role.Button, onClick = { onOpenOwner(owner.id) })
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight(Alignment.CenterVertically)
+            } else Modifier.align(Alignment.CenterVertically)
         )
-        Text(suffix, style = style, color = color)
+        Text(suffix, style = style, color = color, modifier = Modifier.align(Alignment.CenterVertically))
     }
 }
 

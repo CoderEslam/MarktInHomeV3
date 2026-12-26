@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -89,6 +90,13 @@ class GroupScreen(val groupId: String) : Screen {
             listState,
             enabled = state.hasMorePosts && !state.isLoadingPosts && !state.isLoadingMorePosts && state.loadMoreError.isEmpty()
         ) { viewModel.onEvent(GroupEvent.LoadMorePosts) }
+        // My new post was put first: show it.
+        LaunchedEffect(state.scrollToTop) {
+            if (state.scrollToTop) {
+                listState.animateScrollToItem(0)
+                viewModel.onEvent(GroupEvent.ScrolledToTop)
+            }
+        }
 
         Column(Modifier.fillMaxSize()) {
             AppTopBar(

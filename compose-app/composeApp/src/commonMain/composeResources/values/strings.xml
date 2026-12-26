@@ -341,7 +341,7 @@
     <string name="post_new">New post</string>
     <string name="posts_empty">No posts yet. Be the first to post.</string>
     <string name="post_gone">This post is no longer available.</string>
-    <string name="post_edited">Edited</string>
+    <string name="post_date_edited">%1$s · Edited</string>
     <string name="post_see_more">See more</string>
     <plurals name="post_comments_count">
         <item quantity="one">%1$d comment</item>
@@ -399,7 +399,15 @@
     <string name="post_comments_empty">No comments yet. Be the first to comment.</string>
     <string name="comment_gone">This comment is no longer available.</string>
     <string name="comment_like">Like</string>
-    <string name="comment_unlike">Unlike</string>
+    <plurals name="comment_like_count">
+        <item quantity="one">Like · %1$d</item>
+        <item quantity="other">Like · %1$d</item>
+    </plurals>
+    <plurals name="comment_like_description">
+        <item quantity="one">Like, %1$d like</item>
+        <item quantity="other">Like, %1$d likes</item>
+    </plurals>
+    <string name="comment_liked">Liked</string>
     <string name="comment_reply">Reply</string>
     <plurals name="comment_view_replies">
         <item quantity="one">View %1$d reply</item>

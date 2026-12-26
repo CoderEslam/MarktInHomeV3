@@ -311,4 +311,35 @@ class PostEditorViewModelTest {
         assertNull(vm.state.value.savedPostId)
         assertEquals(listOf<GroupUpdates.Change>(GroupUpdates.Change.PostGone(9)), handedBack)
     }
+
+    @Test
+    fun aDraftAsksBeforeLeaving() = runTest {
+        val vm = open()
+        assertFalse(vm.state.value.hasDraft)
+        vm.onEvent(PostEditorEvent.BodyChanged("Hello"))
+        assertTrue(vm.state.value.hasDraft)
+        vm.onEvent(PostEditorEvent.BodyChanged("  "))
+        assertFalse(vm.state.value.hasDraft)
+        vm.onEvent(PostEditorEvent.AddPhotos(listOf(photo("p1.jpg"))))
+        assertTrue(vm.state.value.hasDraft)
+
+        // While posting, Back follows the upload rules instead.
+        uploads.gate = CompletableDeferred()
+        vm.onEvent(PostEditorEvent.Post)
+        assertFalse(vm.state.value.hasDraft)
+        uploads.gate!!.complete(Unit)
+        runCurrent()
+    }
+
+    @Test
+    fun anEditIsADraftOnlyOnceChanged() = runTest {
+        val vm = open(Post(id = 9, groupId = 5, body = "Hello", media = listOf(PostMedia("/files/a.jpg", PostMediaType.IMAGE))))
+        assertFalse(vm.state.value.hasDraft)
+        vm.onEvent(PostEditorEvent.BodyChanged("Hello again"))
+        assertTrue(vm.state.value.hasDraft)
+        vm.onEvent(PostEditorEvent.BodyChanged("Hello"))
+        assertFalse(vm.state.value.hasDraft)
+        vm.onEvent(PostEditorEvent.Remove(vm.state.value.items.single().id))
+        assertTrue(vm.state.value.hasDraft)
+    }
 }
