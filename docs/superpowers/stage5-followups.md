@@ -75,3 +75,69 @@ Branch `rebuild/stage-5`, stacked on `rebuild/stage-4`. Plans:
   - a reply moved to another parent in a newer export is skipped;
   - no test for a claim refused because the old user was already imported elsewhere.
 - **Before your real run:** one manual `dev,import` run against a copy of `backend/data/pg`, not the live one.
+
+## App (done: commits 2b54243..d888f10)
+
+**Tests:** 510, 0 failures, from a fresh uncached run on the final commit. **Build:** `assembleDebug` succeeds.
+
+### What stage 5 adds to the app
+- **Links from other apps.** A link tapped in another app opens MarktInHome at the right screen. That covers new `marktinhome://` links and the old app's `https://www.market.doubleclick.com/...` links (product, group and post). Android shows a chooser for the web ones, because there is no verified domain yet (spec 8.4).
+- **Signed out.** A link tapped while signed out waits until you sign in, then opens. Signing out drops it.
+- **Old keys.** A link with an old Firebase key shows a short loading screen while the server looks it up, then opens the target.
+  - If nothing matches, it shows "This link doesn't point to anything in MarktInHome.".
+  - A link to yourself shows "This is your own code.".
+- **Old QR codes.** The scanner now opens old QR codes too: `<uid>/chat` opens that chat and `<groupId>/group` opens that group.
+- **Polish:**
+  - the group feed no longer jumps to the top on a later return;
+  - the Groups list updates its post counts after a delete;
+  - keywords "a,b" become "a b";
+  - Home and the product editor refresh after an admin edit;
+  - the scanner stops re-checking a deleted account's code;
+  - the dashboard map no longer zooms all the way in when every order comes from one address.
+
+### Rulings (decisions taken on your behalf)
+1. **The resolver screen** was added in two steps: Task 2 created it and Task 3 filled it in. Cost if wrong: none.
+2. **The resolver screen's parameter** is called `linkKey`, because the screen library already uses `key`. Cost if wrong: a rename.
+3. **Added to the polish task:** a link to your own profile shows "This is your own code." instead of opening a chat with yourself, like the scanner. Cost if wrong: one small fix.
+4. **The Groups list quietly reloads after a post is deleted,** keeping the rows you can see. The delete event doesn't say which group the post was in, so the count can't be updated on its own. Cost if wrong: one extra list request per delete.
+5. **A deleted account's code stays ignored** until you close the scanner. Reopening it starts fresh. Cost if wrong: a restored account's code needs the scanner reopened.
+6. **The final batch included four small review items:**
+   - web pages can no longer trigger the notification-tap path;
+   - the link screen loads the same way as other screens;
+   - out-of-date test comments are corrected;
+   - tapping the same link twice still stacking two screens is parked (see below).
+
+   Cost if wrong: none.
+
+**Parked:** tapping the same link twice opens two copies of the screen, so Back steps through both. Fixing it means teaching the tabs to match product, group and post screens, which is a new navigation rule.
+
+### Reviews
+- **Tasks 1–3** (link lookup, link reader, opening links) were approved first time.
+- **Task 4** (polish) needed one small round: a test that the scanner still retries after a network error, plus a corrected comment and a test name.
+- **The whole-app review** found nothing critical or important and said the branch is ready to merge. It also checked that the reader handles every link and QR format the old app actually produced.
+
+### To check on a phone or emulator, with you
+- **Each link, from a cold start:**
+  - `adb shell am start -a android.intent.action.VIEW -d "marktinhome://product/1"` opens the product;
+  - an old `https://www.market.doubleclick.com/product/<imported key>` link opens it after the import;
+  - `.../product/NoUrl` opens the app with nothing on screen.
+- **While signed out:** the same link opens after you sign in.
+- **Old QR code:** scan one from the old app (`<uid>/chat`) with the other phone.
+- **Polish checks:**
+  - the feed's scroll after posting;
+  - the Groups count after a delete;
+  - the dashboard map with one address.
+
+### Deferred minor items
+- **Links:**
+  - a link sent without "new task" by some chat apps opens a second app window (fix later with a hand-off into our own window);
+  - the polish task's scroll helper is called directly by the screen;
+  - the resolver re-checks a link if you return to it after more than 5 seconds (it is normally replaced right away);
+  - an unused loading flag, and an uncommented "empty answer = gone".
+- **Tests:**
+  - a few link shapes are checked only by reading the code: web `group/abc`, `product/x/y`, `something/chat/extra`, `//`, `USER/1`, `/uidA/7`;
+  - some names, comments and index access;
+  - the own-code snackbar wiring is not unit-tested.
+- **Admin refresh:**
+  - an admin edit that arrives during a load is dropped;
+  - the editor test doesn't check that the form survives a failed quiet reload.
