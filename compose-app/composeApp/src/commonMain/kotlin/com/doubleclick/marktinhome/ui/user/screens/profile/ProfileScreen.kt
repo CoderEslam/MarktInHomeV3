@@ -38,6 +38,7 @@ import com.doubleclick.marktinhome.generated.resources.log_out
 import com.doubleclick.marktinhome.generated.resources.logout_confirm_message
 import com.doubleclick.marktinhome.generated.resources.logout_confirm_title
 import com.doubleclick.marktinhome.generated.resources.messages_title
+import com.doubleclick.marktinhome.generated.resources.open_dashboard
 import com.doubleclick.marktinhome.generated.resources.open_favorites
 import com.doubleclick.marktinhome.generated.resources.open_incoming_orders
 import com.doubleclick.marktinhome.generated.resources.open_my_orders
@@ -51,6 +52,7 @@ import com.doubleclick.marktinhome.ui.user.openAdminAds
 import com.doubleclick.marktinhome.ui.user.openAdminCategories
 import com.doubleclick.marktinhome.ui.user.openAdminTrademarks
 import com.doubleclick.marktinhome.ui.user.openConversations
+import com.doubleclick.marktinhome.ui.user.openDashboard
 import com.doubleclick.marktinhome.ui.user.openEditProfile
 import com.doubleclick.marktinhome.ui.user.openFavorites
 import com.doubleclick.marktinhome.ui.user.openIncomingOrders
@@ -107,6 +109,8 @@ class ProfileScreen : Screen {
                     ProfileRow(AppIcons.Favorite, stringResource(Res.string.open_favorites), onClick = { navigator.openFavorites() })
                     // Any account can sell, so everyone sees their products.
                     ProfileRow(AppIcons.MyProducts, stringResource(Res.string.open_my_products), onClick = { navigator.openMyProducts() })
+                    // Same for the sales dashboard.
+                    ProfileRow(AppIcons.Dashboard, stringResource(Res.string.open_dashboard), onClick = { navigator.openDashboard() })
                     // Admin rows show only for admins; the server is still the authority (a 403 shows its message).
                     if (state.user.isAdmin) {
                         Text(

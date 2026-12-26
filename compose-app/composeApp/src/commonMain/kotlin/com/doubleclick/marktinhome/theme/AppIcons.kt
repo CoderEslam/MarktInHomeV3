@@ -3,6 +3,7 @@ package com.doubleclick.marktinhome.theme
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.Award
+import compose.icons.feathericons.TrendingUp
 import compose.icons.feathericons.Grid
 import compose.icons.feathericons.Monitor
 import compose.icons.feathericons.ArrowLeft
@@ -105,6 +106,7 @@ internal object AppIcons {
     val MoreReactions get() = FeatherIcons.ChevronUp
     val NewPost get() = FeatherIcons.Edit2
     val MyProducts get() = FeatherIcons.Tag
+    val Dashboard get() = FeatherIcons.TrendingUp
     val AdminCategories get() = FeatherIcons.Grid
     val AdminTrademarks get() = FeatherIcons.Award
     val AdminAds get() = FeatherIcons.Monitor

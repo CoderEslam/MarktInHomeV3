@@ -40,6 +40,7 @@ import com.doubleclick.marktinhome.ui.user.screens.profile.ProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.profile.editProfile.EditProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.search.SearchScreen
 import com.doubleclick.marktinhome.ui.user.screens.selling.editor.ProductEditorScreen
+import com.doubleclick.marktinhome.ui.user.screens.dashboard.DashboardScreen
 import com.doubleclick.marktinhome.ui.user.screens.selling.mine.MyProductsScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.media.ImageViewerScreen
 import com.doubleclick.marktinhome.ui.user.screens.chat.media.VideoPlayerScreen
@@ -79,7 +80,7 @@ class ScreenSerializationTest {
         GroupScreen(groupId = "1"), CreateGroupScreen(), EditGroupScreen(groupId = 1),
         PostEditorScreen(groupId = 1, postJson = null), PostEditorScreen(groupId = 1, postJson = json().encodeToString(Post(id = 4))),
         PostScreen(postId = 4),
-        MyProductsScreen(), ProductEditorScreen(productJson = null),
+        MyProductsScreen(), DashboardScreen(), ProductEditorScreen(productJson = null),
         ProductEditorScreen(productJson = json().encodeToString(ProductDetail(id = 9))),
         AdminCategoriesScreen(), AdminTrademarksScreen(), AdminAdsScreen(),
         AdminItemFormScreen(kind = "CATEGORY", itemJson = null, parentId = null),
@@ -128,7 +129,7 @@ class ScreenSerializationTest {
             { MyOrdersScreen() }, { IncomingOrdersScreen() }, { GroupsScreen() }, { GroupScreen(groupId = "1") },
             { CreateGroupScreen() }, { EditGroupScreen(groupId = 1) },
             { PostEditorScreen(groupId = 1, postJson = null) }, { PostScreen(postId = 4) },
-            { MyProductsScreen() }, { ProductEditorScreen(productJson = null) },
+            { MyProductsScreen() }, { DashboardScreen() }, { ProductEditorScreen(productJson = null) },
             { AdminCategoriesScreen() }, { AdminTrademarksScreen() }, { AdminAdsScreen() },
             { AdminItemFormScreen(kind = "TRADEMARK", itemJson = null, parentId = null) }
         )

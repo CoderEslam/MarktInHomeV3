@@ -74,6 +74,7 @@ import com.doubleclick.domain.repo.AdminCatalogRepo
 import com.doubleclick.domain.repo.DashboardRepo
 import com.doubleclick.domain.usecase.SellerUseCase
 import com.doubleclick.marktinhome.ui.user.screens.selling.editor.ProductEditorViewModel
+import com.doubleclick.marktinhome.ui.user.screens.dashboard.DashboardViewModel
 import com.doubleclick.marktinhome.ui.user.screens.selling.mine.MyProductsViewModel
 import com.doubleclick.domain.usecase.AdminCatalogUseCase
 import com.doubleclick.domain.usecase.DashboardUseCase
@@ -182,6 +183,7 @@ val appModule = module {
     single { AdminCatalogApiService(get()) }
     single<AdminCatalogRepo> { AdminCatalogRepoImpl(get()) }
     single { AdminCatalogUseCase(get()) }
+    factory { DashboardViewModel(get()) }
     factory { AdminCategoriesViewModel(get(), get()) }
     factory { AdminTrademarksViewModel(get(), get()) }
     factory { AdminAdsViewModel(get(), get()) }

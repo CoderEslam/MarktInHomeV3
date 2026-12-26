@@ -27,6 +27,7 @@ import com.doubleclick.marktinhome.ui.user.screens.product.comments.CommentsScre
 import com.doubleclick.marktinhome.ui.user.screens.products.ProductsScreen
 import com.doubleclick.marktinhome.ui.user.screens.profile.editProfile.EditProfileScreen
 import com.doubleclick.marktinhome.ui.user.screens.search.SearchScreen
+import com.doubleclick.marktinhome.ui.user.screens.dashboard.DashboardScreen
 import com.doubleclick.marktinhome.ui.user.screens.selling.editor.ProductEditorScreen
 import com.doubleclick.marktinhome.ui.user.screens.selling.mine.MyProductsScreen
 
@@ -92,6 +93,9 @@ fun Navigator.openPostEditor(groupId: Long, postJson: String?) = push(PostEditor
 
 /** One post with its comments. */
 fun Navigator.openPost(postId: Long) = push(PostScreen(postId))
+
+/** My sales: totals, charts and a map of where the buyers are. */
+fun Navigator.openDashboard() = push(DashboardScreen())
 
 /** The products I sell. */
 fun Navigator.openMyProducts() = push(MyProductsScreen())

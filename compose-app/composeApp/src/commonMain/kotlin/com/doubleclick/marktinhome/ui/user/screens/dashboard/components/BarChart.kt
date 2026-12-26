@@ -1,0 +1,104 @@
+package com.doubleclick.marktinhome.ui.user.screens.dashboard.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** The least a bar's slot is wide: a bar is a touch target. */
+private val MinSlot = 48.dp
+private val ChartHeight = 160.dp
+
+/** A bar never vanishes: even a 0 keeps this much of the chart (also what an all-zero chart draws). */
+private const val FlatFraction = 0.02f
+
+/**
+ * Each value as a fraction (0..1) of the chart height. The tallest bar fills it; with every value
+ * 0 (or negative) there is nothing to divide by, so all bars are flat.
+ */
+fun barFractions(values: List<Float>): List<Float> {
+    val max = values.maxOrNull() ?: return emptyList()
+    if (max <= 0f) return values.map { FlatFraction }
+    return values.map { (it.coerceAtLeast(0f) / max).coerceIn(FlatFraction, 1f) }
+}
+
+/**
+ * A bar chart drawn with Canvas: one bar per value, a [labels] entry under each, [selected] bar
+ * highlighted. A slot is at least 48dp wide (the chart scrolls sideways when that does not fit),
+ * and each one reads [descriptions] (for example "March: 12 orders") to a screen reader.
+ */
+@Composable
+fun BarChart(
+    values: List<Float>,
+    labels: List<String>,
+    selected: Int?,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    descriptions: List<String> = labels
+) {
+    val fractions = barFractions(values)
+    val barColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+    val selectedColor = MaterialTheme.colorScheme.primary
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val slot: Dp = if (values.isEmpty()) MinSlot else maxOf(MinSlot, maxWidth / values.size)
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            fractions.forEachIndexed { index, fraction ->
+                val isSelected = index == selected
+                Column(
+                    Modifier
+                        .width(slot)
+                        .clickable(role = Role.Button) { onSelect(index) }
+                        .clearAndSetSemantics {
+                            contentDescription = descriptions.getOrElse(index) { labels.getOrElse(index) { "" } }
+                            role = Role.Button
+                            this.selected = isSelected
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Canvas(Modifier.fillMaxWidth().height(ChartHeight).padding(horizontal = 6.dp)) {
+                        val barHeight = size.height * fraction
+                        drawRoundRect(
+                            color = if (isSelected) selectedColor else barColor,
+                            topLeft = Offset(0f, size.height - barHeight),
+                            size = Size(size.width, barHeight),
+                            cornerRadius = CornerRadius(4.dp.toPx())
+                        )
+                    }
+                    Text(
+                        labels.getOrElse(index) { "" },
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = if (isSelected) selectedColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+}
