@@ -81,6 +81,16 @@ class SchemaIT extends ApiTestBase {
     }
 
     @Test
+    void cartVariantKeyIsCaseSensitive() {
+        long product = seedProduct();
+        long user = jdbc.queryForObject("SELECT id FROM users", Long.class);
+        String sql = "INSERT INTO cart_items(user_id, product_id, quantity, color) VALUES (?, ?, 1, ?)";
+        jdbc.update(sql, user, product, "Red");
+        jdbc.update(sql, user, product, "red");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cart_items", Long.class)).isEqualTo(2L);
+    }
+
+    @Test
     void ratingOutOfRangeRejected() {
         long product = seedProduct();
         long user = jdbc.queryForObject("SELECT id FROM users", Long.class);

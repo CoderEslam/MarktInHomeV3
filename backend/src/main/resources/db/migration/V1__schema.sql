@@ -3,7 +3,7 @@
 --
 -- Rules: every table is InnoDB utf8mb4_unicode_ci (case-insensitive), times are DATETIME(6) holding UTC
 -- (the connection sets time_zone = '+00:00'), and case-sensitive keys (legacy ids, token and code hashes,
--- device tokens, chat client ids) use utf8mb4_bin. Foreign keys are declared at table level because
+-- device tokens, chat client ids, cart and order item colour/size) use utf8mb4_bin. Foreign keys are declared at table level because
 -- MariaDB and MySQL ignore an inline REFERENCES clause.
 
 -- 6.1 Users and devices
@@ -221,8 +221,9 @@ CREATE TABLE cart_items (
     user_id    BIGINT NOT NULL,
     product_id BIGINT NOT NULL,
     quantity   INT NOT NULL,
-    color      VARCHAR(64) NOT NULL DEFAULT '',
-    size       VARCHAR(64) NOT NULL DEFAULT '',
+    -- Variant keys compare case-sensitively, as in PostgreSQL and the checkout's Java equals().
+    color      VARCHAR(64) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+    size       VARCHAR(64) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     UNIQUE KEY uq_cart_items_line (user_id, product_id, color, size),
     INDEX idx_cart_items_product (product_id),
@@ -260,8 +261,9 @@ CREATE TABLE order_items (
     product_id BIGINT NOT NULL,
     quantity   INT NOT NULL,
     unit_price DECIMAL(12,2) NOT NULL,
-    color      VARCHAR(64) NOT NULL DEFAULT '',
-    size       VARCHAR(64) NOT NULL DEFAULT '',
+    -- Variant keys compare case-sensitively, as in PostgreSQL and the checkout's Java equals().
+    color      VARCHAR(64) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+    size       VARCHAR(64) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
     INDEX idx_order_items_order (order_id),
     INDEX idx_order_items_product (product_id),
     CONSTRAINT ck_order_items_quantity CHECK (quantity >= 1),
@@ -271,6 +273,8 @@ CREATE TABLE order_items (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 6.4 Chat and stories
+-- No CHECK (user_a_id < user_b_id): MySQL 8 rejects a CHECK on columns used by a cascading foreign key.
+-- ChatService always stores the pair ordered.
 CREATE TABLE conversations (
     id              BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_a_id       BIGINT NOT NULL,
@@ -281,7 +285,6 @@ CREATE TABLE conversations (
     -- Conversation list: a user's conversations, newest activity first.
     INDEX idx_conversations_user_a_last (user_a_id, last_message_at DESC),
     INDEX idx_conversations_user_b_last (user_b_id, last_message_at DESC),
-    CONSTRAINT ck_conversations_order CHECK (user_a_id < user_b_id),
     CONSTRAINT fk_conversations_user_a FOREIGN KEY (user_a_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_conversations_user_b FOREIGN KEY (user_b_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
