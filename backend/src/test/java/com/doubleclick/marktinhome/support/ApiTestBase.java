@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -12,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.sql.Statement;
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -39,13 +41,24 @@ public abstract class ApiTestBase {
         fakePush.clear();
         List<String> tables = jdbc.queryForList(
                 "SELECT table_name FROM information_schema.tables "
-                        + "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' "
+                        + "WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' "
                         + "AND table_name <> 'flyway_schema_history'",
                 String.class);
-        if (!tables.isEmpty()) {
-            String list = String.join(", ", tables.stream().map(t -> "\"" + t + "\"").toList());
-            jdbc.execute("TRUNCATE " + list + " RESTART IDENTITY CASCADE");
-        }
+        // FOREIGN_KEY_CHECKS is per session, so every statement must run on the same connection.
+        // TRUNCATE also restarts AUTO_INCREMENT, as RESTART IDENTITY did.
+        jdbc.execute((ConnectionCallback<Void>) con -> {
+            try (Statement s = con.createStatement()) {
+                s.execute("SET FOREIGN_KEY_CHECKS = 0");
+                try {
+                    for (String t : tables) {
+                        s.execute("TRUNCATE TABLE `" + t + "`");
+                    }
+                } finally {
+                    s.execute("SET FOREIGN_KEY_CHECKS = 1");
+                }
+            }
+            return null;
+        });
     }
 
     /** Registers a user (name "Test User", password "password123") and returns the bearer token. */

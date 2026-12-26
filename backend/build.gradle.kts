@@ -17,12 +17,6 @@ repositories {
     mavenCentral()
 }
 
-dependencyManagement {
-    imports {
-        mavenBom("io.zonky.test.postgres:embedded-postgres-binaries-bom:18.7.0")
-    }
-}
-
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
@@ -30,10 +24,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
-    implementation("org.flywaydb:flyway-database-postgresql")
+    implementation("org.flywaydb:flyway-mysql")
     implementation("com.google.firebase:firebase-admin:9.12.0")
-    runtimeOnly("org.postgresql:postgresql")
-    implementation("io.zonky.test:embedded-postgres:2.2.3")
+    runtimeOnly("org.mariadb.jdbc:mariadb-java-client")
     implementation("org.jsoup:jsoup:1.24.1")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1")
 

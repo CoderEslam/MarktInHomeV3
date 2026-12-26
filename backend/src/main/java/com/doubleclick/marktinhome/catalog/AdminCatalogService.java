@@ -68,7 +68,7 @@ public class AdminCatalogService {
         }
     }
 
-    /** A product slipped in after the count: the FK (23503) refused the delete. Anything else is not ours. */
+    /** A product slipped in after the count: the FK (1451) refused the delete. Anything else is not ours. */
     private static RuntimeException hasProducts(DataIntegrityViolationException e) {
         return GlobalExceptionHandler.isConflict(e) ? ApiException.conflict(HAS_PRODUCTS) : e;
     }

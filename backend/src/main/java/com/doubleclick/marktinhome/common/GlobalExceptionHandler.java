@@ -43,7 +43,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * A foreign-key (23001/23503) or unique (23505) violation tripped by a concurrent change (for example a product
+     * A foreign-key (1451/1452/1216/1217) or unique (1062) violation tripped by a concurrent change (for example a product
      * added to a category being deleted) is a 409. Any other integrity failure (overflow, value too long, ...)
      * is permanent and falls through to the generic 500.
      */
@@ -58,15 +58,20 @@ public class GlobalExceptionHandler {
         return handleOther(e);
     }
 
-    /** True when the most specific cause is an SQLException with SQLState 23001 (restrict), 23503 (FK) or 23505 (unique). */
+    /**
+     * True when an SQLException in the cause chain carries a MariaDB/MySQL duplicate-key (1062) or foreign-key
+     * (1451/1452, and the older 1216/1217) vendor code.
+     */
     public static boolean isConflict(Throwable e) {
-        Throwable cause = org.springframework.core.NestedExceptionUtils.getMostSpecificCause(e);
-        if (cause instanceof java.sql.SQLException sql) {
-            // 23001 is what ON DELETE RESTRICT raises (NO ACTION raises 23503).
-            return switch (String.valueOf(sql.getSQLState())) {
-                case "23001", "23503", "23505" -> true;
-                default -> false;
-            };
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof java.sql.SQLException sql) {
+                switch (sql.getErrorCode()) {
+                    case 1062, 1451, 1452, 1216, 1217:
+                        return true;
+                    default:
+                        break;
+                }
+            }
         }
         return false;
     }

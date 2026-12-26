@@ -1,10 +1,24 @@
 spring:
+  config:
+    # Local settings (database, admin emails, ...) live in backend/.env, which git ignores. See .env.example.
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    hikari:
+      # Timestamps are stored as UTC DATETIME(6); the session zone makes CURRENT_TIMESTAMP(6) UTC too.
+      connection-init-sql: SET time_zone = '+00:00'
   autoconfigure:
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
   servlet:
     multipart:
       max-file-size: 50MB

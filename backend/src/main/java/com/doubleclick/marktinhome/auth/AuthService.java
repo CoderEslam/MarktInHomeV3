@@ -147,7 +147,7 @@ public class AuthService {
 
     private static boolean isEmailConflict(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t.getMessage() != null && t.getMessage().contains("uq_users_email_lower")) {
+            if (t.getMessage() != null && t.getMessage().contains("uq_users_email")) {
                 return true;
             }
         }

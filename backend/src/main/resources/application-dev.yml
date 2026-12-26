@@ -1,4 +1,2 @@
-app:
-  embedded-db:
-    port: 54329
-    data-dir: ./data/pg
+# The dev profile runs against the database in backend/.env (XAMPP MariaDB by default) and seeds demo data.
+# No settings of its own yet.

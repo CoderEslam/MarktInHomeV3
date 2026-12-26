@@ -25,6 +25,7 @@ public class Product {
     @Column(name = "last_price")
     private BigDecimal lastPrice;
     private BigDecimal discount = BigDecimal.ZERO;
+    @Column(name = "product_condition")
     private String condition = "NEW";
     private String keywords;
     @Column(name = "avg_rating")
