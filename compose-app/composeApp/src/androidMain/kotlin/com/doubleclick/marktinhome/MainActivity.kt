@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import com.doubleclick.marktinhome.core.link.LinkNavigation
 import com.doubleclick.marktinhome.core.push.NotificationPermissionRequester
 import com.doubleclick.marktinhome.core.push.PushNavigation
 import com.doubleclick.marktinhome.push.AndroidNotifications
@@ -22,7 +23,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         NotificationPermissionRequester.request = ::askNotificationPermissionOnce
         // A recreated activity (savedInstanceState != null) already handled its launch intent.
-        if (savedInstanceState == null) handleNotificationTap(intent)
+        if (savedInstanceState == null) {
+            handleNotificationTap(intent)
+            handleLink(intent)
+        }
         setContent {
             App()
         }
@@ -33,6 +37,7 @@ class MainActivity : ComponentActivity() {
         // Tapping a notification while the app is already running.
         setIntent(intent)
         handleNotificationTap(intent)
+        handleLink(intent)
     }
 
     override fun onDestroy() {
@@ -59,6 +64,18 @@ class MainActivity : ComponentActivity() {
             // Extras another app put in the intent that cannot be read (API 23-32 unparcels them here):
             // not one of our taps, and never a reason to crash.
         }
+    }
+
+    /** A share link tapped in another app (`intent.data`): LinkNavigation ignores what is not ours. */
+    private fun handleLink(intent: Intent?) {
+        if (intent == null) return
+        // Reopened from Recents: the intent the task started with, a link already handled.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.action != Intent.ACTION_VIEW) return
+        val url = intent.dataString ?: return
+        LinkNavigation.onOpened(url)
+        // Handled once: a re-delivery of this intent must not open it again.
+        intent.data = null
     }
 
     /** Android 13+: asks once, after sign-in (MainScreen calls it); never again after the user answered. */

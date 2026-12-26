@@ -32,6 +32,26 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share links of this app: marktinhome://user/1, product/1, group/1 (and group/1/post/2). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="marktinhome" />
+                <data android:host="user" />
+                <data android:host="product" />
+                <data android:host="group" />
+            </intent-filter>
+            <!-- The old app's links. No autoVerify: Android shows a chooser (spec 8.4). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="www.market.doubleclick.com" />
+                <data android:host="market.doubleclick.com" />
+            </intent-filter>
         </activity>
 
         <!--

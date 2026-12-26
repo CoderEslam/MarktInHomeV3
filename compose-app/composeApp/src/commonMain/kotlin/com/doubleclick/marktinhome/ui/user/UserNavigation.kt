@@ -1,5 +1,6 @@
 package com.doubleclick.marktinhome.ui.user
 
+import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.Navigator
 import com.doubleclick.data.json
 import com.doubleclick.domain.model.catalog.ProductQuery
@@ -124,14 +125,17 @@ fun Navigator.openScanQr() = push(ScanQrScreen())
  * not to a camera that would read the same code again). A product code's id is always a positive number.
  */
 fun Navigator.replaceWithQrTarget(target: QrTarget) {
-    when (target) {
-        is QrTarget.User -> replace(ChatScreen(target.id))
-        is QrTarget.Group -> replace(GroupScreen(target.id))
-        is QrTarget.Product -> target.id.toLongOrNull()?.let { replace(ProductScreen(it)) }
-        is QrTarget.Post -> replace(PostScreen(target.id))
-        is QrTarget.Legacy -> replace(OpenLinkScreen(target.kind, target.key))
-        QrTarget.Unknown -> Unit
-    }
+    target.toScreen()?.let { replace(it) }
+}
+
+/** The screen a link or code points at; null for [QrTarget.Unknown] and a product id that is not a number. */
+fun QrTarget.toScreen(): Screen? = when (this) {
+    is QrTarget.User -> ChatScreen(id)
+    is QrTarget.Group -> GroupScreen(id)
+    is QrTarget.Product -> id.toLongOrNull()?.let { ProductScreen(it) }
+    is QrTarget.Post -> PostScreen(id)
+    is QrTarget.Legacy -> OpenLinkScreen(kind, key)
+    QrTarget.Unknown -> null
 }
 
 /**

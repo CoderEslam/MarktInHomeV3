@@ -586,4 +586,6 @@
     <string name="qr_not_ours">This QR code isn't from MarktInHome.</string>
     <string name="qr_own_code">This is your own code.</string>
     <string name="qr_account_gone">This account no longer exists.</string>
+    <string name="link_title">Opening link</string>
+    <string name="link_gone">This link doesn't point to anything in MarktInHome.</string>
 </resources>

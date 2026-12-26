@@ -4,6 +4,7 @@ import com.doubleclick.data.PushRegistration
 import com.doubleclick.data.SettingsManager
 import com.doubleclick.domain.model.device.DeviceRequest
 import com.doubleclick.domain.usecase.UserUseCase
+import com.doubleclick.marktinhome.core.link.LinkNavigation
 import com.doubleclick.marktinhome.pushPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,7 @@ object PushSync : KoinComponent {
     /** Sign-out: the next account must not open this one's chat, nor see its notifications. */
     fun onSignedOut() {
         PushNavigation.pending.value = null
+        LinkNavigation.pending.value = null
         clearNotifications()
     }
 }

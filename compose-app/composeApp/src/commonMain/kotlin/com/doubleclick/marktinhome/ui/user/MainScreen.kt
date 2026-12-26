@@ -35,6 +35,7 @@ import cafe.adriel.voyager.navigator.tab.CurrentTab
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
+import com.doubleclick.marktinhome.core.link.LinkNavigation
 import com.doubleclick.marktinhome.core.push.NotificationDestination
 import com.doubleclick.marktinhome.core.push.NotificationPermissionRequester
 import com.doubleclick.marktinhome.core.push.PushNavigation
@@ -98,6 +99,16 @@ class MainScreen : Screen {
                         OrderUpdates.pushed()
                     }
                 }
+            }
+            // A link another app opened us with: on top of the Home tab, whatever tab was open. Like a
+            // tapped notification, one that came before sign-in waits in LinkNavigation (logout drops it).
+            val linkTarget by LinkNavigation.pending.collectAsState()
+            LaunchedEffect(linkTarget) {
+                val target = linkTarget ?: return@LaunchedEffect
+                LinkNavigation.pending.value = null
+                val screen = target.toScreen() ?: return@LaunchedEffect
+                tabNavigator.current = HomeTab
+                HomeTab.open(screen)
             }
             // Signed in: a good moment to ask for the notification permission (once; a "no" is final).
             LaunchedEffect(Unit) {
