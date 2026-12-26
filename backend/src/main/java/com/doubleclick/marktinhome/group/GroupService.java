@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome.group;
 
 import com.doubleclick.marktinhome.catalog.dto.UserRef;
 import com.doubleclick.marktinhome.common.ApiException;
+import com.doubleclick.marktinhome.common.MediaRules;
 import com.doubleclick.marktinhome.common.Timestamps;
 import com.doubleclick.marktinhome.group.dto.GroupDto;
 import com.doubleclick.marktinhome.group.dto.GroupRequest;
@@ -22,9 +23,9 @@ public class GroupService {
 
     private final GroupRepository groups;
     private final UserRepository users;
-    private final GroupMedia media;
+    private final MediaRules media;
 
-    public GroupService(GroupRepository groups, UserRepository users, GroupMedia media) {
+    public GroupService(GroupRepository groups, UserRepository users, MediaRules media) {
         this.groups = groups;
         this.users = users;
         this.media = media;

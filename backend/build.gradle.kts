@@ -34,6 +34,7 @@ dependencies {
     implementation("com.google.firebase:firebase-admin:9.12.0")
     runtimeOnly("org.postgresql:postgresql")
     implementation("io.zonky.test:embedded-postgres:2.2.3")
+    implementation("org.jsoup:jsoup:1.24.1")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")

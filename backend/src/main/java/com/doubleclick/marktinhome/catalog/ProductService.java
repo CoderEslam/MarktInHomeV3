@@ -50,7 +50,7 @@ public class ProductService {
     /** Filtered, sorted page: one count, one id query, one product IN query, one first-image IN query. */
     public Page<ProductSummaryDto> search(ProductQuery q, Pageable pageable) {
         StringBuilder from = new StringBuilder(" from products p");
-        StringBuilder where = new StringBuilder(" where true");
+        StringBuilder where = new StringBuilder(" where p.deleted_at is null");
         Map<String, Object> params = new HashMap<>();
         if (q.parentCategoryId() != null) {
             from.append(" join child_categories c on c.id = p.child_category_id");
@@ -95,6 +95,17 @@ public class ProductService {
         return summariesOf(orderedIds.stream().map(byId::get).filter(Objects::nonNull).toList());
     }
 
+    /** Like {@link #summaries} but skips soft-deleted products (cart and favorites). Orders use the unfiltered one. */
+    public List<ProductSummaryDto> liveSummaries(List<Long> orderedIds) {
+        if (orderedIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Product> byId = products.findAllById(orderedIds).stream()
+                .filter(p -> p.getDeletedAt() == null)
+                .collect(Collectors.toMap(Product::getId, p -> p));
+        return summariesOf(orderedIds.stream().map(byId::get).filter(Objects::nonNull).toList());
+    }
+
     public List<ProductSummaryDto> summariesOf(List<Product> list) {
         if (list.isEmpty()) {
             return List.of();
@@ -120,7 +131,7 @@ public class ProductService {
         } else {
             found = products.findByLegacyId(idOrLegacy);
         }
-        return found.orElseThrow(() -> ApiException.notFound("Product not found."));
+        return found.filter(p -> p.getDeletedAt() == null).orElseThrow(() -> ApiException.notFound("Product not found."));
     }
 
     public ProductDetailDto detail(String idOrLegacy, Long userId) {

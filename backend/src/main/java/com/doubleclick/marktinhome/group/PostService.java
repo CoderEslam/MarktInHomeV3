@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome.group;
 
 import com.doubleclick.marktinhome.catalog.dto.UserRef;
 import com.doubleclick.marktinhome.common.ApiException;
+import com.doubleclick.marktinhome.common.MediaRules;
 import com.doubleclick.marktinhome.common.Timestamps;
 import com.doubleclick.marktinhome.group.dto.PostDto;
 import com.doubleclick.marktinhome.group.dto.PostMediaDto;
@@ -26,10 +27,10 @@ public class PostService {
     private final PostReactionRepository reactions;
     private final GroupService groups;
     private final UserRepository users;
-    private final GroupMedia media;
+    private final MediaRules media;
 
     public PostService(PostRepository posts, PostMediaRepository mediaRows, PostReactionRepository reactions,
-                       GroupService groups, UserRepository users, GroupMedia media) {
+                       GroupService groups, UserRepository users, MediaRules media) {
         this.posts = posts;
         this.mediaRows = mediaRows;
         this.reactions = reactions;

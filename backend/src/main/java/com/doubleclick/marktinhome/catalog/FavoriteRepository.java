@@ -21,4 +21,8 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Favorite.Key
     @Modifying
     @Query("delete from Favorite f where f.userId = ?1 and f.productId = ?2")
     void remove(Long userId, Long productId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from Favorite f where f.productId = ?1")
+    void deleteByProductId(Long productId);
 }

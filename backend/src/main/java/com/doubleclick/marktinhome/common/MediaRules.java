@@ -1,6 +1,6 @@
-package com.doubleclick.marktinhome.group;
+package com.doubleclick.marktinhome.common;
 
-import com.doubleclick.marktinhome.common.ApiException;
+import com.doubleclick.marktinhome.group.PostMediaType;
 import com.doubleclick.marktinhome.upload.Upload;
 import com.doubleclick.marktinhome.upload.UploadRepository;
 import com.doubleclick.marktinhome.group.dto.PostMediaDto;
@@ -11,13 +11,13 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-public class GroupMedia {
+public class MediaRules {
 
     public static final String MESSAGE = "Upload the file first.";
 
     private final UploadRepository uploads;
 
-    public GroupMedia(UploadRepository uploads) {
+    public MediaRules(UploadRepository uploads) {
         this.uploads = uploads;
     }
 
@@ -29,6 +29,22 @@ public class GroupMedia {
         Upload up = uploads.findByUrlAndOwnerId(url, userId).orElse(null);
         if (up == null || up.getContentType() == null || !up.getContentType().startsWith("image/")) {
             throw ApiException.unprocessable(field, MESSAGE);
+        }
+    }
+
+    /**
+     * A product's images: 1-10 URLs, each one the product already holds ({@code existing}) or the user's own
+     * image/* upload. Failures are a 422 on {@code images}.
+     */
+    public void requireProductImages(List<String> urls, long userId, java.util.Set<String> existing) {
+        if (urls == null || urls.isEmpty() || urls.size() > 10) {
+            throw ApiException.unprocessable("images", "Add 1 to 10 photos.");
+        }
+        for (String url : urls) {
+            if (url == null || url.isBlank()) {
+                throw ApiException.unprocessable("images", MESSAGE);
+            }
+            requireOwnImage(url, userId, "images", existing.contains(url) ? url : null);
         }
     }
 

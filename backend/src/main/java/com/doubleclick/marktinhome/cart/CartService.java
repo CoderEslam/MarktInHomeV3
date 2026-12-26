@@ -76,7 +76,7 @@ public class CartService {
 
     private CartDto build(List<CartItem> list) {
         List<Long> ids = list.stream().map(CartItem::getProductId).distinct().toList();
-        Map<Long, ProductSummaryDto> byId = products.summaries(ids).stream()
+        Map<Long, ProductSummaryDto> byId = products.liveSummaries(ids).stream()
                 .collect(Collectors.toMap(ProductSummaryDto::id, Function.identity()));
         List<CartItemDto> dtos = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO.setScale(2);

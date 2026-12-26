@@ -36,6 +36,9 @@ public class Product {
     @Column(name = "updated_at")
     private Instant updatedAt = com.doubleclick.marktinhome.common.Timestamps.now();
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     public Long getId() { return id; }
     public String getLegacyId() { return legacyId; }
     public void setLegacyId(String legacyId) { this.legacyId = legacyId; }
@@ -65,6 +68,8 @@ public class Product {
     public void setRatingCount(int ratingCount) { this.ratingCount = ratingCount; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public Instant getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 }

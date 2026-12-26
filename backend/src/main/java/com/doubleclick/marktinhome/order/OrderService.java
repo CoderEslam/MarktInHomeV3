@@ -69,6 +69,9 @@ public class OrderService {
                         lines.stream().map(CartItem::getProductId).distinct().toList())
                 .stream().collect(Collectors.toMap(Product::getId, Function.identity()));
         lines = lines.stream().filter(l -> byId.containsKey(l.getProductId())).toList();
+        if (lines.stream().anyMatch(l -> byId.get(l.getProductId()).getDeletedAt() != null)) {
+            throw ApiException.conflict("A product in your cart is no longer for sale.");
+        }
         if (lines.isEmpty()) {
             throw ApiException.unprocessable("cart", "Your cart is empty.");
         }

@@ -31,4 +31,9 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
             + "do update set quantity = least(99, cart_items.quantity + excluded.quantity)",
             nativeQuery = true)
     void upsert(Long userId, Long productId, int quantity, String color, String size);
+
+    /** Removes every cart line of a product (it was deleted by its seller). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from CartItem c where c.productId = ?1")
+    void deleteByProductId(Long productId);
 }

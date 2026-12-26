@@ -24,7 +24,7 @@ public class FavoriteController {
     @GetMapping
     @Transactional(readOnly = true)
     public ApiResponse<List<ProductSummaryDto>> list(@AuthenticationPrincipal CurrentUser me) {
-        return ApiResponse.ok(products.summaries(favorites.findProductIdsNewestFirst(me.id())));
+        return ApiResponse.ok(products.liveSummaries(favorites.findProductIdsNewestFirst(me.id())));
     }
 
     @PostMapping("/{productId}")
