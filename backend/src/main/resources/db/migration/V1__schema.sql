@@ -1,7 +1,7 @@
 -- MarktInHome relational schema (spec section 6), MariaDB 10.11 / MySQL 8.
 -- Later changes go in V2+, never edit this file.
 --
--- Rules: every table is InnoDB utf8mb4_unicode_ci (case-insensitive), times are DATETIME(6) holding UTC
+-- Rules: every table is InnoDB utf8mb4_unicode_520_ci (case-insensitive), times are DATETIME(6) holding UTC
 -- (the connection sets time_zone = '+00:00'), and case-sensitive keys (legacy ids, token and code hashes,
 -- device tokens, chat client ids, cart and order item colour/size) use utf8mb4_bin. Foreign keys are declared at table level because
 -- MariaDB and MySQL ignore an inline REFERENCES clause.
@@ -25,7 +25,7 @@ CREATE TABLE users (
     UNIQUE KEY uq_users_email (email),
     CONSTRAINT ck_users_role CHECK (role IN ('USER', 'ADMIN')),
     CONSTRAINT ck_users_status CHECK (status IN ('ONLINE', 'OFFLINE'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE device_tokens (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -36,7 +36,7 @@ CREATE TABLE device_tokens (
     UNIQUE KEY uq_device_tokens_token (token),
     INDEX idx_device_tokens_user (user_id),
     CONSTRAINT fk_device_tokens_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE access_tokens (
     id           BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -49,7 +49,7 @@ CREATE TABLE access_tokens (
     UNIQUE KEY uq_access_tokens_token_hash (token_hash),
     INDEX idx_access_tokens_user (user_id),
     CONSTRAINT fk_access_tokens_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE password_reset_codes (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -61,7 +61,7 @@ CREATE TABLE password_reset_codes (
     attempts   INT NOT NULL DEFAULT 0,
     INDEX idx_password_reset_codes_user (user_id),
     CONSTRAINT fk_password_reset_codes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 -- 6.2 Catalog
 CREATE TABLE parent_categories (
@@ -71,7 +71,7 @@ CREATE TABLE parent_categories (
     image_url  VARCHAR(1024),
     sort_order INT NOT NULL DEFAULT 0,
     UNIQUE KEY uq_parent_categories_legacy_id (legacy_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE child_categories (
     id        BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -83,7 +83,7 @@ CREATE TABLE child_categories (
     INDEX idx_child_categories_parent (parent_id),
     CONSTRAINT fk_child_categories_parent FOREIGN KEY (parent_id)
         REFERENCES parent_categories (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE trademarks (
     id        BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -92,7 +92,7 @@ CREATE TABLE trademarks (
     image_url VARCHAR(1024),
     UNIQUE KEY uq_trademarks_legacy_id (legacy_id),
     UNIQUE KEY uq_trademarks_name (name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE products (
     id                BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -128,7 +128,7 @@ CREATE TABLE products (
     CONSTRAINT fk_products_child_category FOREIGN KEY (child_category_id)
         REFERENCES child_categories (id) ON DELETE RESTRICT,
     CONSTRAINT fk_products_trademark FOREIGN KEY (trademark_id) REFERENCES trademarks (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE product_images (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -137,7 +137,7 @@ CREATE TABLE product_images (
     position   INT NOT NULL DEFAULT 0,
     INDEX idx_product_images_product (product_id),
     CONSTRAINT fk_product_images_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE product_colors (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -147,7 +147,7 @@ CREATE TABLE product_colors (
     position   INT NOT NULL DEFAULT 0,
     INDEX idx_product_colors_product (product_id),
     CONSTRAINT fk_product_colors_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE product_sizes (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -156,7 +156,7 @@ CREATE TABLE product_sizes (
     position   INT NOT NULL DEFAULT 0,
     INDEX idx_product_sizes_product (product_id),
     CONSTRAINT fk_product_sizes_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE product_ratings (
     product_id BIGINT NOT NULL,
@@ -168,7 +168,7 @@ CREATE TABLE product_ratings (
     CONSTRAINT ck_product_ratings_stars CHECK (stars BETWEEN 1 AND 5),
     CONSTRAINT fk_product_ratings_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE,
     CONSTRAINT fk_product_ratings_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE product_comments (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -182,7 +182,7 @@ CREATE TABLE product_comments (
     INDEX idx_product_comments_user (user_id),
     CONSTRAINT fk_product_comments_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE,
     CONSTRAINT fk_product_comments_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE favorites (
     user_id    BIGINT NOT NULL,
@@ -192,7 +192,7 @@ CREATE TABLE favorites (
     INDEX idx_favorites_product (product_id),
     CONSTRAINT fk_favorites_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_favorites_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE recent_searches (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -201,7 +201,7 @@ CREATE TABLE recent_searches (
     searched_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     INDEX idx_recent_searches_user (user_id, searched_at DESC),
     CONSTRAINT fk_recent_searches_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE advertisements (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -213,7 +213,7 @@ CREATE TABLE advertisements (
     UNIQUE KEY uq_advertisements_legacy_id (legacy_id),
     INDEX idx_advertisements_created_by (created_by),
     CONSTRAINT fk_advertisements_created_by FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 -- 6.3 Cart and orders
 CREATE TABLE cart_items (
@@ -230,7 +230,7 @@ CREATE TABLE cart_items (
     CONSTRAINT ck_cart_items_quantity CHECK (quantity >= 1),
     CONSTRAINT fk_cart_items_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_cart_items_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE orders (
     id             BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -253,7 +253,7 @@ CREATE TABLE orders (
     CONSTRAINT ck_orders_status CHECK (status IN ('PENDING', 'ACCEPTED', 'CANCELLED')),
     CONSTRAINT fk_orders_buyer FOREIGN KEY (buyer_id) REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT fk_orders_seller FOREIGN KEY (seller_id) REFERENCES users (id) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE order_items (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -270,7 +270,7 @@ CREATE TABLE order_items (
     CONSTRAINT ck_order_items_unit_price CHECK (unit_price >= 0),
     CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
     CONSTRAINT fk_order_items_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 -- 6.4 Chat and stories
 -- No CHECK (user_a_id < user_b_id): MySQL 8 rejects a CHECK on columns used by a cascading foreign key.
@@ -287,7 +287,7 @@ CREATE TABLE conversations (
     INDEX idx_conversations_user_b_last (user_b_id, last_message_at DESC),
     CONSTRAINT fk_conversations_user_a FOREIGN KEY (user_a_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_conversations_user_b FOREIGN KEY (user_b_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE messages (
     id              BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -313,7 +313,7 @@ CREATE TABLE messages (
         REFERENCES conversations (id) ON DELETE CASCADE,
     CONSTRAINT fk_messages_sender FOREIGN KEY (sender_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_messages_reply_to FOREIGN KEY (reply_to_id) REFERENCES messages (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE conversation_reads (
     conversation_id      BIGINT NOT NULL,
@@ -327,7 +327,7 @@ CREATE TABLE conversation_reads (
     CONSTRAINT fk_conversation_reads_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_conversation_reads_message FOREIGN KEY (last_read_message_id)
         REFERENCES messages (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE stories (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -338,7 +338,7 @@ CREATE TABLE stories (
     INDEX idx_stories_user (user_id),
     INDEX idx_stories_expires (expires_at),
     CONSTRAINT fk_stories_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 -- 6.5 Groups (social). "groups" is reserved in MySQL 8, hence community_groups.
 CREATE TABLE community_groups (
@@ -353,7 +353,7 @@ CREATE TABLE community_groups (
     UNIQUE KEY uq_community_groups_legacy_id (legacy_id),
     INDEX idx_groups_owner (owner_id),
     CONSTRAINT fk_community_groups_owner FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE posts (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -368,7 +368,7 @@ CREATE TABLE posts (
     INDEX idx_posts_author (author_id),
     CONSTRAINT fk_posts_group FOREIGN KEY (group_id) REFERENCES community_groups (id) ON DELETE CASCADE,
     CONSTRAINT fk_posts_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE post_media (
     id       BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -379,7 +379,7 @@ CREATE TABLE post_media (
     INDEX idx_post_media_post (post_id),
     CONSTRAINT ck_post_media_type CHECK (type IN ('IMAGE', 'VIDEO')),
     CONSTRAINT fk_post_media_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE post_reactions (
     post_id  BIGINT NOT NULL,
@@ -390,7 +390,7 @@ CREATE TABLE post_reactions (
     CONSTRAINT ck_post_reactions_reaction CHECK (reaction IN ('LIKE', 'LOVE', 'HAHA', 'WOW', 'SAD', 'ANGRY')),
     CONSTRAINT fk_post_reactions_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
     CONSTRAINT fk_post_reactions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE post_comments (
     id                BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -408,7 +408,7 @@ CREATE TABLE post_comments (
     CONSTRAINT fk_post_comments_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_post_comments_parent FOREIGN KEY (parent_comment_id)
         REFERENCES post_comments (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE comment_likes (
     comment_id BIGINT NOT NULL,
@@ -417,7 +417,7 @@ CREATE TABLE comment_likes (
     INDEX idx_comment_likes_user (user_id),
     CONSTRAINT fk_comment_likes_comment FOREIGN KEY (comment_id) REFERENCES post_comments (id) ON DELETE CASCADE,
     CONSTRAINT fk_comment_likes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 -- 6.6 Files
 CREATE TABLE uploads (
@@ -429,4 +429,4 @@ CREATE TABLE uploads (
     created_at   DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     INDEX idx_uploads_owner (owner_id),
     CONSTRAINT fk_uploads_owner FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;

@@ -98,7 +98,7 @@ public class CatalogImport {
                             address = coalesce(nullif(trim(address), ''), ?),
                             image_url = coalesce(nullif(trim(image_url), ''), ?),
                             role = CASE WHEN ? = 'ADMIN' THEN 'ADMIN' ELSE role END
-                        WHERE lower(email) = ? AND legacy_id IS NULL""",
+                        WHERE email = ? AND legacy_id IS NULL""",
                         uid, cut(name, 255), cut(text(u, "phone"), 64), cut(text(u, "address"), 512),
                         cut(text(u, "image"), 1024), role, email);
                 // no row claimed (taken meanwhile) → EmptyResultDataAccessException → this record is skipped

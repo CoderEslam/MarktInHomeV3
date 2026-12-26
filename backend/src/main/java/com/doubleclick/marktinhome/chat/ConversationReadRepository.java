@@ -3,6 +3,8 @@ package com.doubleclick.marktinhome.chat;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface ConversationReadRepository extends JpaRepository<ConversationRead, ConversationRead.Key> {
 
@@ -15,6 +17,7 @@ public interface ConversationReadRepository extends JpaRepository<ConversationRe
      * to exist (a new one holds NULL, which only this transaction can see), which also locks it, and then a
      * conditional UPDATE moves it: its count is the rows its WHERE matched, and a match always moves the pointer.
      */
+    @Transactional(propagation = Propagation.MANDATORY)
     default int advance(long conversationId, long userId, long messageId) {
         ensureRow(conversationId, userId);
         return moveForward(conversationId, userId, messageId);

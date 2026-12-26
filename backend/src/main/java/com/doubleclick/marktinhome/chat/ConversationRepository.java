@@ -5,6 +5,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -20,6 +22,7 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
      * (the loser waits for the winner's row, then takes its id). Under the driver's default "found rows" counting
      * the update count is 1 whether it inserted or not, so it is not returned.
      */
+    @Transactional(propagation = Propagation.MANDATORY)
     default long insertIfAbsent(long userAId, long userBId) {
         upsertPair(userAId, userBId);
         return lastInsertId();

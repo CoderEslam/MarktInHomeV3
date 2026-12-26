@@ -14,7 +14,7 @@ public final class Timestamps {
     private Timestamps() {
     }
 
-    /** Now, truncated to microseconds so it round-trips through PostgreSQL unchanged. */
+    /** Now, truncated to microseconds so it round-trips through MariaDB DATETIME(6) unchanged. */
     public static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }

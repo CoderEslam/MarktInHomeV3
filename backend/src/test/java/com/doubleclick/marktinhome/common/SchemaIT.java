@@ -138,4 +138,15 @@ class SchemaIT extends ApiTestBase {
         insert(sql, "-NAB", user, child);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM products", Long.class)).isEqualTo(2L);
     }
+
+    @Test
+    void accentsAndEmojiStayDistinctInUniqueNames() {
+        insert("INSERT INTO trademarks(name) VALUES (?)", "🍎");
+        insert("INSERT INTO trademarks(name) VALUES (?)", "🍌");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM trademarks", Long.class)).isEqualTo(2L);
+        // utf8mb4_unicode_520_ci is accent-insensitive ("Café" = "Cafe"); only emoji are kept apart.
+        insert("INSERT INTO trademarks(name) VALUES (?)", "Café");
+        assertThatThrownBy(() -> insert("INSERT INTO trademarks(name) VALUES (?)", "CAFE"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
 }

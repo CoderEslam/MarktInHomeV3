@@ -17,9 +17,20 @@ Flyway.
 - Run it in development: `./gradlew bootRun` (profile `dev`, which also seeds demo data).
 - Run the tests: `./gradlew test`. XAMPP MySQL must be running: each test context creates its own throwaway
   `mih_test_…` database and drops it when it finishes.
+- If a test run is killed, leftover `mih_test_*` databases can be dropped in phpMyAdmin.
 - Build the jar: `./gradlew bootJar` → `build/libs/marktinhome-backend-0.0.1.jar`.
 
+## Hosting on MySQL 8
+
+- Keep the `jdbc:mariadb://host:3306/db` scheme: the MariaDB driver talks to MySQL 8, and a `jdbc:mysql://` URL is
+  refused by this driver.
+- On shared hosting create the database in the panel first (`createDatabaseIfNotExist` needs CREATE rights) and drop
+  that parameter from the URL.
+- Never edit `V1__schema.sql` once deployed: put changes in `V2` and later migrations.
+
 ## How to import
+
+The app may be slow while an import runs; run the import before people use the app.
 
 The importer copies the old app's Firebase Realtime Database into the database. **Run it once, into a database
 before the app is used.** Running it again on the same file straight away changes nothing: rows are updated in
