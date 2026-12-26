@@ -133,15 +133,30 @@ public class OrderService {
 
     /** A product edit may have removed a colour or size that a cart line still names. */
     private void requireVariantsStillOffered(List<CartItem> lines, Map<Long, Product> byId) {
+        Set<Long> colorIds = new HashSet<>();
+        Set<Long> sizeIds = new HashSet<>();
         for (CartItem l : lines) {
-            boolean hasColor = l.getColor() != null && !l.getColor().isEmpty();
-            boolean hasSize = l.getSize() != null && !l.getSize().isEmpty();
-            if (!hasColor && !hasSize) continue;
+            if (l.getColor() != null && !l.getColor().isEmpty()) colorIds.add(l.getProductId());
+            if (l.getSize() != null && !l.getSize().isEmpty()) sizeIds.add(l.getProductId());
+        }
+        Map<Long, Set<String>> colorNames = new HashMap<>();
+        if (!colorIds.isEmpty()) {
+            for (var c : colors.findByProductIdIn(colorIds)) {
+                colorNames.computeIfAbsent(c.getProductId(), k -> new HashSet<>()).add(c.getName());
+            }
+        }
+        Map<Long, Set<String>> sizeLabels = new HashMap<>();
+        if (!sizeIds.isEmpty()) {
+            for (var z : sizes.findByProductIdIn(sizeIds)) {
+                sizeLabels.computeIfAbsent(z.getProductId(), k -> new HashSet<>()).add(z.getLabel());
+            }
+        }
+        for (CartItem l : lines) {
             Long pid = l.getProductId();
-            boolean stale = (hasColor && colors.findByProductIdOrderByPositionAscIdAsc(pid).stream()
-                    .noneMatch(c -> c.getName().equals(l.getColor())))
-                    || (hasSize && sizes.findByProductIdOrderByPositionAscIdAsc(pid).stream()
-                    .noneMatch(z -> z.getLabel().equals(l.getSize())));
+            boolean stale = (colorIds.contains(pid) && l.getColor() != null && !l.getColor().isEmpty()
+                    && !colorNames.getOrDefault(pid, Set.of()).contains(l.getColor()))
+                    || (sizeIds.contains(pid) && l.getSize() != null && !l.getSize().isEmpty()
+                    && !sizeLabels.getOrDefault(pid, Set.of()).contains(l.getSize()));
             if (stale) {
                 throw ApiException.unprocessable("cart", byId.get(pid).getName()
                         + " is no longer available in that colour or size. Remove it from your cart and add it again.");
