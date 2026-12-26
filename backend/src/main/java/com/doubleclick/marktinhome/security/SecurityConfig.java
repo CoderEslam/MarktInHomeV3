@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome.security;
 
 import com.doubleclick.marktinhome.common.ApiResponse;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -23,7 +24,9 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    /** Only in a web application: the importer (profile {@code import}) runs without a web server. */
     @Bean
+    @ConditionalOnWebApplication
     SecurityFilterChain filterChain(HttpSecurity http, TokenService tokens, ObjectMapper json) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

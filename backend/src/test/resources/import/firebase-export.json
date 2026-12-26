@@ -1,0 +1,94 @@
+{
+  "User": {
+    "uidSeller": {
+      "name": "Sam Seller", "email": " Sam@Shop.COM ", "phone": "01000000001", "address": "Cairo",
+      "image": "https://x/sam.png", "date": 1650000000000, "status": "online",
+      "token": "fcm-token-never-imported", "password": "Plain-Old-Pa55word!"
+    },
+    "uidAdmin": {
+      "name": "Boss", "email": "Boss@X.com", "phone": 1000000002, "address": "Giza",
+      "date": -1650000100000, "status": "offline", "password": "Plain-Old-Pa55word!"
+    },
+    "uidTaken": {
+      "name": "Taken", "email": "taken@x.com", "date": 1650000200000, "password": "Plain-Old-Pa55word!"
+    },
+    "uidNoEmail": {
+      "name": "Nobody", "email": "  ", "password": "Plain-Old-Pa55word!"
+    }
+  },
+  "parents": {
+    "-Npar1": {"name": "Fashion", "image": "https://x/fashion.png", "order": "3"},
+    "-Npar2": {"name": "Home", "order": "x"}
+  },
+  "children": {
+    "-Nch1": {"name": "Shirts", "image": "https://x/shirts.png", "PushIdParents": "-Npar1"},
+    "-Nch2": {"name": "Shoes", "PushIdParents": "-Npar1"},
+    "-Nch3": {"name": "Kitchen", "PushIdParents": "-Npar2"},
+    "-NchOrphan": {"name": "Lost", "PushIdParents": "-NparGone"}
+  },
+  "Trademark": {
+    "-Ntm1": {"name": "Nike", "image": "https://x/nike.png"},
+    "-NtmDuplicate": {"name": "Nike"},
+    "-Ntm2": {"name": "Zara"}
+  },
+  "Advertisement": {
+    "-Nad1": {"text": "Big sale", "image": "https://x/ad.png"}
+  },
+  "product": {
+    "-Nprod1": {
+      "productName": "Red Shirt", "price": 100, "lastPrice": 150,
+      "description": "<html><body><p style=\"color:red\" onclick=\"x()\">Soft <b>cotton</b></p><script>alert(1)</script></body></html>",
+      "date": 1650000300000, "adminId": "uidSeller", "childCategoryId": "-Nch1", "tradeMark": "nike", "type": "new",
+      "images": "[https://x/a.png?b=1, https://x/c.png]",
+      "colors": "[-65536, -16711936]", "colorsName": "[Red, Green]",
+      "sizes": "[S, M, L]", "keywords": "[shirt, red, cotton]"
+    },
+    "-Nprod2": {
+      "productName": "Used Shoes", "price": "80.5", "description": "Barely worn",
+      "date": 1650000400000, "adminId": "uidSeller", "childCategoryId": "-Nch2", "tradeMark": "ZARA", "type": "used",
+      "images": "[https://x/s.png]", "colors": "[-16776961]", "colorsName": "[]", "sizes": "[]", "keywords": "[shoes]"
+    },
+    "-Nprod3": {
+      "productName": "Old Lamp", "price": 40, "lastPrice": 30, "description": "A lamp",
+      "date": 1650000500000, "adminId": "uidAdmin", "childCategoryId": "-Nch3", "tradeMark": "Unknown",
+      "Image": "https://x/lamp.png", "keywords": "lamp light", "TotalRating": 4
+    },
+    "-Nprod4": {
+      "productName": "Pan", "price": 25, "lastPrice": 25, "date": 1650000600000,
+      "adminId": "uidAdmin", "childCategoryId": "-Nch3", "images": "[]", "colors": "red", "colorsName": "[Red]"
+    },
+    "-NprodNoSeller": {
+      "productName": "Ghost", "price": 10, "adminId": "uidGhost", "childCategoryId": "-Nch1", "images": "[]"
+    },
+    "-NprodNegative": {
+      "productName": "Negative", "price": -5, "adminId": "uidSeller", "childCategoryId": "-Nch1", "images": "[]"
+    }
+  },
+  "Rate": {
+    "-Nprod1": {"uidAdmin": "4.5", "uidSeller": "2.4"},
+    "-Nprod2": {"uidAdmin": "abc", "uidSeller": "5"}
+  },
+  "commentsProduct": {
+    "-Nprod1": {
+      "-Ncm1": {"comment": "Nice shirt", "date": 1650000700000, "userId": "uidAdmin"},
+      "-Ncm2": {"comment": "Thanks", "date": 1650000800000, "userId": "uidSeller"}
+    },
+    "-Nprod2": {
+      "-Ncm3": {"comment": "Who am I", "date": 1650000900000, "userId": "uidGhost"}
+    }
+  },
+  "Favorite": {
+    "uidAdmin": {"-Nprod1": {"id": "-Nprod1"}, "-Nprod2": {"id": "-Nprod2"}},
+    "uidSeller": {"-NprodGone": {"id": "-NprodGone"}}
+  },
+  "recentSearch": {
+    "uidAdmin": {"recentSearch": "q1,q2,q3,q4,q5,q6,q7,q8,q9,q10,q11,q12,q13,q14,q15,q16,q17,q18,q19,q20,q21,q22,q23,q24,q25"},
+    "uidSeller": {"recentSearch": "lamp, pan"}
+  },
+  "Cart": {
+    "uidAdmin": {
+      "-Ncart1": {"productId": "-Nprod1", "quantity": 2, "toggleItemColor": "Red", "toggleItemSize": "M"},
+      "-Ncart2": {"productId": "-Nprod3", "quantity": 1}
+    }
+  }
+}

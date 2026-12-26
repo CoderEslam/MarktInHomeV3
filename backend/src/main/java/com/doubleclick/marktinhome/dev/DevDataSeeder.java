@@ -23,7 +23,7 @@ import java.util.List;
 
 /** Fills an empty dev database with demo accounts and a small catalog. */
 @Component
-@Profile("dev")
+@Profile("dev & !import")
 @Order(1)
 public class DevDataSeeder implements ApplicationRunner {
 

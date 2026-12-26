@@ -18,7 +18,7 @@ import java.util.Optional;
 
 /** Adds two demo groups with posts, comments and reactions to a dev database that has none. */
 @Component
-@Profile("dev")
+@Profile("dev & !import")
 @Order(2)
 public class DevGroupSeeder implements ApplicationRunner {
 

@@ -25,7 +25,7 @@ import java.util.Random;
 
 /** Gives the demo seller 40 accepted orders over the last 14 months so the dashboard has data. */
 @Component
-@Profile("dev")
+@Profile("dev & !import")
 @Order(3)
 public class DevSalesSeeder implements ApplicationRunner {
 

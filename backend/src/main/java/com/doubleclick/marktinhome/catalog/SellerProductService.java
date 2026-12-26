@@ -157,7 +157,7 @@ public class SellerProductService {
         p.setKeywords(req.keywords() == null || req.keywords().isBlank() ? null : req.keywords().trim());
     }
 
-    static BigDecimal discount(BigDecimal price, BigDecimal lastPrice) {
+    public static BigDecimal discount(BigDecimal price, BigDecimal lastPrice) {
         if (lastPrice.compareTo(price) <= 0) {
             return BigDecimal.ZERO.setScale(2);
         }
