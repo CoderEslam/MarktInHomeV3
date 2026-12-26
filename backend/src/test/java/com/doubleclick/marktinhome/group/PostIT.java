@@ -346,6 +346,146 @@ class PostIT extends ApiTestBase {
                 .andExpect(jsonPath("$.data[0].media.length()").value(1));
     }
 
+    @Test
+    void concurrentEditsKeepOneMediaList() throws Exception {
+        String a = register("a@x.com");
+        long gid = group(a);
+        String first = uploaded("a@x.com", "image/png");
+        long pid = json.readTree(createPost(a, gid, req("x", List.of(item(first, "IMAGE"))))
+                .andReturn().getResponse().getContentAsString()).get("data").get("id").asLong();
+        List<List<Map<String, String>>> lists = new ArrayList<>();
+        for (int k = 0; k < 6; k++) {
+            List<Map<String, String>> l = new ArrayList<>();
+            for (int i = 0; i < 8; i++) l.add(item(uploaded("a@x.com", "image/png"), "IMAGE"));
+            lists.add(l);
+        }
+        ExecutorService pool = Executors.newFixedThreadPool(6);
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<MvcResult>> results = new ArrayList<>();
+        for (List<Map<String, String>> l : lists) {
+            results.add(pool.submit(() -> {
+                go.await();
+                return editPost(a, pid, req("y", l)).andReturn();
+            }));
+        }
+        go.countDown();
+        for (Future<MvcResult> f : results) assertEquals(200, f.get(30, TimeUnit.SECONDS).getResponse().getStatus());
+        pool.shutdown();
+        List<String> urls = jdbc.queryForList("select url from post_media where post_id = ? order by position", String.class, pid);
+        assertEquals(8, urls.size());
+        assertEquals(true, lists.stream().anyMatch(l -> l.stream().map(m -> m.get("url")).toList().equals(urls)));
+    }
+
+    @Test
+    void editRacingDeleteNeverAnswers500() throws Exception {
+        String a = register("a@x.com");
+        long gid = group(a);
+        for (int round = 0; round < 5; round++) {
+            String img = uploaded("a@x.com", "image/png");
+            long pid = postOk(a, gid, "x");
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            CountDownLatch go = new CountDownLatch(1);
+            Future<MvcResult> e = pool.submit(() -> {
+                go.await();
+                return editPost(a, pid, req("y", List.of(item(img, "IMAGE")))).andReturn();
+            });
+            Future<MvcResult> d = pool.submit(() -> {
+                go.await();
+                return mvc.perform(delete("/api/v1/posts/" + pid).with(auth(a))).andReturn();
+            });
+            go.countDown();
+            int ec = e.get(30, TimeUnit.SECONDS).getResponse().getStatus();
+            int dc = d.get(30, TimeUnit.SECONDS).getResponse().getStatus();
+            pool.shutdown();
+            assertEquals(true, ec == 200 || ec == 404, "edit " + ec);
+            assertEquals(true, dc == 200 || dc == 404, "delete " + dc);
+        }
+    }
+
+    @Test
+    void heldUrlWithWrongTypeIs422() throws Exception {
+        String a = register("a@x.com");
+        long gid = group(a);
+        String img = uploaded("a@x.com", "image/png");
+        long pid = json.readTree(createPost(a, gid, req("x", List.of(item(img, "IMAGE"))))
+                .andReturn().getResponse().getContentAsString()).get("data").get("id").asLong();
+        editPost(a, pid, req("x", List.of(item(img, "VIDEO")))).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.media").exists());
+    }
+
+    @Test
+    void sameCreatedAtOrdersByIdDescending() throws Exception {
+        String a = register("a@x.com");
+        long gid = group(a);
+        long p1 = postOk(a, gid, "one");
+        long p2 = postOk(a, gid, "two");
+        jdbc.update("update posts set created_at = '2026-01-01T00:00:00Z' where group_id = ?", gid);
+        mvc.perform(get("/api/v1/groups/" + gid + "/posts").with(auth(a)))
+                .andExpect(jsonPath("$.data[0].id").value(p2)).andExpect(jsonPath("$.data[1].id").value(p1));
+    }
+
+    @Test
+    void existingMeansThisPostOnly() throws Exception {
+        String a = register("a@x.com");
+        String b = register("b@x.com");
+        long gid = group(a);
+        jdbc.update("insert into posts (group_id, author_id, body) values (?, ?, 'other')", gid, id("a@x.com"));
+        long other = jdbc.queryForObject("select max(id) from posts", Long.class);
+        jdbc.update("insert into post_media (post_id, url, type, position) values (?, 'https://legacy.example/x.jpg', 'IMAGE', 0)", other);
+        long mine = postOk(a, gid, "mine");
+        editPost(a, mine, req("mine", List.of(item("https://legacy.example/x.jpg", "IMAGE"))))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.data.errors.media").exists());
+    }
+
+    @Test
+    void nonAuthorWithForeignMediaGets403() throws Exception {
+        String a = register("a@x.com");
+        String b = register("b@x.com");
+        long pid = postOk(a, group(a), "x");
+        editPost(b, pid, req("x", List.of(item(uploaded("a@x.com", "image/png"), "IMAGE"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void bodyOver5000Is422() throws Exception {
+        String a = register("a@x.com");
+        long gid = group(a);
+        createPost(a, gid, req("x".repeat(5001), List.of())).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.body").exists());
+        createPost(a, gid, req("x".repeat(5000), List.of())).andExpect(status().isOk());
+    }
+
+    @Test
+    void postingToMissingGroupIs404() throws Exception {
+        String a = register("a@x.com");
+        createPost(a, 9999, req("x", List.of())).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Group not found."));
+    }
+
+    @Test
+    void editChangesUpdatedAtAndKeepsCreatedAt() throws Exception {
+        String a = register("a@x.com");
+        long pid = postOk(a, group(a), "x");
+        String before = json.readTree(mvc.perform(get("/api/v1/posts/" + pid).with(auth(a))).andReturn()
+                .getResponse().getContentAsString()).get("data").toString();
+        editPost(a, pid, req("y", List.of())).andExpect(status().isOk());
+        String after = json.readTree(mvc.perform(get("/api/v1/posts/" + pid).with(auth(a))).andReturn()
+                .getResponse().getContentAsString()).get("data").toString();
+        var b = json.readTree(before);
+        var c = json.readTree(after);
+        assertEquals(b.get("createdAt").asString(), c.get("createdAt").asString());
+        assertEquals(true, c.get("updatedAt").asString().compareTo(b.get("updatedAt").asString()) > 0);
+    }
+
+    @Test
+    void unknownMediaTypeIs422OnMedia() throws Exception {
+        String a = register("a@x.com");
+        long gid = group(a);
+        createPost(a, gid, req("x", List.of(item(uploaded("a@x.com", "image/png"), "GIF"))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.data.errors.media").exists());
+    }
+
     private void seedRichPost(String a, String b, long gid, int i) throws Exception {
         String img = uploaded("b@x.com", "image/png");
         String res = createPost(b, gid, req("p" + i, List.of(item(img, "IMAGE")))).andReturn().getResponse().getContentAsString();

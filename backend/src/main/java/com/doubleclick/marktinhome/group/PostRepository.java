@@ -9,8 +9,16 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 
 public interface PostRepository extends JpaRepository<Post, Long> {
+
+    /** Loads the post with a row lock (FOR UPDATE) so edits and deletes of one post run one at a time. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Post p where p.id = :id")
+    Optional<Post> lockById(@Param("id") long id);
 
     Page<Post> findByGroupIdOrderByCreatedAtDescIdDesc(Long groupId, Pageable pageable);
 

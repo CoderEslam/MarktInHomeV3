@@ -15,10 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 @Service
 public class PostService {
@@ -60,7 +58,7 @@ public class PostService {
         String body = clean(req.body());
         List<PostMediaDto> items = req.media() == null ? List.of() : req.media();
         requireContent(body, items);
-        media.requirePostMedia(items, me, Set.of());
+        media.requirePostMedia(items, me, Map.of());
         Post p = posts.save(new Post(g.getId(), me, body, Timestamps.now()));
         saveMedia(p.getId(), items);
         return build(me, g, List.of(p)).get(p.getId());
@@ -68,18 +66,18 @@ public class PostService {
 
     @Transactional
     public PostDto update(long me, long id, PostRequest req) {
-        Post p = find(id);
+        Post p = lock(id);
         if (p.getAuthorId() != me) {
             throw ApiException.forbidden("Only the author can change this post.");
         }
         String body = clean(req.body());
         List<PostMediaDto> items = req.media() == null ? List.of() : req.media();
         requireContent(body, items);
-        Set<String> existing = new HashSet<>();
-        mediaRows.findByPostIdInOrderByPostIdAscPositionAsc(List.of(id)).forEach(m -> existing.add(m.getUrl()));
+        Map<String, PostMediaType> existing = new HashMap<>();
+        mediaRows.findByPostIdInOrderByPostIdAscPositionAsc(List.of(id)).forEach(m -> existing.put(m.getUrl(), m.getType()));
         media.requirePostMedia(items, me, existing);
         mediaRows.deleteByPostId(id); // clears the persistence context
-        p = find(id);
+        p = find(id); // the row lock is still held
         p.setBody(body);
         p.setUpdatedAt(Timestamps.now());
         p = posts.save(p);
@@ -89,12 +87,16 @@ public class PostService {
 
     @Transactional
     public void delete(long me, long id) {
-        Post p = find(id);
+        Post p = lock(id);
         Group g = groups.findById(p.getGroupId());
         if (p.getAuthorId() != me && g.getOwnerId() != me) {
             throw ApiException.forbidden("You can't delete this post.");
         }
         posts.deleteByPostId(id);
+    }
+
+    private Post lock(long id) {
+        return posts.lockById(id).orElseThrow(() -> ApiException.notFound("Post not found."));
     }
 
     /** The post or a 404. */
@@ -115,7 +117,7 @@ public class PostService {
     private void saveMedia(long postId, List<PostMediaDto> items) {
         List<PostMedia> rows = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {
-            rows.add(new PostMedia(postId, items.get(i).url(), items.get(i).type(), i));
+            rows.add(new PostMedia(postId, items.get(i).url(), PostMediaType.valueOf(items.get(i).type()), i));
         }
         mediaRows.saveAll(rows);
     }
@@ -129,7 +131,7 @@ public class PostService {
         List<Long> ids = list.stream().map(Post::getId).toList();
         Map<Long, List<PostMediaDto>> mediaByPost = new HashMap<>();
         for (PostMedia m : mediaRows.findByPostIdInOrderByPostIdAscPositionAsc(ids)) {
-            mediaByPost.computeIfAbsent(m.getPostId(), k -> new ArrayList<>()).add(new PostMediaDto(m.getUrl(), m.getType()));
+            mediaByPost.computeIfAbsent(m.getPostId(), k -> new ArrayList<>()).add(new PostMediaDto(m.getUrl(), m.getType().name()));
         }
         Map<Long, Integer> reactionCounts = counts(reactions.counts(ids));
         Map<Long, Integer> commentCounts = counts(posts.commentCounts(ids));

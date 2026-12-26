@@ -6,8 +6,9 @@ import com.doubleclick.marktinhome.upload.UploadRepository;
 import com.doubleclick.marktinhome.group.dto.PostMediaDto;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 @Component
 public class GroupMedia {
@@ -32,35 +33,47 @@ public class GroupMedia {
     }
 
     /**
-     * A post's media is 1-10 IMAGE items or exactly one VIDEO item. Each URL is either one the post already
-     * holds ({@code existing}) or the user's own upload of the matching type (image/*, video/mp4).
+     * A post's media is 1-10 IMAGE items or exactly one VIDEO item. Each item is either one the post already
+     * holds with the same type ({@code existing}, url to type) or the user's own upload of the matching type
+     * (image/*, video/mp4).
      */
-    public void requirePostMedia(List<PostMediaDto> items, long userId, Set<String> existing) {
+    public void requirePostMedia(List<PostMediaDto> items, long userId, Map<String, PostMediaType> existing) {
         if (items == null || items.isEmpty()) {
             return;
         }
-        boolean allImages = true;
-        boolean oneVideo = items.size() == 1;
+        List<PostMediaType> types = new ArrayList<>();
         for (PostMediaDto m : items) {
-            if (m == null || m.url() == null || m.url().isBlank() || m.type() == null) {
-                throw ApiException.unprocessable("media", "Each media item needs a url and a type.");
+            PostMediaType t = m == null ? null : parse(m.type());
+            if (t == null || m.url() == null || m.url().isBlank()) {
+                throw ApiException.unprocessable("media", "Each media item needs a url and a type (IMAGE or VIDEO).");
             }
-            allImages &= m.type() == PostMediaType.IMAGE;
-            oneVideo &= m.type() == PostMediaType.VIDEO;
+            types.add(t);
         }
-        if (allImages ? items.size() > 10 : !oneVideo) {
+        boolean allImages = types.stream().allMatch(t -> t == PostMediaType.IMAGE);
+        boolean oneVideo = types.size() == 1 && types.get(0) == PostMediaType.VIDEO;
+        if (!(allImages && items.size() <= 10) && !oneVideo) {
             throw ApiException.unprocessable("media", "Add 1 to 10 photos, or a single video.");
         }
-        for (PostMediaDto m : items) {
-            if (existing.contains(m.url())) {
+        for (int i = 0; i < items.size(); i++) {
+            String url = items.get(i).url();
+            PostMediaType type = types.get(i);
+            if (existing.get(url) == type) {
                 continue;
             }
-            Upload up = uploads.findByUrlAndOwnerId(m.url(), userId).orElse(null);
+            Upload up = uploads.findByUrlAndOwnerId(url, userId).orElse(null);
             String ct = up == null ? null : up.getContentType();
-            boolean ok = ct != null && (m.type() == PostMediaType.IMAGE ? ct.startsWith("image/") : ct.equals("video/mp4"));
+            boolean ok = ct != null && (type == PostMediaType.IMAGE ? ct.startsWith("image/") : ct.equals("video/mp4"));
             if (!ok) {
                 throw ApiException.unprocessable("media", MESSAGE);
             }
+        }
+    }
+
+    private static PostMediaType parse(String type) {
+        try {
+            return type == null ? null : PostMediaType.valueOf(type);
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 }
