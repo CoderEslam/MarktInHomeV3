@@ -2,6 +2,7 @@ package com.doubleclick.marktinhome.catalog;
 
 import com.doubleclick.marktinhome.catalog.dto.*;
 import com.doubleclick.marktinhome.common.ApiException;
+import com.doubleclick.marktinhome.common.SearchWords;
 import com.doubleclick.marktinhome.user.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -66,10 +67,13 @@ public class ProductService {
             params.put("trademarkId", q.trademarkId());
         }
         if (q.query() != null) {
-            where.append(" and (to_tsvector('simple', p.name || ' ' || coalesce(p.keywords, '')) "
-                    + "@@ plainto_tsquery('simple', :q) or p.name ilike :like escape '\\')");
-            params.put("q", q.query());
-            params.put("like", "%" + q.query().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+            // Every word (at most 8) must appear in the name or the keywords; the _ci collation ignores case.
+            List<String> words = SearchWords.of(q.query());
+            for (int i = 0; i < words.size(); i++) {
+                where.append(" and (p.name like :w").append(i).append(" escape '!' or p.keywords like :w")
+                        .append(i).append(" escape '!')");
+                params.put("w" + i, SearchWords.contains(words.get(i)));
+            }
         }
 
         Query count = em.createNativeQuery("select count(*)" + from + where);

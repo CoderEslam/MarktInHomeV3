@@ -27,8 +27,7 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
     /** Atomic add-or-merge; quantities are summed and capped at 99. */
     @Modifying
     @Query(value = "insert into cart_items (user_id, product_id, quantity, color, size) values (?1, ?2, ?3, ?4, ?5) "
-            + "on conflict (user_id, product_id, color, size) "
-            + "do update set quantity = least(99, cart_items.quantity + excluded.quantity)",
+            + "on duplicate key update quantity = least(99, quantity + values(quantity))",
             nativeQuery = true)
     void upsert(Long userId, Long productId, int quantity, String color, String size);
 

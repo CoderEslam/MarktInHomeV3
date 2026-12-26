@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.*;
@@ -24,7 +25,7 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public DashboardDto dashboard(long sellerId, Integer year, Integer month, String tz) {
         String name = tz == null || tz.isBlank() ? "UTC" : tz.trim();
-        // Region IDs only: offset forms ("+02:00", "UTC+2") mean the opposite sign to Postgres AT TIME ZONE.
+        // Region IDs only: offset forms ("+02:00", "UTC+2", "Z") have always been rejected, and still are.
         if (!ZoneId.getAvailableZoneIds().contains(name)) {
             throw ApiException.unprocessable("tz", "Unknown time zone.");
         }
@@ -38,23 +39,35 @@ public class DashboardService {
         if (y < 2000 || y > 2100) {
             throw ApiException.unprocessable("year", "Choose a year from 2000 to 2100.");
         }
-        String zoneId = zone.getId();
 
+        // One query for every ACCEPTED order; the year, month and day buckets are grouped here in the given zone.
+        // (XAMPP's MariaDB has no time-zone tables, so CONVERT_TZ with a named zone would return NULL.)
         TreeSet<Integer> years = new TreeSet<>(Comparator.reverseOrder());
         years.add(now.getYear());
         BigDecimal totalSales = BigDecimal.ZERO;
         int totalOrders = 0;
-        for (Object[] r : repo.yearTotals(sellerId, zoneId)) {
-            years.add(((Number) r[0]).intValue());
-            totalOrders += ((Number) r[1]).intValue();
-            totalSales = totalSales.add(money(r[2]));
-        }
-
-        Instant yStart = YearMonth.of(y, 1).atDay(1).atStartOfDay(zone).toInstant();
-        Instant yEnd = YearMonth.of(y, 12).plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
         int[] mo = new int[13];
         BigDecimal[] ms = zeros(13);
-        fill(repo.monthTotals(sellerId, zoneId, yStart, yEnd), mo, ms);
+        YearMonth ym = YearMonth.of(y, m);
+        int len = ym.lengthOfMonth();
+        int[] dc = new int[len + 1];
+        BigDecimal[] ds = zeros(len + 1);
+        for (Object[] r : repo.acceptedSales(sellerId)) {
+            LocalDate day = ((Instant) r[0]).atZone(zone).toLocalDate();
+            BigDecimal total = money(r[1]);
+            years.add(day.getYear());
+            totalOrders++;
+            totalSales = totalSales.add(total);
+            if (day.getYear() == y) {
+                mo[day.getMonthValue()]++;
+                ms[day.getMonthValue()] = ms[day.getMonthValue()].add(total);
+                if (day.getMonthValue() == m) {
+                    dc[day.getDayOfMonth()]++;
+                    ds[day.getDayOfMonth()] = ds[day.getDayOfMonth()].add(total);
+                }
+            }
+        }
+
         List<MonthStat> months = new ArrayList<>(12);
         int yearOrders = 0;
         BigDecimal yearSales = BigDecimal.ZERO;
@@ -64,18 +77,13 @@ public class DashboardService {
             yearSales = yearSales.add(ms[i]);
         }
 
-        YearMonth ym = YearMonth.of(y, m);
-        int len = ym.lengthOfMonth();
-        Instant mStart = ym.atDay(1).atStartOfDay(zone).toInstant();
-        Instant mEnd = ym.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
-        int[] dc = new int[len + 2];
-        BigDecimal[] ds = zeros(len + 2);
-        fill(repo.dayTotals(sellerId, zoneId, mStart, mEnd), dc, ds);
         List<DayStat> days = new ArrayList<>(len);
         for (int d = 1; d <= len; d++) {
             days.add(new DayStat(d, dc[d], ds[d]));
         }
 
+        Instant yStart = YearMonth.of(y, 1).atDay(1).atStartOfDay(zone).toInstant();
+        Instant yEnd = YearMonth.of(y, 12).plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
         List<OrderLocation> locations = repo.locations(sellerId, yStart, yEnd).stream()
                 .map(r -> new OrderLocation(((Number) r[0]).longValue(), ((Number) r[1]).doubleValue(),
                         ((Number) r[2]).doubleValue(), (String) r[3], (String) r[4]))
@@ -83,16 +91,6 @@ public class DashboardService {
 
         return new DashboardDto(y, m, List.copyOf(years), totalSales.setScale(2, RoundingMode.HALF_UP), totalOrders,
                 yearSales.setScale(2, RoundingMode.HALF_UP), yearOrders, months, days, locations);
-    }
-
-    private static void fill(List<Object[]> rows, int[] counts, BigDecimal[] sales) {
-        for (Object[] r : rows) {
-            int i = ((Number) r[0]).intValue();
-            if (i >= 0 && i < counts.length) {
-                counts[i] = ((Number) r[1]).intValue();
-                sales[i] = money(r[2]);
-            }
-        }
     }
 
     private static BigDecimal[] zeros(int n) {

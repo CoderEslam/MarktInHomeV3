@@ -364,10 +364,10 @@ class SellerProductIT extends ApiTestBase {
                 Future<MvcResult> f = pool.submit(() -> mvc.perform(post("/api/v1/cart").with(auth(b))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productId\":" + id + ",\"quantity\":1}")).andReturn());
-                // The add must be queued behind our row lock (FOR SHARE on the product).
+                // The add must be queued behind our row lock (LOCK IN SHARE MODE on the product).
                 await().atMost(10, TimeUnit.SECONDS).until(() -> jdbc.queryForObject(
-                        "select count(*) from pg_stat_activity where wait_event_type = 'Lock' "
-                                + "and query ilike '%from products%'", Integer.class) > 0);
+                        "select count(*) from information_schema.INNODB_TRX where trx_state = 'LOCK WAIT' "
+                                + "and trx_query like '%from products%'", Integer.class) > 0);
                 return f;
             });
             MvcResult res = add.get(30, TimeUnit.SECONDS);

@@ -29,8 +29,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("select p from Product p where p.id = :id")
     Optional<Product> lockById(@Param("id") long id);
 
-    /** Shared row lock on a live product (FOR SHARE); empty when it is gone or soft-deleted. Serialises with delete. */
-    @Query(value = "select id from products where id = ?1 and deleted_at is null for share", nativeQuery = true)
+    /**
+     * Shared row lock on a live product (LOCK IN SHARE MODE); empty when it is gone or soft-deleted. Serialises
+     * with delete: a locking read waits for the delete's row lock, then reads the latest committed row.
+     */
+    @Query(value = "select id from products where id = ?1 and deleted_at is null lock in share mode",
+            nativeQuery = true)
     Optional<Long> lockLiveShared(Long id);
 
     Page<Product> findBySellerIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(Long sellerId, Pageable pageable);

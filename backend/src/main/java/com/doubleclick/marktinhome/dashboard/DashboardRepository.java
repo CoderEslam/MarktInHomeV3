@@ -8,39 +8,16 @@ import org.springframework.data.repository.query.Param;
 import java.time.Instant;
 import java.util.List;
 
-/** Native aggregates over a seller's ACCEPTED orders; ranges are on created_at so the seller/status/created index is used. */
+/** A seller's ACCEPTED orders for the dashboard; buckets are grouped in Java, in the caller's time zone. */
 public interface DashboardRepository extends Repository<Order, Long> {
 
-    /** Rows of {year, orders, sales}, one per calendar year (in the given zone). */
-    @Query(value = """
-            SELECT date_part('year', o.created_at AT TIME ZONE CAST(:tz AS text)) AS y, count(*), coalesce(sum(o.total), 0)
-            FROM orders o
-            WHERE o.seller_id = :sellerId AND o.status = 'ACCEPTED'
-            GROUP BY 1
-            """, nativeQuery = true)
-    List<Object[]> yearTotals(@Param("sellerId") long sellerId, @Param("tz") String tz);
-
-    /** Rows of {month, orders, sales} for [start, end). */
-    @Query(value = """
-            SELECT date_part('month', o.created_at AT TIME ZONE CAST(:tz AS text)) AS m, count(*), coalesce(sum(o.total), 0)
-            FROM orders o
-            WHERE o.seller_id = :sellerId AND o.status = 'ACCEPTED'
-              AND o.created_at >= :start AND o.created_at < :end
-            GROUP BY 1
-            """, nativeQuery = true)
-    List<Object[]> monthTotals(@Param("sellerId") long sellerId, @Param("tz") String tz,
-                               @Param("start") Instant start, @Param("end") Instant end);
-
-    /** Rows of {day, orders, sales} for [start, end). */
-    @Query(value = """
-            SELECT date_part('day', o.created_at AT TIME ZONE CAST(:tz AS text)) AS d, count(*), coalesce(sum(o.total), 0)
-            FROM orders o
-            WHERE o.seller_id = :sellerId AND o.status = 'ACCEPTED'
-              AND o.created_at >= :start AND o.created_at < :end
-            GROUP BY 1
-            """, nativeQuery = true)
-    List<Object[]> dayTotals(@Param("sellerId") long sellerId, @Param("tz") String tz,
-                             @Param("start") Instant start, @Param("end") Instant end);
+    /**
+     * Rows of {createdAt (Instant), total (BigDecimal)} for every ACCEPTED order of the seller. JPQL, so Hibernate
+     * reads created_at as UTC (hibernate.jdbc.time_zone) whatever the JVM's zone is.
+     */
+    @Query("select o.createdAt, o.total from ShopOrder o where o.sellerId = :sellerId "
+            + "and o.status = com.doubleclick.marktinhome.order.OrderStatus.ACCEPTED")
+    List<Object[]> acceptedSales(@Param("sellerId") long sellerId);
 
     /** Rows of {id, latitude, longitude, address, recipient_name}, newest first. */
     @Query(value = """

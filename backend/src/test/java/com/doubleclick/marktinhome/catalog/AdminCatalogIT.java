@@ -155,16 +155,17 @@ class AdminCatalogIT extends ApiTestBase {
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
         try {
             java.util.concurrent.Future<org.springframework.test.web.servlet.MvcResult> del = tx.execute(status -> {
-                // A product insert still uncommitted: it holds KEY SHARE on the sub-category row.
-                jdbc.update("insert into products (seller_id, child_category_id, name, price, last_price, condition) "
+                // A product insert still uncommitted: its FK check holds a shared lock on the sub-category row.
+                jdbc.update("insert into products (seller_id, child_category_id, name, price, last_price, product_condition) "
                         + "values (?, ?, 'Racer', 1, 1, 'NEW')", sellerId, child.getId());
                 java.util.concurrent.Future<org.springframework.test.web.servlet.MvcResult> f = pool.submit(() ->
                         mvc.perform(delete("/api/v1/admin/child-categories/" + child.getId()).with(auth(admin)))
                                 .andReturn());
-                // The delete's count does not see our row; its DELETE statement then waits on our lock.
+                // The delete's FOR UPDATE on the sub-category row waits on our shared lock until we commit.
                 org.awaitility.Awaitility.await().atMost(10, java.util.concurrent.TimeUnit.SECONDS).until(() ->
-                        jdbc.queryForObject("select count(*) from pg_stat_activity where wait_event_type = 'Lock' "
-                                + "and query ilike 'delete from child_categories%'", Integer.class) > 0);
+                        jdbc.queryForObject("select count(*) from information_schema.INNODB_TRX "
+                                + "where trx_state = 'LOCK WAIT' and trx_query like '%child_categories%'",
+                                Integer.class) > 0);
                 return f;
             });
             org.springframework.test.web.servlet.MvcResult res = del.get(30, java.util.concurrent.TimeUnit.SECONDS);

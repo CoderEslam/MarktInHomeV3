@@ -53,9 +53,11 @@ public class AdminCatalogService {
 
     public void deleteCategory(long id) {
         ParentCategory p = parents.lockById(id).orElseThrow(() -> ApiException.notFound("Category not found."));
-        // The row locks serialise concurrent admin edits only: Hibernate's PESSIMISTIC_WRITE is FOR NO KEY UPDATE,
-        // which does not conflict with the KEY SHARE a concurrent product insert takes in its FK check. The real
-        // guard against a racing insert is the FK RESTRICT at DELETE time, mapped to the same 409 below.
+        // InnoDB: PESSIMISTIC_WRITE is FOR UPDATE, and a product insert takes a shared lock on its sub-category row
+        // in the FK check. So locking the sub-categories waits for an uncommitted insert to end, and the count
+        // below (its snapshot starts after the locks are granted) then sees that product. An insert arriving after
+        // our locks waits for us and then fails its FK check. The FK RESTRICT at DELETE time stays the backstop,
+        // mapped to the same 409 below.
         List<Long> childIds = children.lockByParentId(id).stream().map(ChildCategory::getId).toList();
         if (!childIds.isEmpty() && products.countByChildCategoryIds(childIds) > 0) {
             throw ApiException.conflict(HAS_PRODUCTS);
@@ -109,6 +111,7 @@ public class AdminCatalogService {
 
     public void deleteChild(long id) {
         ChildCategory c = children.lockById(id).orElseThrow(() -> ApiException.notFound("Sub-category not found."));
+        // Same InnoDB locking as deleteCategory: the FOR UPDATE waits for a racing product insert to end.
         if (products.countByChildCategoryIds(List.of(id)) > 0) {
             throw ApiException.conflict(HAS_PRODUCTS);
         }

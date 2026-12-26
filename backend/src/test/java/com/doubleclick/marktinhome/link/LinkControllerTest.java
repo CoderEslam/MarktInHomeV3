@@ -18,20 +18,31 @@ class LinkControllerTest extends ApiTestBase {
     private long groupId;
     private long postId;
 
+    /** Runs an INSERT and returns its generated id; MySQL has no INSERT ... RETURNING. */
+    private long insert(String sql, Object... args) {
+        org.springframework.jdbc.support.GeneratedKeyHolder keys = new org.springframework.jdbc.support.GeneratedKeyHolder();
+        jdbc.update(con -> {
+            java.sql.PreparedStatement ps = con.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS);
+            for (int i = 0; i < args.length; i++) {
+                ps.setObject(i + 1, args[i]);
+            }
+            return ps;
+        }, keys);
+        return keys.getKey().longValue();
+    }
+
     private void seed() {
-        long parent = jdbc.queryForObject(
-                "insert into parent_categories (name) values ('P') returning id", Long.class);
-        long child = jdbc.queryForObject(
-                "insert into child_categories (parent_id, name) values (?, 'C') returning id", Long.class, parent);
+        long parent = insert("insert into parent_categories (name) values ('P')");
+        long child = insert("insert into child_categories (parent_id, name) values (?, 'C')", parent);
         uid = jdbc.queryForObject("select id from users where email = 'a@x.com'", Long.class);
         jdbc.update("update users set legacy_id = 'uidA' where id = ?", uid);
-        productId = jdbc.queryForObject("insert into products (legacy_id, seller_id, child_category_id, name, "
-                + "price, last_price, condition) values ('-NprodKey123', ?, ?, 'P', 10, 10, 'NEW') returning id",
-                Long.class, uid, child);
-        groupId = jdbc.queryForObject("insert into groups (legacy_id, owner_id, name) "
-                + "values ('uidA:1650000000000', ?, 'G') returning id", Long.class, uid);
-        postId = jdbc.queryForObject("insert into posts (legacy_id, group_id, author_id, body) "
-                + "values ('-Npost:1650000000001', ?, ?, 'hi') returning id", Long.class, groupId, uid);
+        productId = insert("insert into products (legacy_id, seller_id, child_category_id, name, "
+                + "price, last_price, product_condition) values ('-NprodKey123', ?, ?, 'P', 10, 10, 'NEW')",
+                uid, child);
+        groupId = insert("insert into community_groups (legacy_id, owner_id, name) "
+                + "values ('uidA:1650000000000', ?, 'G')", uid);
+        postId = insert("insert into posts (legacy_id, group_id, author_id, body) "
+                + "values ('-Npost:1650000000001', ?, ?, 'hi')", groupId, uid);
     }
 
     private void expectId(String token, String kind, String key, String outKind, long id) throws Exception {

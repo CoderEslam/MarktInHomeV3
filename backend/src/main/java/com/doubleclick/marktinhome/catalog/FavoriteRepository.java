@@ -14,7 +14,8 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Favorite.Key
     boolean existsByUserIdAndProductId(Long userId, Long productId);
 
     @Modifying
-    @Query(value = "insert into favorites (user_id, product_id) values (?1, ?2) on conflict do nothing",
+    @Query(value = "insert into favorites (user_id, product_id) values (?1, ?2) "
+            + "on duplicate key update user_id = user_id",
             nativeQuery = true)
     void insertIfAbsent(Long userId, Long productId);
 

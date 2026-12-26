@@ -13,7 +13,7 @@ public interface ProductRatingRepository extends JpaRepository<ProductRating, Pr
 
     @Modifying
     @Query(value = "insert into product_ratings (product_id, user_id, stars) values (?1, ?2, ?3) "
-            + "on conflict (product_id, user_id) do update set stars = excluded.stars", nativeQuery = true)
+            + "on duplicate key update stars = values(stars)", nativeQuery = true)
     void upsert(Long productId, Long userId, int stars);
 
     /** Locks the product row so concurrent ratings of one product recompute one after another. */

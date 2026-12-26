@@ -6,8 +6,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,7 +27,8 @@ class DashboardIT extends ApiTestBase {
         jdbc.update("INSERT INTO orders (buyer_id, seller_id, status, recipient_name, phone, address, latitude, longitude, total, created_at) "
                         + "VALUES (?,?,?,?,?,?,?,?,?,?)",
                 id(buyer), id(seller), status, "Ann", "0100", "Street 1", lat, lng,
-                new java.math.BigDecimal(total), Timestamp.from(Instant.parse(at)));
+                // created_at holds the UTC wall-clock (DATETIME); bind it as such, not in the JVM's zone.
+                new java.math.BigDecimal(total), LocalDateTime.ofInstant(Instant.parse(at), ZoneOffset.UTC));
     }
 
     @Test

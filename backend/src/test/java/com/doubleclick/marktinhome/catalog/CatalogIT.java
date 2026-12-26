@@ -15,6 +15,9 @@ class CatalogIT extends ApiTestBase {
     @Autowired
     TestData data;
 
+    @Autowired
+    ProductRepository products;
+
     @Test
     void categoriesNestChildrenInOrder() throws Exception {
         ParentCategory second = data.parent("Second", 2);
@@ -67,11 +70,57 @@ class CatalogIT extends ApiTestBase {
         mvc.perform(get("/api/v1/home").with(auth(token)))
                 .andExpect(jsonPath("$.data.recentSearches.length()").value(1))
                 .andExpect(jsonPath("$.data.recentSearches[0]").value("SHOES"));
-        // substring match through ILIKE
+        // substring match (LIKE)
         mvc.perform(get("/api/v1/products").param("query", "hoe"))
                 .andExpect(jsonPath("$.data.length()").value(1));
         // anonymous: nothing recorded
         mvc.perform(get("/api/v1/home")).andExpect(jsonPath("$.data.recentSearches.length()").value(0));
+    }
+
+    @Test
+    void searchMatchesEveryWordAndEscapesWildcards() throws Exception {
+        User seller = data.user("s@x.com");
+        ChildCategory c = data.child(data.parent("P", 1), "C");
+        data.product(seller, c, "Red desk lamp");
+        data.product(seller, c, "Blue desk lamp");
+        Product office = data.product(seller, c, "Office chair");
+        office.setKeywords("ergonomic red");
+        products.save(office);
+        data.product(seller, c, "Sale 50% off");
+        data.product(seller, c, "Sale 500 off");
+        data.product(seller, c, "a_b cable");
+        data.product(seller, c, "axb cable");
+        data.product(seller, c, "back\\slash tool");
+        data.product(seller, c, "backxslash tool");
+
+        // every word must match, in any order, case-insensitively
+        mvc.perform(get("/api/v1/products").param("query", "LAMP red"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.total").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("Red desk lamp"));
+        // a word may match the name or the keywords
+        mvc.perform(get("/api/v1/products").param("query", "red chair"))
+                .andExpect(jsonPath("$.meta.total").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("Office chair"));
+        mvc.perform(get("/api/v1/products").param("query", "red"))
+                .andExpect(jsonPath("$.meta.total").value(2));
+        mvc.perform(get("/api/v1/products").param("query", "red  desk   lamp  missing"))
+                .andExpect(jsonPath("$.meta.total").value(0));
+        // %, _ and \ match literally
+        mvc.perform(get("/api/v1/products").param("query", "50%"))
+                .andExpect(jsonPath("$.meta.total").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("Sale 50% off"));
+        mvc.perform(get("/api/v1/products").param("query", "a_b"))
+                .andExpect(jsonPath("$.meta.total").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("a_b cable"));
+        mvc.perform(get("/api/v1/products").param("query", "k\\s"))
+                .andExpect(jsonPath("$.meta.total").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("back\\slash tool"));
+        // an empty or blank query is no filter
+        mvc.perform(get("/api/v1/products").param("query", "   "))
+                .andExpect(jsonPath("$.meta.total").value(9));
+        mvc.perform(get("/api/v1/products").param("query", ""))
+                .andExpect(jsonPath("$.meta.total").value(9));
     }
 
     @Test

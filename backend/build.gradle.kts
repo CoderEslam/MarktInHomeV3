@@ -38,6 +38,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // A zone that is not UTC, so the time-zone tests (SchemaIT, DashboardIT) catch a UTC slip on any machine.
+    systemProperty("user.timezone", "Africa/Cairo")
 }
 
 tasks.bootRun {
