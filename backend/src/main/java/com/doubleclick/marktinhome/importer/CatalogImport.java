@@ -11,6 +11,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -18,7 +19,10 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static com.doubleclick.marktinhome.importer.ImportSteps.forEach;
+import static com.doubleclick.marktinhome.importer.ImportSteps.lastInsertId;
 import static com.doubleclick.marktinhome.importer.ImportSteps.require;
+import static com.doubleclick.marktinhome.importer.ImportSteps.upsertId;
+import static com.doubleclick.marktinhome.importer.ImportSteps.utc;
 import static com.doubleclick.marktinhome.importer.LegacyValues.*;
 
 /**
@@ -87,31 +91,44 @@ public class CatalogImport {
             if (claim) {
                 // an account made in the new app with this email and no legacy_id: it becomes this old user, keeping
                 // its password and everything it set; only blank profile fields are filled from the export
-                Long id = jdbc.queryForObject("""
+                jdbc.update("""
                         UPDATE users SET legacy_id = ?,
                             name = coalesce(nullif(trim(name), ''), ?),
                             phone = coalesce(nullif(trim(phone), ''), ?),
                             address = coalesce(nullif(trim(address), ''), ?),
                             image_url = coalesce(nullif(trim(image_url), ''), ?),
                             role = CASE WHEN ? = 'ADMIN' THEN 'ADMIN' ELSE role END
-                        WHERE lower(email) = ? AND legacy_id IS NULL
-                        RETURNING id""", Long.class,
+                        WHERE lower(email) = ? AND legacy_id IS NULL""",
                         uid, cut(name, 255), cut(text(u, "phone"), 64), cut(text(u, "address"), 512),
                         cut(text(u, "image"), 1024), role, email);
+                // no row claimed (taken meanwhile) → EmptyResultDataAccessException → this record is skipped
+                Long id = jdbc.queryForObject("SELECT id FROM users WHERE legacy_id = ?", Long.class, uid);
                 report.count("users", 1);
                 emailOwner.put(email, uid);
                 ids.users.put(uid, id);
                 return;
             }
-            Long id = jdbc.queryForObject("""
-                    INSERT INTO users (legacy_id, name, email, phone, address, image_url, role, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, coalesce(CAST(? AS timestamptz), now()))
-                    ON CONFLICT (legacy_id) DO UPDATE SET name = excluded.name, email = excluded.email,
-                        phone = excluded.phone, address = excluded.address, image_url = excluded.image_url,
-                        role = CASE WHEN users.role = 'ADMIN' THEN 'ADMIN' ELSE excluded.role END
-                    RETURNING id""", Long.class,
-                    uid, cut(name, 255), cut(email, 320), cut(text(u, "phone"), 64), cut(text(u, "address"), 512),
-                    cut(text(u, "image"), 1024), role, time(u.get("date")));
+            // Upsert on legacy_id only. Not ON DUPLICATE KEY UPDATE: users also has a unique email, and a clash
+            // there must fail this record (as ON CONFLICT (legacy_id) did), never update another user's row.
+            List<Long> existing = jdbc.queryForList(
+                    "SELECT id FROM users WHERE legacy_id = ? FOR UPDATE", Long.class, uid);
+            long id;
+            if (existing.isEmpty()) {
+                jdbc.update("""
+                        INSERT INTO users (legacy_id, name, email, phone, address, image_url, role, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, coalesce(?, UTC_TIMESTAMP(6)))""",
+                        uid, cut(name, 255), cut(email, 320), cut(text(u, "phone"), 64),
+                        cut(text(u, "address"), 512), cut(text(u, "image"), 1024), role, utc(time(u.get("date"))));
+                id = lastInsertId(jdbc);
+            } else {
+                id = existing.get(0);
+                jdbc.update("""
+                        UPDATE users SET name = ?, email = ?, phone = ?, address = ?, image_url = ?,
+                            role = CASE WHEN role = 'ADMIN' THEN 'ADMIN' ELSE ? END
+                        WHERE id = ?""",
+                        cut(name, 255), cut(email, 320), cut(text(u, "phone"), 64), cut(text(u, "address"), 512),
+                        cut(text(u, "image"), 1024), role, id);
+            }
             report.count("users", 1);
             emailOwner.put(email, uid);
             ids.users.put(uid, id);
@@ -124,11 +141,11 @@ public class CatalogImport {
         Map<String, Long> parents = Lookups.load(jdbc, "parent_categories");
         steps.step(() -> forEach(node, (key, p) -> steps.record(report, "parents/" + key, () -> {
             String name = requireName(p, "name");
-            Long id = jdbc.queryForObject("""
+            long id = upsertId(jdbc, """
                     INSERT INTO parent_categories (legacy_id, name, image_url, sort_order) VALUES (?, ?, ?, ?)
-                    ON CONFLICT (legacy_id) DO UPDATE SET name = excluded.name, image_url = excluded.image_url,
-                        sort_order = excluded.sort_order
-                    RETURNING id""", Long.class, key, name, cut(text(p, "image"), 1024), sortOrder(text(p, "order")));
+                    ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), name = VALUES(name),
+                        image_url = VALUES(image_url), sort_order = VALUES(sort_order)""",
+                    key, name, cut(text(p, "image"), 1024), sortOrder(text(p, "order")));
             report.count("parent_categories", 1);
             parents.put(key, id);
         })));
@@ -147,11 +164,11 @@ public class CatalogImport {
         steps.step(() -> forEach(node, (key, c) -> steps.record(report, "children/" + key, () -> {
             long parentId = require(parents, "parent category", text(c, "PushIdParents"));
             String name = requireName(c, "name");
-            Long id = jdbc.queryForObject("""
+            long id = upsertId(jdbc, """
                     INSERT INTO child_categories (legacy_id, parent_id, name, image_url) VALUES (?, ?, ?, ?)
-                    ON CONFLICT (legacy_id) DO UPDATE SET parent_id = excluded.parent_id, name = excluded.name,
-                        image_url = excluded.image_url
-                    RETURNING id""", Long.class, key, parentId, name, cut(text(c, "image"), 1024));
+                    ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), parent_id = VALUES(parent_id),
+                        name = VALUES(name), image_url = VALUES(image_url)""",
+                    key, parentId, name, cut(text(c, "image"), 1024));
             report.count("child_categories", 1);
             ids.children.put(key, id);
         })));
@@ -160,10 +177,14 @@ public class CatalogImport {
     private void trademarks(JsonNode node, ImportReport report) {
         steps.step(() -> forEach(node, (key, t) -> steps.record(report, "Trademark/" + key, () -> {
             String name = requireName(t, "name");
-            jdbc.update("""
-                    INSERT INTO trademarks (legacy_id, name, image_url) VALUES (?, ?, ?)
-                    ON CONFLICT (legacy_id) DO UPDATE SET name = excluded.name, image_url = excluded.image_url""",
-                    key, name, cut(text(t, "image"), 1024));
+            // Upsert on legacy_id only, not ON DUPLICATE KEY UPDATE: trademarks also has a unique name, and a
+            // clash there must fail this record (as ON CONFLICT (legacy_id) did), never rename another trademark.
+            int updated = jdbc.update("UPDATE trademarks SET name = ?, image_url = ? WHERE legacy_id = ?",
+                    name, cut(text(t, "image"), 1024), key);
+            if (updated == 0) {
+                jdbc.update("INSERT INTO trademarks (legacy_id, name, image_url) VALUES (?, ?, ?)",
+                        key, name, cut(text(t, "image"), 1024));
+            }
             report.count("trademarks", 1);
         })));
     }
@@ -172,7 +193,7 @@ public class CatalogImport {
         steps.step(() -> forEach(node, (key, a) -> steps.record(report, "Advertisement/" + key, () -> {
             jdbc.update("""
                     INSERT INTO advertisements (legacy_id, text, image_url) VALUES (?, ?, ?)
-                    ON CONFLICT (legacy_id) DO UPDATE SET text = excluded.text, image_url = excluded.image_url""",
+                    ON DUPLICATE KEY UPDATE text = VALUES(text), image_url = VALUES(image_url)""",
                     key, text(a, "text"), cut(text(a, "image"), 1024));
             report.count("advertisements", 1);
         })));
@@ -224,20 +245,19 @@ public class CatalogImport {
         String condition = "used".equalsIgnoreCase(text(p, "type")) ? "USED" : "NEW";
         OffsetDateTime created = time(p.get("date"));
 
-        Long id = jdbc.queryForObject("""
+        long id = upsertId(jdbc, """
                 INSERT INTO products (legacy_id, seller_id, child_category_id, trademark_id, name, description_html,
-                    price, last_price, discount, condition, keywords, created_at, updated_at)
+                    price, last_price, discount, product_condition, keywords, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                    coalesce(CAST(? AS timestamptz), now()), coalesce(CAST(? AS timestamptz), now()))
-                ON CONFLICT (legacy_id) DO UPDATE SET seller_id = excluded.seller_id,
-                    child_category_id = excluded.child_category_id, trademark_id = excluded.trademark_id,
-                    name = excluded.name, description_html = excluded.description_html, price = excluded.price,
-                    last_price = excluded.last_price, discount = excluded.discount, condition = excluded.condition,
-                    keywords = excluded.keywords
-                RETURNING id""", Long.class,
+                    coalesce(?, UTC_TIMESTAMP(6)), coalesce(?, UTC_TIMESTAMP(6)))
+                ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), seller_id = VALUES(seller_id),
+                    child_category_id = VALUES(child_category_id), trademark_id = VALUES(trademark_id),
+                    name = VALUES(name), description_html = VALUES(description_html), price = VALUES(price),
+                    last_price = VALUES(last_price), discount = VALUES(discount),
+                    product_condition = VALUES(product_condition), keywords = VALUES(keywords)""",
                 key, sellerId, childId, trademarkId, cut(name, 255), HtmlCleaner.clean(text(p, "description")),
                 price, last, SellerProductService.discount(price, last), condition,
-                keywords.isEmpty() ? null : keywords, created, created);
+                keywords.isEmpty() ? null : keywords, utc(created), utc(created));
         report.count("products", 1);
 
         // images
@@ -308,7 +328,7 @@ public class CatalogImport {
                                 .setScale(0, RoundingMode.HALF_UP).intValueExact();
                         jdbc.update("""
                                 INSERT INTO product_ratings (product_id, user_id, stars) VALUES (?, ?, ?)
-                                ON CONFLICT (product_id, user_id) DO UPDATE SET stars = excluded.stars""",
+                                ON DUPLICATE KEY UPDATE stars = VALUES(stars)""",
                                 productId, userId, stars);
                         report.count("product_ratings", 1);
                     })));
@@ -332,10 +352,10 @@ public class CatalogImport {
                     }
                     jdbc.update("""
                             INSERT INTO product_comments (legacy_id, product_id, user_id, body, created_at)
-                            VALUES (?, ?, ?, ?, coalesce(CAST(? AS timestamptz), now()))
-                            ON CONFLICT (legacy_id) DO UPDATE SET product_id = excluded.product_id,
-                                user_id = excluded.user_id, body = excluded.body""",
-                            commentKey, productId, userId, body, time(c.get("date")));
+                            VALUES (?, ?, ?, ?, coalesce(?, UTC_TIMESTAMP(6)))
+                            ON DUPLICATE KEY UPDATE product_id = VALUES(product_id),
+                                user_id = VALUES(user_id), body = VALUES(body)""",
+                            commentKey, productId, userId, body, utc(time(c.get("date"))));
                     report.count("product_comments", 1);
                 }))));
     }
@@ -347,8 +367,11 @@ public class CatalogImport {
                 steps.record(report, "Favorite/" + uid + "/" + productKey, () -> {
                     long userId = require(ids.users, "user", uid);
                     long productId = require(ids.products, "product", productKey);
-                    int n = jdbc.update("INSERT INTO favorites (user_id, product_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
-                            userId, productId);
+                    // insert if absent; the count is the rows inserted (0 when the favorite already exists)
+                    int n = jdbc.update("""
+                            INSERT INTO favorites (user_id, product_id) SELECT ?, ? FROM DUAL
+                            WHERE NOT EXISTS (SELECT 1 FROM favorites WHERE user_id = ? AND product_id = ?)""",
+                            userId, productId, userId, productId);
                     report.count("favorites", n);
                 }))));
     }
@@ -364,7 +387,7 @@ public class CatalogImport {
                 }
             }
             List<String> kept = terms.subList(Math.max(0, terms.size() - RECENT_SEARCH_KEEP), terms.size());
-            OffsetDateTime newest = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
+            LocalDateTime newest = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
             List<Object[]> rows = new ArrayList<>();
             for (int i = 0; i < kept.size(); i++) {
                 rows.add(new Object[]{userId, kept.get(i), newest.minusSeconds(kept.size() - 1 - i)});
@@ -386,7 +409,7 @@ public class CatalogImport {
                     String size = Objects.requireNonNullElse(cut(text(c, "toggleItemSize"), 64), "");
                     jdbc.update("""
                             INSERT INTO cart_items (user_id, product_id, quantity, color, size) VALUES (?, ?, ?, ?, ?)
-                            ON CONFLICT (user_id, product_id, color, size) DO UPDATE SET quantity = excluded.quantity""",
+                            ON DUPLICATE KEY UPDATE quantity = VALUES(quantity)""",
                             userId, productId, quantity, color, size);
                     report.count("cart_items", 1);
                 }))));

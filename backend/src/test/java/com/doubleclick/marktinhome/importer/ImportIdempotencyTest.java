@@ -16,13 +16,13 @@ class ImportIdempotencyTest extends ApiTestBase {
     @Autowired JdbcTemplate jdbc;
     @Autowired FirebaseImporter importer;
 
-    /** {@code count(*)} of every table in the schema (V1–V5), by name. */
+    /** {@code count(*)} of every table in the schema (V1), by name. */
     private Map<String, Integer> counts() {
         List<String> tables = jdbc.queryForList("SELECT table_name FROM information_schema.tables "
-                + "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' "
+                + "WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' "
                 + "AND table_name <> 'flyway_schema_history'", String.class);
         Map<String, Integer> counts = new TreeMap<>();
-        tables.forEach(t -> counts.put(t, jdbc.queryForObject("SELECT count(*) FROM \"" + t + "\"", Integer.class)));
+        tables.forEach(t -> counts.put(t, jdbc.queryForObject("SELECT count(*) FROM `" + t + "`", Integer.class)));
         return counts;
     }
 
@@ -39,7 +39,7 @@ class ImportIdempotencyTest extends ApiTestBase {
         assertEquals(messageIds, jdbc.queryForList("SELECT id FROM messages ORDER BY id", Long.class));
         // the social tables are really covered, not empty on both runs
         for (String table : List.of("orders", "order_items", "conversations", "messages", "conversation_reads",
-                "groups", "posts", "post_media", "post_reactions", "post_comments", "comment_likes")) {
+                "community_groups", "posts", "post_media", "post_reactions", "post_comments", "comment_likes")) {
             assertTrue(afterFirst.get(table) > 0, table);
         }
         assertEquals(10, afterFirst.get("messages"));

@@ -36,8 +36,9 @@ class SocialImportTest extends ApiTestBase {
     }
 
     private long millis(String table, String column, String legacyId) {
-        return jdbc.queryForObject("select (extract(epoch from " + column + ") * 1000)::bigint from " + table
-                + " where legacy_id = ?", Long.class, legacyId);
+        // the column holds UTC: milliseconds since 1970-01-01 00:00 (zone-independent, unlike unix_timestamp)
+        return jdbc.queryForObject("select timestampdiff(microsecond, '1970-01-01 00:00:00', " + column
+                + ") div 1000 from " + table + " where legacy_id = ?", Long.class, legacyId);
     }
 
     private static Map<String, String> skips(ImportReport report) {
@@ -104,8 +105,8 @@ class SocialImportTest extends ApiTestBase {
         assertEquals(10, count("messages where conversation_id = " + conv.get("id")));
 
         Map<String, String> rows = jdbc.queryForList(
-                        "select legacy_id, type || '|' || coalesce(body, '-') || '|' || coalesce(media_url, '-') "
-                                + "|| '|' || (deleted_at is not null) as v from messages")
+                        "select legacy_id, concat(type, '|', coalesce(body, '-'), '|', coalesce(media_url, '-'), "
+                                + "'|', if(deleted_at is not null, 'true', 'false')) as v from messages")
                 .stream().collect(Collectors.toMap(r -> (String) r.get("legacy_id"), r -> (String) r.get("v")));
         assertEquals("TEXT|Hello|-|false", rows.get("-Nm1"));
         assertEquals("IMAGE|-|https://x/img.png|false", rows.get("-Nm2"));
@@ -151,23 +152,23 @@ class SocialImportTest extends ApiTestBase {
         long admin = id("users", "uidAdmin");
         long seller = id("users", "uidSeller");
 
-        assertEquals(2, count("groups"));
-        Map<String, Object> club = jdbc.queryForMap("select * from groups where legacy_id = ?", CLUB);
+        assertEquals(2, count("community_groups"));
+        Map<String, Object> club = jdbc.queryForMap("select * from community_groups where legacy_id = ?", CLUB);
         assertEquals("Sellers Club", club.get("name"));
         assertEquals("Deals every day", club.get("details"));
         assertEquals("https://x/group.png", club.get("image_url"));
         assertEquals("https://x/cover.png", club.get("cover_url"));
         assertEquals(seller, ((Number) club.get("owner_id")).longValue());
-        assertEquals(1650003000000L, millis("groups", "created_at", CLUB));
+        assertEquals(1650003000000L, millis("community_groups", "created_at", CLUB));
         assertEquals(admin, jdbc.queryForObject(
-                "select owner_id from groups where legacy_id = 'uidAdmin:1650003300000'", Long.class));
+                "select owner_id from community_groups where legacy_id = 'uidAdmin:1650003300000'", Long.class));
 
         assertEquals(2, count("posts"));
         long post1 = id("posts", POST1);
         long post2 = id("posts", POST2);
         assertEquals(1650003100000L, millis("posts", "created_at", POST1));
         assertEquals(Boolean.TRUE, jdbc.queryForObject(
-                "select bool_and(updated_at = created_at) from posts", Boolean.class));
+                "select min(updated_at = created_at) = 1 from posts", Boolean.class));
         Map<String, Object> p1 = jdbc.queryForMap("select * from posts where id = ?", post1);
         assertEquals("New stock", p1.get("body"));
         assertEquals(seller, ((Number) p1.get("author_id")).longValue());
@@ -175,9 +176,9 @@ class SocialImportTest extends ApiTestBase {
         assertEquals(admin, jdbc.queryForObject("select author_id from posts where id = ?", Long.class, post2));
 
         assertEquals(List.of("IMAGE https://x/p1.png", "IMAGE https://x/p2.png"), jdbc.queryForList(
-                "select type || ' ' || url from post_media where post_id = ? order by position", String.class, post1));
+                "select concat(type, ' ', url) from post_media where post_id = ? order by position", String.class, post1));
         assertEquals(List.of("VIDEO https://x/v.mp4"), jdbc.queryForList(
-                "select type || ' ' || url from post_media where post_id = ?", String.class, post2));
+                "select concat(type, ' ', url) from post_media where post_id = ?", String.class, post2));
 
         assertEquals("HAHA", jdbc.queryForObject(
                 "select reaction from post_reactions where post_id = ? and user_id = ?", String.class, post1, admin));
@@ -287,7 +288,7 @@ class SocialImportTest extends ApiTestBase {
         assertEquals(1, count("post_media"));
         String reason = skips(report).get("Groups/u1:1/Posts/-Nlong:2");
         assertNotNull(reason, report.skipped().toString());
-        assertTrue(reason.contains("value too long"), reason);
+        assertTrue(reason.contains("Data too long"), reason);
         assertEquals(1, report.imported().get("posts"));
         assertEquals(1, report.imported().get("post_media"));
     }

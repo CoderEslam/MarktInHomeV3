@@ -15,7 +15,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static com.doubleclick.marktinhome.importer.ImportSteps.forEach;
+import static com.doubleclick.marktinhome.importer.ImportSteps.lastInsertId;
 import static com.doubleclick.marktinhome.importer.ImportSteps.require;
+import static com.doubleclick.marktinhome.importer.ImportSteps.upsertId;
+import static com.doubleclick.marktinhome.importer.ImportSteps.utc;
 import static com.doubleclick.marktinhome.importer.LegacyValues.*;
 
 /**
@@ -90,21 +93,20 @@ public class SocialImport {
         double[] at = latLng(text(o, "locationUri"));
         OffsetDateTime created = time(o.get("date"));
 
-        Long id = jdbc.queryForObject("""
+        long id = upsertId(jdbc, """
                 INSERT INTO orders (legacy_id, buyer_id, seller_id, status, recipient_name, phone, alt_phone, address,
                     latitude, longitude, total, created_at, decided_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, coalesce(CAST(? AS timestamptz), now()),
-                    CASE WHEN ? THEN coalesce(CAST(? AS timestamptz), now()) END)
-                ON CONFLICT (legacy_id) DO UPDATE SET buyer_id = excluded.buyer_id, seller_id = excluded.seller_id,
-                    recipient_name = excluded.recipient_name, phone = excluded.phone, alt_phone = excluded.alt_phone,
-                    address = excluded.address, latitude = excluded.latitude, longitude = excluded.longitude,
-                    total = excluded.total
-                RETURNING id""", Long.class,
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, coalesce(?, UTC_TIMESTAMP(6)),
+                    CASE WHEN ? THEN coalesce(?, UTC_TIMESTAMP(6)) END)
+                ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), buyer_id = VALUES(buyer_id),
+                    seller_id = VALUES(seller_id), recipient_name = VALUES(recipient_name), phone = VALUES(phone),
+                    alt_phone = VALUES(alt_phone), address = VALUES(address), latitude = VALUES(latitude),
+                    longitude = VALUES(longitude), total = VALUES(total)""",
                 key, buyerId, sellerId, accepted ? "ACCEPTED" : "PENDING", cut(recipient, 255),
                 Objects.requireNonNullElse(cut(text(o, "phone"), 64), ""), cut(text(o, "anotherPhone"), 64),
                 Objects.requireNonNullElse(cut(text(o, "address"), 512), ""),
                 at == null ? null : at[0], at == null ? null : at[1],
-                unitPrice.multiply(BigDecimal.valueOf(quantity)), created, accepted, created);
+                unitPrice.multiply(BigDecimal.valueOf(quantity)), utc(created), accepted, utc(created));
         report.count("orders", 1);
 
         jdbc.update("DELETE FROM order_items WHERE order_id = ?", id);
@@ -187,21 +189,21 @@ public class SocialImport {
         Long conversationId = conversations.get(pair);
         boolean first = conversationId == null;
         if (first) {
-            conversationId = jdbc.queryForObject("""
+            // get or create: the id of the pair's conversation, new or existing
+            conversationId = upsertId(jdbc, """
                     INSERT INTO conversations (user_a_id, user_b_id) VALUES (?, ?)
-                    ON CONFLICT (user_a_id, user_b_id) DO UPDATE SET user_a_id = excluded.user_a_id
-                    RETURNING id""", Long.class, userA, userB);
+                    ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)""", userA, userB);
             report.count("conversations", 1);
         }
         jdbc.update("""
                 INSERT INTO messages (legacy_id, conversation_id, sender_id, type, body, media_url, deleted_at, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? THEN coalesce(CAST(? AS timestamptz), now()) END,
-                    coalesce(CAST(? AS timestamptz), now()))
-                ON CONFLICT (legacy_id) DO UPDATE SET conversation_id = excluded.conversation_id,
-                    sender_id = excluded.sender_id, type = excluded.type, body = excluded.body,
-                    media_url = excluded.media_url, deleted_at = coalesce(messages.deleted_at, excluded.deleted_at)""",
+                VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? THEN coalesce(?, UTC_TIMESTAMP(6)) END,
+                    coalesce(?, UTC_TIMESTAMP(6)))
+                ON DUPLICATE KEY UPDATE conversation_id = VALUES(conversation_id),
+                    sender_id = VALUES(sender_id), type = VALUES(type), body = VALUES(body),
+                    media_url = VALUES(media_url), deleted_at = coalesce(deleted_at, VALUES(deleted_at))""",
                 cm.key(), conversationId, senderId, content.type(), content.body(), content.mediaUrl(),
-                content.deleted(), cm.at(), cm.at());
+                content.deleted(), utc(cm.at()), utc(cm.at()));
         report.count("messages", 1);
         if (first) {
             conversations.put(pair, conversationId);
@@ -271,15 +273,23 @@ public class SocialImport {
         jdbc.update("""
                 UPDATE conversations SET last_message_at = (SELECT max(created_at) FROM messages WHERE conversation_id = ?)
                 WHERE id = ?""", conversationId, conversationId);
-        int reads = jdbc.update("""
+        // Both users' reads, forward only: GREATEST is NULL when either side is NULL, so fall back to the other.
+        jdbc.update("""
                 INSERT INTO conversation_reads (conversation_id, user_id, last_read_message_id)
-                SELECT c.id, u.user_id,
-                    (SELECT max(m.id) FROM messages m WHERE m.conversation_id = c.id AND m.legacy_id IS NOT NULL)
-                FROM conversations c CROSS JOIN LATERAL (VALUES (c.user_a_id), (c.user_b_id)) AS u (user_id)
-                WHERE c.id = ?
-                ON CONFLICT (conversation_id, user_id) DO UPDATE SET last_read_message_id =
-                    greatest(conversation_reads.last_read_message_id, excluded.last_read_message_id)""",
-                conversationId);
+                SELECT u.conversation_id, u.user_id,
+                    (SELECT max(m.id) FROM messages m WHERE m.conversation_id = u.conversation_id
+                                                        AND m.legacy_id IS NOT NULL)
+                FROM (SELECT id AS conversation_id, user_a_id AS user_id FROM conversations WHERE id = ?
+                      UNION ALL
+                      SELECT id, user_b_id FROM conversations WHERE id = ?) u
+                ON DUPLICATE KEY UPDATE last_read_message_id = coalesce(
+                    greatest(last_read_message_id, VALUES(last_read_message_id)),
+                    last_read_message_id, VALUES(last_read_message_id))""",
+                conversationId, conversationId);
+        // The statement writes (inserts or updates) one row per user of the conversation. Its update count can't
+        // say so (found rows: 1 per insert, 1 or 2 per update), so the count is the conversation's read rows.
+        Integer reads = jdbc.queryForObject(
+                "SELECT count(*) FROM conversation_reads WHERE conversation_id = ?", Integer.class, conversationId);
         report.count("conversation_reads", reads);
     }
 
@@ -300,14 +310,13 @@ public class SocialImport {
             if (name == null) {
                 throw new SkipRecord("name missing");
             }
-            Long id = jdbc.queryForObject("""
-                    INSERT INTO groups (legacy_id, owner_id, name, details, image_url, cover_url, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, coalesce(CAST(? AS timestamptz), now()))
-                    ON CONFLICT (legacy_id) DO UPDATE SET owner_id = excluded.owner_id, name = excluded.name,
-                        details = excluded.details, image_url = excluded.image_url, cover_url = excluded.cover_url
-                    RETURNING id""", Long.class,
+            long id = upsertId(jdbc, """
+                    INSERT INTO community_groups (legacy_id, owner_id, name, details, image_url, cover_url, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, coalesce(?, UTC_TIMESTAMP(6)))
+                    ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), owner_id = VALUES(owner_id), name = VALUES(name),
+                        details = VALUES(details), image_url = VALUES(image_url), cover_url = VALUES(cover_url)""",
                     key, ownerId, cut(name, 255), text(g, "details"), cut(text(g, "image"), 1024),
-                    cut(text(g, "cover"), 1024), time(g.get("time")));
+                    cut(text(g, "cover"), 1024), utc(time(g.get("time"))));
             report.count("groups", 1);
             ids.groups.put(key, id);
         })));
@@ -333,12 +342,12 @@ public class SocialImport {
             throw new SkipRecord("post is empty");
         }
         OffsetDateTime created = time(p.get("time"));
-        Long id = jdbc.queryForObject("""
+        long id = upsertId(jdbc, """
                 INSERT INTO posts (legacy_id, group_id, author_id, body, created_at, updated_at)
-                VALUES (?, ?, ?, ?, coalesce(CAST(? AS timestamptz), now()), coalesce(CAST(? AS timestamptz), now()))
-                ON CONFLICT (legacy_id) DO UPDATE SET group_id = excluded.group_id, author_id = excluded.author_id,
-                    body = excluded.body
-                RETURNING id""", Long.class, postKey, groupId, authorId, body, created, created);
+                VALUES (?, ?, ?, ?, coalesce(?, UTC_TIMESTAMP(6)), coalesce(?, UTC_TIMESTAMP(6)))
+                ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), group_id = VALUES(group_id),
+                    author_id = VALUES(author_id), body = VALUES(body)""",
+                postKey, groupId, authorId, body, utc(created), utc(created));
         report.count("posts", 1);
 
         jdbc.update("DELETE FROM post_media WHERE post_id = ?", id);
@@ -363,9 +372,11 @@ public class SocialImport {
                     if (reaction == null) {
                         throw new SkipRecord("reaction " + (value == null ? "(missing)" : value) + " is not supported");
                     }
+                    // insert if absent (an existing reaction is kept); the count is the rows inserted
                     int n = jdbc.update("""
-                            INSERT INTO post_reactions (post_id, user_id, reaction) VALUES (?, ?, ?)
-                            ON CONFLICT DO NOTHING""", postId, userId, reaction);
+                            INSERT INTO post_reactions (post_id, user_id, reaction) SELECT ?, ?, ? FROM DUAL
+                            WHERE NOT EXISTS (SELECT 1 FROM post_reactions WHERE post_id = ? AND user_id = ?)""",
+                            postId, userId, reaction, postId, userId);
                     report.count("post_reactions", n);
                 }))));
     }
@@ -416,18 +427,25 @@ public class SocialImport {
      * reply, a reply into a comment, or a row into its own parent.
      */
     private long comment(String legacyId, long postId, long userId, Long parentId, String body, OffsetDateTime at) {
-        List<Long> id = jdbc.queryForList("""
-                INSERT INTO post_comments (legacy_id, post_id, user_id, parent_comment_id, body, created_at)
-                VALUES (?, ?, ?, ?, ?, coalesce(CAST(? AS timestamptz), now()))
-                ON CONFLICT (legacy_id) DO UPDATE SET post_id = excluded.post_id, user_id = excluded.user_id,
-                    body = excluded.body
-                WHERE post_comments.parent_comment_id IS NOT DISTINCT FROM excluded.parent_comment_id
-                RETURNING id""", Long.class, legacyId, postId, userId, parentId, body, at);
-        if (id.isEmpty()) {
+        // The row holding this key, locked; MariaDB has no conditional ON DUPLICATE KEY UPDATE ... WHERE.
+        List<Map<String, Object>> existing = jdbc.queryForList(
+                "SELECT id, parent_comment_id FROM post_comments WHERE legacy_id = ? FOR UPDATE", legacyId);
+        if (existing.isEmpty()) {
+            jdbc.update("""
+                    INSERT INTO post_comments (legacy_id, post_id, user_id, parent_comment_id, body, created_at)
+                    VALUES (?, ?, ?, ?, ?, coalesce(?, UTC_TIMESTAMP(6)))""",
+                    legacyId, postId, userId, parentId, body, utc(at));
+            return lastInsertId(jdbc);
+        }
+        long id = ((Number) existing.get(0).get("id")).longValue();
+        Number parent = (Number) existing.get(0).get("parent_comment_id");
+        if (!Objects.equals(parent == null ? null : parent.longValue(), parentId)) {
             throw new SkipRecord("key " + legacyId + " is already used by another "
                     + (parentId == null ? "reply" : "comment or reply"));
         }
-        return id.get(0);
+        jdbc.update("UPDATE post_comments SET post_id = ?, user_id = ?, body = ? WHERE id = ?",
+                postId, userId, body, id);
+        return id;
     }
 
     private void commentLikes(JsonNode node, ImportReport report, Lookups ids) {
@@ -438,9 +456,11 @@ public class SocialImport {
                     if (!"true".equalsIgnoreCase(text(v))) {
                         throw new SkipRecord("comment like " + text(v) + " is not true");
                     }
+                    // insert if absent; the count is the rows inserted
                     int n = jdbc.update("""
-                            INSERT INTO comment_likes (comment_id, user_id) VALUES (?, ?)
-                            ON CONFLICT DO NOTHING""", commentId, userId);
+                            INSERT INTO comment_likes (comment_id, user_id) SELECT ?, ? FROM DUAL
+                            WHERE NOT EXISTS (SELECT 1 FROM comment_likes WHERE comment_id = ? AND user_id = ?)""",
+                            commentId, userId, commentId, userId);
                     report.count("comment_likes", n);
                 }))));
     }

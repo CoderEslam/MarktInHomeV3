@@ -81,7 +81,7 @@ class CatalogImportTest extends ApiTestBase {
         assertEquals(List.of("https://x/lamp.png"),
                 jdbc.queryForList("select url from product_images where product_id = ?", String.class, lamp));
         Map<String, Object> lampRow = jdbc.queryForMap("select * from products where id = ?", lamp);
-        assertEquals("NEW", lampRow.get("condition"));
+        assertEquals("NEW", lampRow.get("product_condition"));
         assertEquals("lamp light", lampRow.get("keywords"));
         assertNull(lampRow.get("trademark_id"));
         assertEquals(0, new BigDecimal("40.00").compareTo((BigDecimal) lampRow.get("last_price")));
@@ -103,19 +103,19 @@ class CatalogImportTest extends ApiTestBase {
         assertEquals(List.of("https://x/a.png?b=1", "https://x/c.png"), jdbc.queryForList(
                 "select url from product_images where product_id = ? order by position", String.class, shirt));
         List<String> colors = jdbc.queryForList(
-                "select name || '=' || hex from product_colors where product_id = ? order by position", String.class, shirt);
+                "select concat(name, '=', hex) from product_colors where product_id = ? order by position", String.class, shirt);
         assertEquals(List.of("Red=#FF0000", "Green=#00FF00"), colors);
         assertEquals(List.of("S", "M", "L"), jdbc.queryForList(
                 "select label from product_sizes where product_id = ? order by position", String.class, shirt));
 
         long shoes = id("products", "-Nprod2");
-        assertEquals("USED", jdbc.queryForObject("select condition from products where id = ?", String.class, shoes));
+        assertEquals("USED", jdbc.queryForObject("select product_condition from products where id = ?", String.class, shoes));
         assertEquals(id("trademarks", "-Ntm2"),
                 jdbc.queryForObject("select trademark_id from products where id = ?", Long.class, shoes));
         assertEquals(0, new BigDecimal("80.50").compareTo(
                 jdbc.queryForObject("select last_price from products where id = ?", BigDecimal.class, shoes)));
         assertEquals("#0000FF=#0000FF", jdbc.queryForObject(
-                "select name || '=' || hex from product_colors where product_id = ?", String.class, shoes));
+                "select concat(name, '=', hex) from product_colors where product_id = ?", String.class, shoes));
 
         long admin = id("users", "uidAdmin");
         List<String> searches = jdbc.queryForList(
@@ -166,7 +166,13 @@ class CatalogImportTest extends ApiTestBase {
         assertEquals(3, count("users where legacy_id is not null"));
         assertEquals(0, count("users where legacy_id is not null and password_hash is not null"));
         assertEquals(0, count("device_tokens"));
-        String everything = jdbc.queryForList("select u::text from users u", String.class).toString();
+        // every column of every users row, as text (what PostgreSQL's u::text gave)
+        List<String> columns = jdbc.queryForList("select column_name from information_schema.columns "
+                + "where table_schema = database() and table_name = 'users' order by ordinal_position", String.class);
+        assertTrue(columns.containsAll(List.of("legacy_id", "name", "email", "password_hash", "phone")), columns.toString());
+        String everything = jdbc.queryForList("select concat_ws('|', "
+                + columns.stream().map(c -> "`" + c + "`").collect(Collectors.joining(", "))
+                + ") from users", String.class).toString();
         assertFalse(everything.contains(FIXTURE_PASSWORD));
         assertFalse(output.getAll().contains(FIXTURE_PASSWORD));
         assertFalse(Files.readString(dir.resolve("import-report.txt")).contains(FIXTURE_PASSWORD));
@@ -190,7 +196,7 @@ class CatalogImportTest extends ApiTestBase {
         assertEquals("user uidGhost not found", skips.get("commentsProduct/-Nprod2/-Ncm3"));
         assertEquals("product -NprodGone not found", skips.get("Favorite/uidSeller/-NprodGone"));
         // a database error (duplicate trademark name) rolls back only its own record
-        assertTrue(skips.getOrDefault("Trademark/-NtmDuplicate", "").contains("duplicate key"), skips.toString());
+        assertTrue(skips.getOrDefault("Trademark/-NtmDuplicate", "").contains("Duplicate entry"), skips.toString());
         assertEquals(10, report.skipped().stream().filter(s -> isCatalog(s.path())).count(), skips.toString());
 
         // the good rows around them are still there

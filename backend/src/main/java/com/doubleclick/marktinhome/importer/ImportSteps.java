@@ -1,6 +1,7 @@
 package com.doubleclick.marktinhome.importer;
 
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.TransactionDefinition;
@@ -9,6 +10,9 @@ import tools.jackson.databind.JsonNode;
 
 import javax.sql.DataSource;
 
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
@@ -76,6 +80,30 @@ public class ImportSteps {
             throw new SkipRecord(what + " " + (key == null ? "(missing)" : key) + " not found");
         }
         return id;
+    }
+
+    /**
+     * Runs an {@code INSERT ... ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), ...} and returns the row's id,
+     * new or existing. {@code LAST_INSERT_ID()} is per connection: this must run inside {@link #step}, where
+     * {@code jdbc} uses the step transaction's connection for both statements.
+     */
+    public static long upsertId(JdbcTemplate jdbc, String sql, Object... args) {
+        jdbc.update(sql, args);
+        return lastInsertId(jdbc);
+    }
+
+    /** The id of the row the last INSERT on this connection wrote (see {@link #upsertId}). */
+    public static long lastInsertId(JdbcTemplate jdbc) {
+        Long id = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        if (id == null || id == 0) {
+            throw new IllegalStateException("no insert id");
+        }
+        return id;
+    }
+
+    /** A time as the UTC wall-clock value a DATETIME(6) column holds, or null. */
+    public static LocalDateTime utc(OffsetDateTime at) {
+        return at == null ? null : at.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
     /** A readable reason for a failure: the exception class and the first line of its (root) message. */

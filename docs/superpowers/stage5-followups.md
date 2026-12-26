@@ -11,16 +11,16 @@ Branch `rebuild/stage-5`, stacked on `rebuild/stage-4`. Plans:
 - **Link lookup.** `GET links/{kind}/{key}` turns a product, group, post or user link into its new numeric id. It accepts a new id or an old Firebase key, including keys with `:`.
   - Old share links and old QR codes resolve through it.
   - A deleted product, or anything missing, answers 404 "This link doesn't point to anything in MarktInHome.".
-- **Firebase importer.** It reads the old Realtime Database export and writes it into PostgreSQL. How to run it is in `backend/README.md`.
+- **Firebase importer.** It reads the old Realtime Database export and writes it into the database (XAMPP MariaDB since 2026-12-26; PostgreSQL when it was built). How to run it is in `backend/README.md`.
   - **What it imports:** users, categories, trademarks, ads, products (with photos, colours and sizes), ratings, comments, favourites, recent searches, carts, orders, chats, groups, posts, reactions, group comments, replies and comment likes.
   - **What it skips:** stories, because they had all expired. A record that can't be mapped is skipped too, with a reason in `import-report.txt`.
   - **Passwords** are never read. Imported users set one through "Forgot password".
 
 ### How to run your import (when you have the export)
 1. In the Firebase console, open Realtime Database, then **⋮ → Export JSON**.
-2. Stop the running backend, because the importer uses the same database files.
+2. Start MySQL in XAMPP. The import writes into `marktinhome_db` (set in `backend/.env`), and the backend can keep running: since the move to XAMPP MariaDB on 2026-12-26 you no longer stop it first.
 3. From `backend/`, run `java -jar build/libs/marktinhome-backend-0.0.1.jar --spring.profiles.active=dev,import --import.file=<path to export>`.
-4. Read `import-report.txt` for anything skipped.
+4. Read `import-report.txt` for anything skipped, and look at the rows in phpMyAdmin (`marktinhome_db`).
 5. Run it **once, before using the app**. A later re-run overwrites edits made in the app and brings back old content that was deleted since; the README lists exactly what.
 
 ### Rulings (decisions taken on your behalf)
@@ -74,7 +74,7 @@ Branch `rebuild/stage-5`, stacked on `rebuild/stage-4`. Plans:
   - no test for a post whose group node is absent from the file;
   - a reply moved to another parent in a newer export is skipped;
   - no test for a claim refused because the old user was already imported elsewhere.
-- **Before your real run:** one manual `dev,import` run against a copy of `backend/data/pg`, not the live one.
+- **Before your real run:** one manual `dev,import` run against a copy of your database, not the live one (for example, point `SPRING_DATASOURCE_URL` in `backend/.env` at a scratch database for that run).
 
 ## App (done: commits 2b54243..d888f10)
 

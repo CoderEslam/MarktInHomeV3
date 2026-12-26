@@ -32,7 +32,7 @@ public class FirebaseImporter {
             users = load(jdbc, "users");
             children = load(jdbc, "child_categories");
             products = load(jdbc, "products");
-            groups = load(jdbc, "groups");
+            groups = load(jdbc, "community_groups");
             posts = load(jdbc, "posts");
             postComments = load(jdbc, "post_comments");
         }
