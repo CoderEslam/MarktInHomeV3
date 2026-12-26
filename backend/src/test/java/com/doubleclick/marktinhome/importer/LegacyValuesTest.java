@@ -51,4 +51,14 @@ class LegacyValuesTest {
         assertNull(LegacyValues.number(o, "x"));
         assertNull(LegacyValues.number(o, "missing"));
     }
+
+    @Test
+    void hugeNumbersAreNotNumbers() {
+        assertNull(LegacyValues.number(F.stringNode("1e999999999")));
+        assertNull(LegacyValues.number(F.stringNode("-1e999999999")));
+        assertNull(LegacyValues.number(F.stringNode("1000000000000001")));
+        assertNull(LegacyValues.number(F.numberNode(new BigDecimal("1E+20"))));
+        assertEquals(0, new BigDecimal("1E+15").compareTo(LegacyValues.number(F.stringNode("1e15"))));
+        assertNull(LegacyValues.time(F.stringNode("1e999999999")));
+    }
 }

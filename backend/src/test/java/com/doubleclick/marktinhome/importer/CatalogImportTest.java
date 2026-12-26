@@ -163,7 +163,7 @@ class CatalogImportTest extends ApiTestBase {
     void passwordsAreNeverImported(CapturedOutput output, @TempDir Path dir) throws Exception {
         int code = new ImportRunner(importer, null).importFile(fixture(), dir);
         assertEquals(0, code);
-        assertEquals(2, count("users where legacy_id is not null"));
+        assertEquals(3, count("users where legacy_id is not null"));
         assertEquals(0, count("users where legacy_id is not null and password_hash is not null"));
         assertEquals(0, count("device_tokens"));
         String everything = jdbc.queryForList("select u::text from users u", String.class).toString();
@@ -178,7 +178,9 @@ class CatalogImportTest extends ApiTestBase {
         Map<String, String> skips = report.skipped().stream()
                 .collect(Collectors.toMap(ImportReport.Skip::path, ImportReport.Skip::reason, (a, b) -> a + "; " + b));
 
-        assertEquals("email already used", skips.get("User/uidTaken"));
+        // sam@shop.com already belongs to the imported uidSeller; taken@x.com (no legacy_id) is claimed, not skipped
+        assertEquals("email already used", skips.get("User/uidTwin"));
+        assertNull(skips.get("User/uidTaken"));
         assertFalse(skips.getOrDefault("User/uidNoEmail", "").isBlank());
         assertEquals("parent category -NparGone not found", skips.get("children/-NchOrphan"));
         assertEquals("user uidGhost not found", skips.get("product/-NprodNoSeller"));
@@ -193,12 +195,51 @@ class CatalogImportTest extends ApiTestBase {
 
         // the good rows around them are still there
         assertEquals("Existing", jdbc.queryForObject("select name from users where email = 'taken@x.com'", String.class));
-        assertNull(jdbc.queryForObject("select legacy_id from users where email = 'taken@x.com'", String.class));
+        assertEquals("uidTaken", jdbc.queryForObject("select legacy_id from users where email = 'taken@x.com'", String.class));
+        assertEquals(1, count("users where lower(email) = 'sam@shop.com'"));
+        assertEquals("Sam Seller", jdbc.queryForObject("select name from users where legacy_id = 'uidSeller'", String.class));
         assertEquals(1, count("products where legacy_id = '-Nprod4'"));
         assertEquals(0, count("product_colors c join products p on p.id = c.product_id where p.legacy_id = '-Nprod4'"));
         assertEquals(1, count("product_ratings r join products p on p.id = r.product_id where p.legacy_id = '-Nprod2'"));
         assertEquals(4, report.imported().get("products"));
+        assertEquals(3, report.imported().get("users"));
+    }
+
+    @Test
+    void existingAccountWithoutLegacyIdIsClaimed(@TempDir Path dir) throws Exception {
+        // the account was made in the new app: it has a password, a name and a blank phone
+        jdbc.update("update users set password_hash = 'kept-hash', phone = '  ' where email = 'taken@x.com'");
+        long existing = jdbc.queryForObject("select id from users where email = 'taken@x.com'", Long.class);
+        jdbc.update("insert into users (name, email) values ('Boss Here', 'boss@x.com')");
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, """
+                {"User": {"uidTaken": {"name": "Old Name", "email": " TAKEN@x.com ", "phone": "0199",
+                                       "address": "Alex", "image": "https://x/t.png", "date": 1650000200000},
+                          "uidAdmin": {"name": "Boss", "email": "Boss@X.com"}},
+                 "parents": {"-Np": {"name": "P"}},
+                 "children": {"-Nc": {"name": "C", "PushIdParents": "-Np"}},
+                 "product": {"-Nmine": {"productName": "Mine", "price": 5, "adminId": "uidTaken", "childCategoryId": "-Nc"}},
+                 "Favorite": {"uidTaken": {"-Nmine": {"id": "-Nmine"}}}}
+                """);
+
+        ImportReport report = importer.run(file);
+
+        assertEquals(List.of(), report.skipped());
         assertEquals(2, report.imported().get("users"));
+        assertEquals(2, count("users"));
+        // an admin email still makes the claimed account ADMIN
+        assertEquals("ADMIN", jdbc.queryForObject("select role from users where legacy_id = 'uidAdmin'", String.class));
+        assertEquals("Boss Here", jdbc.queryForObject("select name from users where legacy_id = 'uidAdmin'", String.class));
+        Map<String, Object> row = jdbc.queryForMap("select * from users where id = ?", existing);
+        assertEquals("uidTaken", row.get("legacy_id"));
+        assertEquals("kept-hash", row.get("password_hash"));
+        assertEquals("Existing", row.get("name"), "a name the user set is kept");
+        assertEquals("0199", row.get("phone"), "a blank phone is filled");
+        assertEquals("Alex", row.get("address"));
+        assertEquals("https://x/t.png", row.get("image_url"));
+        assertEquals("USER", row.get("role"));
+        assertEquals(existing, jdbc.queryForObject("select seller_id from products where legacy_id = '-Nmine'", Long.class));
+        assertEquals(1, count("favorites where user_id = " + existing));
     }
 
     @Test

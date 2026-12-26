@@ -42,7 +42,7 @@ class ImportIdempotencyTest extends ApiTestBase {
                 "groups", "posts", "post_media", "post_reactions", "post_comments", "comment_likes")) {
             assertTrue(afterFirst.get(table) > 0, table);
         }
-        assertEquals(9, afterFirst.get("messages"));
+        assertEquals(10, afterFirst.get("messages"));
         assertEquals(3, afterFirst.get("post_media"));
     }
 }

@@ -74,7 +74,8 @@ public class CatalogImport {
             }
             email = email.toLowerCase(Locale.ROOT);
             String owner = emailOwner.get(email);
-            if (owner != null && !owner.equals(uid)) {
+            boolean claim = "".equals(owner) && !ids.users.containsKey(uid);
+            if (owner != null && !owner.equals(uid) && !claim) {
                 throw new SkipRecord("email already used");
             }
             String name = text(u, "name");
@@ -83,6 +84,25 @@ public class CatalogImport {
                 name = at > 0 ? email.substring(0, at) : email;
             }
             String role = adminEmails.contains(email) ? "ADMIN" : "USER";
+            if (claim) {
+                // an account made in the new app with this email and no legacy_id: it becomes this old user, keeping
+                // its password and everything it set; only blank profile fields are filled from the export
+                Long id = jdbc.queryForObject("""
+                        UPDATE users SET legacy_id = ?,
+                            name = coalesce(nullif(trim(name), ''), ?),
+                            phone = coalesce(nullif(trim(phone), ''), ?),
+                            address = coalesce(nullif(trim(address), ''), ?),
+                            image_url = coalesce(nullif(trim(image_url), ''), ?),
+                            role = CASE WHEN ? = 'ADMIN' THEN 'ADMIN' ELSE role END
+                        WHERE lower(email) = ? AND legacy_id IS NULL
+                        RETURNING id""", Long.class,
+                        uid, cut(name, 255), cut(text(u, "phone"), 64), cut(text(u, "address"), 512),
+                        cut(text(u, "image"), 1024), role, email);
+                report.count("users", 1);
+                emailOwner.put(email, uid);
+                ids.users.put(uid, id);
+                return;
+            }
             Long id = jdbc.queryForObject("""
                     INSERT INTO users (legacy_id, name, email, phone, address, image_url, role, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, coalesce(CAST(? AS timestamptz), now()))

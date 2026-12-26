@@ -12,6 +12,9 @@
     "uidTaken": {
       "name": "Taken", "email": "taken@x.com", "date": 1650000200000, "password": "Plain-Old-Pa55word!"
     },
+    "uidTwin": {
+      "name": "Sam Again", "email": "SAM@shop.com", "date": 1650000250000, "password": "Plain-Old-Pa55word!"
+    },
     "uidNoEmail": {
       "name": "Nobody", "email": "  ", "password": "Plain-Old-Pa55word!"
     }
@@ -120,7 +123,8 @@
         "-Nm6": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "[30.05,31.23]", "type": "location", "date": 1650002005000},
         "-NmBadLoc": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "[north,south]", "type": "location", "date": 1650002005500},
         "-Nm7": {"sender": "uidSeller", "receiver": "uidAdmin", "message": "Ali\n0123", "type": "contact", "date": 1650002006000},
-        "-Nm8": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "Oops  @$@this@message@deleted", "type": "text", "date": 1650002007000}
+        "-Nm8": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "Oops  @$@this@message@deleted", "type": "text", "date": 1650002007000},
+        "-Nm10": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "Only I deleted this  @$@this@message@deleted", "type": "text", "date": 1650002008000}
       }
     },
     "uidAdmin": {
@@ -134,6 +138,7 @@
         "-NmBadLoc": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "[north,south]", "type": "location", "date": 1650002005500},
         "-Nm7": {"sender": "uidSeller", "receiver": "uidAdmin", "message": "Ali\n0123", "type": "contact", "date": 1650002006000},
         "-Nm8": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "Oops  @$@this@message@deleted", "type": "text", "date": 1650002007000},
+        "-Nm10": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "Only I deleted this", "type": "text", "date": 1650002008000},
         "-Nm9": {"sender": "uidAdmin", "receiver": "uidSeller", "message": "Bye", "type": "text", "reply": "Hello", "date": 1650002009000}
       }
     }

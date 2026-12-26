@@ -145,12 +145,18 @@ public class SocialImport {
     /**
      * Every message is stored under both users ({@code chats/a/b} and {@code chats/b/a}): both sides are collected,
      * deduplicated by key and imported oldest first, then each conversation's time and both reads are set.
+     * The old "delete for me" marked only the deleter's copy, so a message is deleted only when every copy of it
+     * carries the marker; otherwise the unmarked copy is imported.
      */
     private void chats(JsonNode node, ImportReport report, Lookups ids) {
         Map<String, ChatMessage> byKey = new LinkedHashMap<>();
-        forEach(node, (a, byOther) -> forEach(byOther, (b, messages) -> forEach(messages, (key, m) ->
-                byKey.putIfAbsent(key, new ChatMessage(key, "chats/" + a + "/" + b + "/" + key, m,
-                        time(m.get("date")))))));
+        forEach(node, (a, byOther) -> forEach(byOther, (b, messages) -> forEach(messages, (key, m) -> {
+            ChatMessage copy = new ChatMessage(key, "chats/" + a + "/" + b + "/" + key, m, time(m.get("date")));
+            ChatMessage seen = byKey.putIfAbsent(key, copy);
+            if (seen != null && deletedMarker(seen.node()) && !deletedMarker(m)) {
+                byKey.put(key, copy);
+            }
+        })));
         List<ChatMessage> ordered = new ArrayList<>(byKey.values());
         ordered.sort(Comparator.comparing(ChatMessage::at, Comparator.nullsLast(Comparator.<OffsetDateTime>naturalOrder()))
                 .thenComparing(ChatMessage::key));
@@ -201,6 +207,11 @@ public class SocialImport {
             conversations.put(pair, conversationId);
             touched.putIfAbsent(conversationId, cm.path().substring(0, cm.path().lastIndexOf('/')));
         }
+    }
+
+    private static boolean deletedMarker(JsonNode m) {
+        JsonNode value = m.get("message");
+        return value != null && value.isString() && value.stringValue().endsWith(DELETED_MARKER);
     }
 
     /** The old message as the new type, body and media URL (see the plan's chat message mapping). */

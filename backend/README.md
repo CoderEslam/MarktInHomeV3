@@ -8,8 +8,22 @@ Spring Boot 4 (Java 17) API for the MarktInHome app, with PostgreSQL migrated by
 
 ## How to import
 
-The importer copies the old app's Firebase Realtime Database into PostgreSQL. It is safe to run twice on the same
-file: the second run updates rows in place and adds nothing.
+The importer copies the old app's Firebase Realtime Database into PostgreSQL. **Run it once, into a database
+before the app is used.** Running it again on the same file straight away changes nothing: rows are updated in
+place and no duplicates are added. A re-run after people have used the app, though, resets or restores data from the
+export:
+
+- **Overwritten from the export:** edited profiles, product names, prices and descriptions, product colours and sizes
+  (re-inserted), recent searches (replaced), cart quantities, and group and post text.
+- **Brought back:** old posts, comments, groups, reactions, favourites and cart lines that were deleted in the app.
+- **Chat reads** move to the newest imported message, so newer messages sent in the app can become read.
+
+**Existing accounts:** if the database already has an account with an old user's email (case-insensitive) and that
+account was made in the new app (it has no legacy id), the importer claims it for the old user instead of skipping
+them. The account keeps its password, role and every profile field already set; only blank name, phone, address
+and picture are filled from the export, and an admin email still makes it ADMIN. Everything the old user owned
+(products, orders, chats, posts …) is imported under that account. An email that belongs to a different old user is
+skipped with "email already used".
 
 1. **Export from Firebase.** In the Firebase console, open Realtime Database, click ⋮ (top right of the data view),
    then **Export JSON**. Save the file, for example as `firebase-export.json`.

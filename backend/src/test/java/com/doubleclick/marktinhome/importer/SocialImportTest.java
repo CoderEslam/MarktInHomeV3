@@ -100,8 +100,8 @@ class SocialImportTest extends ApiTestBase {
         assertEquals(Math.max(admin, seller), ((Number) conv.get("user_b_id")).longValue());
 
         // 9 good messages, each stored once although both mirror sides hold them; -Nm9 is only on one side
-        assertEquals(9, count("messages"));
-        assertEquals(9, count("messages where conversation_id = " + conv.get("id")));
+        assertEquals(10, count("messages"));
+        assertEquals(10, count("messages where conversation_id = " + conv.get("id")));
 
         Map<String, String> rows = jdbc.queryForList(
                         "select legacy_id, type || '|' || coalesce(body, '-') || '|' || coalesce(media_url, '-') "
@@ -116,6 +116,8 @@ class SocialImportTest extends ApiTestBase {
         assertEquals("CONTACT|{\"name\":\"Ali\",\"phone\":\"0123\"}|-|false", rows.get("-Nm7"));
         assertEquals("TEXT|Oops|-|true", rows.get("-Nm8"));
         assertEquals("TEXT|Bye|-|false", rows.get("-Nm9"));
+        // "delete for me" marked only the first-seen side: the other side's copy wins, so it is not deleted
+        assertEquals("TEXT|Only I deleted this|-|false", rows.get("-Nm10"));
         assertFalse(rows.containsKey("-NmBadLoc"));
 
         assertEquals(Boolean.TRUE, jdbc.queryForObject(
@@ -218,9 +220,9 @@ class SocialImportTest extends ApiTestBase {
         // the rest of the social part still imported
         assertEquals(0, count("posts where legacy_id = '-NpostOrphan:1650003500000'"));
         assertEquals(2, count("posts"));
-        assertEquals(9, count("messages"));
+        assertEquals(10, count("messages"));
         assertEquals(2, report.imported().get("posts"));
-        assertEquals(9, report.imported().get("messages"));
+        assertEquals(10, report.imported().get("messages"));
     }
 
     @Test

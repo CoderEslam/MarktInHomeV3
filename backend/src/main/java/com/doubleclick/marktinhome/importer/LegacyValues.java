@@ -78,23 +78,32 @@ public final class LegacyValues {
         return object == null ? null : number(object.get(field));
     }
 
-    /** A JSON number or a numeric string as a number, or null. */
+    /** The largest magnitude a value may have (epoch millis and prices are far below it). */
+    static final BigDecimal MAX_MAGNITUDE = new BigDecimal("1E+15");
+
+    /**
+     * A JSON number or a numeric string as a number, or null. A value above 10^15 in magnitude (like
+     * {@code "1e999999999"}) is not a number: scaling or converting it would be unbounded work.
+     */
     public static BigDecimal number(JsonNode value) {
         if (value == null) {
             return null;
         }
-        if (value.isNumber()) {
-            return value.decimalValue();
-        }
-        String s = text(value);
-        if (s == null) {
-            return null;
-        }
+        BigDecimal n;
         try {
-            return new BigDecimal(s);
-        } catch (NumberFormatException e) {
+            if (value.isNumber()) {
+                n = value.decimalValue();
+            } else {
+                String s = text(value);
+                if (s == null) {
+                    return null;
+                }
+                n = new BigDecimal(s);
+            }
+        } catch (NumberFormatException | ArithmeticException e) {
             return null;
         }
+        return n.abs().compareTo(MAX_MAGNITUDE) > 0 ? null : n;
     }
 
     /** At most {@code max} characters (cut by code points), or null for null. */
