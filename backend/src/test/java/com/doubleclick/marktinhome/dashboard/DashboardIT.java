@@ -120,6 +120,17 @@ class DashboardIT extends ApiTestBase {
     }
 
     @Test
+    void offsetStyleZonesAreRejected() throws Exception {
+        String s = register("s@x.com");
+        for (String tz : new String[]{"%2B02:00", "GMT%2B02:00", "UTC%2B2", "Z"}) {
+            mvc.perform(get("/api/v1/dashboard?tz=" + tz).with(auth(s)))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.data.errors.tz").exists());
+        }
+        mvc.perform(get("/api/v1/dashboard?tz=UTC").with(auth(s))).andExpect(status().isOk());
+    }
+
+    @Test
     void dashboardNeedsAuth() throws Exception {
         mvc.perform(get("/api/v1/dashboard")).andExpect(status().isUnauthorized());
     }

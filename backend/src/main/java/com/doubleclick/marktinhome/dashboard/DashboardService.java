@@ -7,7 +7,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -24,12 +23,12 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public DashboardDto dashboard(long sellerId, Integer year, Integer month, String tz) {
-        ZoneId zone;
-        try {
-            zone = ZoneId.of(tz == null || tz.isBlank() ? "UTC" : tz.trim());
-        } catch (DateTimeException e) {
+        String name = tz == null || tz.isBlank() ? "UTC" : tz.trim();
+        // Region IDs only: offset forms ("+02:00", "UTC+2") mean the opposite sign to Postgres AT TIME ZONE.
+        if (!ZoneId.getAvailableZoneIds().contains(name)) {
             throw ApiException.unprocessable("tz", "Unknown time zone.");
         }
+        ZoneId zone = ZoneId.of(name);
         YearMonth now = YearMonth.now(zone);
         int y = year == null ? now.getYear() : year;
         int m = month == null ? now.getMonthValue() : month;
