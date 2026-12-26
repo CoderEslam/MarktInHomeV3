@@ -224,4 +224,23 @@ class GroupFeedTest {
         runCurrent()
         assertEquals(listOf(1L), vm.state.value.posts.map { it.id })
     }
+
+    @Test
+    fun aPostChangedOnItsPageUpdatesItsRow() = runTest {
+        val vm = open()
+        GroupUpdates.postChanged(post(2).copy(commentCount = 6, reactionCount = 1, myReaction = Reaction.WOW))
+        runCurrent()
+        assertEquals(listOf(1L, 2L), vm.state.value.posts.map { it.id })
+        assertEquals(6, vm.post(2)?.commentCount)
+        assertEquals(Reaction.WOW, vm.post(2)?.myReaction)
+    }
+
+    @Test
+    fun aPostChangedOnItsPageIsNeverAdded() = runTest {
+        val vm = open()
+        // Not in the rows loaded (an older page, or another group): it stays out.
+        GroupUpdates.postChanged(post(40).copy(commentCount = 1))
+        runCurrent()
+        assertEquals(listOf(1L, 2L), vm.state.value.posts.map { it.id })
+    }
 }

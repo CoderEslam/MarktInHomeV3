@@ -42,7 +42,7 @@ class GroupsViewModel(
                 val shown = when (change) {
                     is GroupUpdates.Change.Created, is GroupUpdates.Change.Edited -> true
                     is GroupUpdates.Change.PostSaved -> change.isNew
-                    is GroupUpdates.Change.PostGone -> false
+                    is GroupUpdates.Change.PostGone, is GroupUpdates.Change.PostChanged -> false
                 }
                 if (shown) load(debounced = false, keepVisibleItems = true)
             }

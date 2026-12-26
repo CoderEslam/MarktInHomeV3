@@ -72,6 +72,7 @@ import com.doubleclick.marktinhome.ui.user.screens.groups.create.CreateGroupView
 import com.doubleclick.marktinhome.ui.user.screens.groups.group.GroupViewModel
 import com.doubleclick.marktinhome.ui.user.screens.groups.group.edit.EditGroupViewModel
 import com.doubleclick.marktinhome.ui.user.screens.groups.post.PostEditorViewModel
+import com.doubleclick.marktinhome.ui.user.screens.groups.post.detail.PostViewModel
 import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
@@ -153,6 +154,7 @@ val appModule = module {
     factory { params -> EditGroupViewModel(get(), get(), params.get()) }
     // The group id, then the post being edited (null for a new one).
     factory { params -> PostEditorViewModel(get(), get(), params.get(), params.getOrNull()) }
+    factory { params -> PostViewModel(get(), params.get()) }
     // Per feature, in this order (see ResturantKMP):
     // single { XApiService(get()) }
     // single<XRepo> { XRepoImpl(get()) }

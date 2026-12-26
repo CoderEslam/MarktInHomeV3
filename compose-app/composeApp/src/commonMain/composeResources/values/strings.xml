@@ -387,7 +387,6 @@
     <string name="post_discard_message">Your post hasn't been sent yet. If you leave now, it won't be posted.</string>
     <string name="post_discard">Discard</string>
     <string name="post_keep_editing">Keep editing</string>
-    <string name="post_comments_soon">Comments are coming soon.</string>
     <plurals name="post_unknown_dropped">
         <item quantity="one">%1$d attachment can't be kept if you edit this post.</item>
         <item quantity="other">%1$d attachments can't be kept if you edit this post.</item>
@@ -396,4 +395,24 @@
     <string name="reaction_state_none">No reaction</string>
     <string name="reaction_state">Your reaction: %1$s</string>
     <string name="video_pick_unavailable">Choosing a video is not available on this device.</string>
+    <!-- Post page: comments and replies -->
+    <string name="post_comments_empty">No comments yet. Be the first to comment.</string>
+    <string name="comment_gone">This comment is no longer available.</string>
+    <string name="comment_like">Like</string>
+    <string name="comment_unlike">Unlike</string>
+    <string name="comment_reply">Reply</string>
+    <plurals name="comment_view_replies">
+        <item quantity="one">View %1$d reply</item>
+        <item quantity="other">View %1$d replies</item>
+    </plurals>
+    <string name="comment_hide_replies">Hide replies</string>
+    <string name="comment_more_replies">View more replies</string>
+    <string name="comment_options">Comment options</string>
+    <string name="comment_delete">Delete</string>
+    <string name="comment_delete_title">Delete this comment?</string>
+    <string name="comment_delete_message">It will be removed from the post for everyone.</string>
+    <string name="comment_delete_reply_title">Delete this reply?</string>
+    <string name="comment_reply_hint">Write a reply</string>
+    <string name="comment_replying_to">Replying to %1$s</string>
+    <string name="comment_cancel_reply">Cancel reply</string>
 </resources>

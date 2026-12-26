@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.asSharedFlow
  * Tells the open group screens what changed elsewhere: a group was created (the list reloads) or
  * edited on the Edit group screen (its page shows the saved group, the list reloads), or a post was
  * saved in the post editor (its group's page puts a new one first and an edited one in its row), or
- * turned out to be deleted while being edited (its group's page takes it away).
+ * turned out to be deleted while being edited or on its own page (its group's page takes it away), or
+ * its reactions or comments changed on its own page (its row in the feed follows, if shown).
  */
 internal object GroupUpdates {
     sealed interface Change {
@@ -21,6 +22,8 @@ internal object GroupUpdates {
         /** [isNew]: created, not edited (the groups list shows post counts). */
         data class PostSaved(val post: Post, val isNew: Boolean) : Change
         data class PostGone(val postId: Long) : Change
+        /** The post page changed its reactions or comment count: replaces its row if shown, never adds one. */
+        data class PostChanged(val post: Post) : Change
     }
 
     // A listener that falls behind loses the oldest change, never the newest: tryEmit always succeeds.
@@ -44,5 +47,9 @@ internal object GroupUpdates {
 
     fun postGone(postId: Long) {
         _changes.tryEmit(Change.PostGone(postId))
+    }
+
+    fun postChanged(post: Post) {
+        _changes.tryEmit(Change.PostChanged(post))
     }
 }

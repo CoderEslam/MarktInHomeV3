@@ -54,6 +54,10 @@ class GroupViewModel(
                     is GroupUpdates.Change.PostSaved -> onEvent(GroupEvent.PostSaved(change.post))
                     // Deleted meanwhile (the editor's save got a 404): its row goes too.
                     is GroupUpdates.Change.PostGone -> pager.mutate { rows -> rows.filterNot { it.id == change.postId } }
+                    // Reacted to or commented on its own page: the row follows (a post not shown stays out).
+                    is GroupUpdates.Change.PostChanged -> pager.mutate { rows ->
+                        rows.map { if (it.id == change.post.id) change.post else it }
+                    }
                     is GroupUpdates.Change.Created -> Unit
                 }
             }
