@@ -19,13 +19,15 @@ public class CartService {
 
     private final CartItemRepository items;
     private final ProductService products;
+    private final ProductRepository productRows;
     private final ProductColorRepository colors;
     private final ProductSizeRepository sizes;
 
-    public CartService(CartItemRepository items, ProductService products, ProductColorRepository colors,
+    public CartService(CartItemRepository items, ProductService products, ProductRepository productRows, ProductColorRepository colors,
                        ProductSizeRepository sizes) {
         this.items = items;
         this.products = products;
+        this.productRows = productRows;
         this.colors = colors;
         this.sizes = sizes;
     }
@@ -51,6 +53,8 @@ public class CartService {
         if (!offeredSizes.isEmpty() && offeredSizes.stream().noneMatch(s -> s.getLabel().equals(size))) {
             throw ApiException.unprocessable("size", "This size is not available for the product.");
         }
+        // Serialises with a seller's delete: if the delete committed first this finds nothing.
+        productRows.lockLiveShared(p.getId()).orElseThrow(() -> ApiException.notFound("Product not found."));
         items.upsert(userId, p.getId(), req.quantity(), color, size);
         return get(userId);
     }

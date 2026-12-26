@@ -14,6 +14,13 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
+import static org.awaitility.Awaitility.await;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -26,6 +33,7 @@ class SellerProductIT extends ApiTestBase {
     @Autowired UserRepository users;
     @Autowired UploadRepository uploads;
     @Autowired JdbcTemplate jdbc;
+    @Autowired TransactionTemplate tx;
 
     private ChildCategory cat;
     private int uploadCounter;
@@ -318,5 +326,33 @@ class SellerProductIT extends ApiTestBase {
         mvc.perform(post("/api/v1/products").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/products/mine")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void cartAddWaitingBehindSellerDeleteAnswers404AndLeavesNoCartRow() throws Exception {
+        String a = register("a@x.com");
+        String b = register("b@x.com");
+        long id = createOk(a, body(images("a@x.com", 1)));
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<MvcResult> add = tx.execute(status -> {
+                // What the seller's delete does, still uncommitted: row lock, cart rows gone, deleted_at set.
+                jdbc.update("update products set deleted_at = now() where id = ?", id);
+                jdbc.update("delete from cart_items where product_id = ?", id);
+                Future<MvcResult> f = pool.submit(() -> mvc.perform(post("/api/v1/cart").with(auth(b))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productId\":" + id + ",\"quantity\":1}")).andReturn());
+                // The add must be queued behind our row lock (FOR SHARE on the product).
+                await().atMost(10, TimeUnit.SECONDS).until(() -> jdbc.queryForObject(
+                        "select count(*) from pg_stat_activity where wait_event_type = 'Lock' "
+                                + "and query ilike '%from products%'", Integer.class) > 0);
+                return f;
+            });
+            MvcResult res = add.get(30, TimeUnit.SECONDS);
+            assertEquals(404, res.getResponse().getStatus(), res.getResponse().getContentAsString());
+            assertEquals(0, jdbc.queryForObject("select count(*) from cart_items", Integer.class));
+        } finally {
+            pool.shutdown();
+        }
     }
 }
