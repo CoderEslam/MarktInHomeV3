@@ -31,8 +31,9 @@ public class SecurityConfig {
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->
                                 write(json, res, HttpServletResponse.SC_UNAUTHORIZED, "Please sign in again."))
-                        .accessDeniedHandler((req, res, ex) ->
-                                write(json, res, HttpServletResponse.SC_FORBIDDEN, "You are not allowed to do this.")))
+                        .accessDeniedHandler((req, res, ex) -> write(json, res, HttpServletResponse.SC_FORBIDDEN,
+                                req.getRequestURI().startsWith("/api/v1/admin/")
+                                        ? "Only admins can do this." : "You are not allowed to do this.")))
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers("/error").permitAll()
@@ -40,6 +41,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/ws").permitAll()
                         .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/products/mine").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/trademarks", "/api/v1/ads",
                                 "/api/v1/products/**", "/api/v1/home").permitAll()

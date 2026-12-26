@@ -42,6 +42,14 @@ public class GlobalExceptionHandler {
         return unprocessable("The given data was invalid", Map.of("errors", errors));
     }
 
+    /** A constraint tripped by a concurrent change (for example a product added to a category being deleted). */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    ResponseEntity<ApiResponse<Object>> handleIntegrity(org.springframework.dao.DataIntegrityViolationException e) {
+        log.warn("Constraint violation", e);
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error("That conflicts with a recent change. Please try again.", null));
+    }
+
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
     ResponseEntity<ApiResponse<Object>> handleUnknownRoute(Exception e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error("Not found.", null));

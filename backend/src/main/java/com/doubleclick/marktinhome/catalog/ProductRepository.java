@@ -20,6 +20,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             + "(select c.id from ChildCategory c where c.parentId = ?1) and p.deletedAt is null order by p.createdAt desc, p.id desc")
     List<Product> findNewestInParent(Long parentId, Pageable limit);
 
+    /** Counts every product row (soft-deleted included) in any of the given sub-categories. */
+    @Query("select count(p) from Product p where p.childCategoryId in :ids")
+    long countByChildCategoryIds(@Param("ids") java.util.Collection<Long> ids);
+
     /** Loads the product with a row lock (FOR UPDATE) so edits and deletes of one product run one at a time. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Product p where p.id = :id")

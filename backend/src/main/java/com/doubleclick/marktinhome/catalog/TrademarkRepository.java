@@ -5,4 +5,8 @@ import java.util.List;
 
 public interface TrademarkRepository extends JpaRepository<Trademark, Long> {
     List<Trademark> findAllByOrderByNameAsc();
+
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 }
