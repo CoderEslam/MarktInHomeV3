@@ -2,9 +2,12 @@ package com.doubleclick.marktinhome.ui.user.screens.groups.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -14,10 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.doubleclick.domain.model.group.Group
@@ -75,26 +75,34 @@ fun GroupHeader(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CreatedBy(group: Group, onOpenOwner: (Long) -> Unit) {
     val owner = group.owner
-    val line = stringResource(Res.string.group_created_by, owner.name, formatLocalDateTime(group.createdAt))
-    val linkColor = MaterialTheme.colorScheme.primary
-    // The owner's name is a link to the chat with them, unless the owner is me.
-    val tappable = !group.isOwner && owner.id > 0 && owner.name.isNotEmpty()
-    val text = buildAnnotatedString {
-        append(line)
-        val start = line.indexOf(owner.name)
-        if (tappable && start >= 0) {
-            addLink(
-                LinkAnnotation.Clickable(
-                    tag = "owner",
-                    styles = TextLinkStyles(SpanStyle(color = linkColor, fontWeight = FontWeight.SemiBold))
-                ) { onOpenOwner(owner.id) },
-                start,
-                start + owner.name.length
-            )
-        }
+    val date = formatLocalDateTime(group.createdAt)
+    // Split the template around the owner's argument (never by searching the formatted text, which
+    // would find a name such as "by" inside "Created by"), whatever order a translation puts them in.
+    val template = stringResource(Res.string.group_created_by)
+    val prefix = template.substringBefore(OWNER_ARG).replace(DATE_ARG, date)
+    val suffix = template.substringAfter(OWNER_ARG, missingDelimiterValue = "").replace(DATE_ARG, date)
+    // The owner's name opens the chat with them, unless the owner is me.
+    val tappable = !group.isOwner && owner.id > 0
+    val style = MaterialTheme.typography.bodyMedium
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    FlowRow(verticalArrangement = Arrangement.Center) {
+        Text(prefix, style = style, color = color)
+        Text(
+            owner.name,
+            style = style,
+            color = if (tappable) MaterialTheme.colorScheme.primary else color,
+            fontWeight = if (tappable) FontWeight.SemiBold else null,
+            modifier = if (tappable) {
+                Modifier.clickable(role = Role.Button, onClick = { onOpenOwner(owner.id) })
+            } else Modifier
+        )
+        Text(suffix, style = style, color = color)
     }
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+private const val OWNER_ARG = "%1${'$'}s"
+private const val DATE_ARG = "%2${'$'}s"

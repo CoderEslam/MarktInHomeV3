@@ -106,6 +106,26 @@ class EditGroupViewModelTest {
     }
 
     @Test
+    fun aFailedSaveKeepsTheUploadedUrlAndDoesNotUploadAgain() = runTest {
+        val vm = open()
+        val served = repo.groupResult
+        repo.groupResult = RequestState.Error("boom", StatusCode.InternalServerError)
+        vm.onEvent(EditGroupEvent.PickImage(PickedImage(ByteArray(10), "photo.jpg", "image/jpeg")))
+        vm.onEvent(EditGroupEvent.Save)
+        runCurrent()
+        assertEquals(null, vm.state.value.newImage)
+        assertEquals("/files/2026/12/a.png", vm.state.value.imageUrl)
+        assertFalse(vm.state.value.saved)
+
+        repo.groupResult = served
+        vm.onEvent(EditGroupEvent.Save)
+        runCurrent()
+        assertEquals(1, uploads.uploads.size)
+        assertEquals("/files/2026/12/a.png", repo.updateGroupRequests.last().second.imageUrl)
+        assertTrue(vm.state.value.saved)
+    }
+
+    @Test
     fun forbiddenSaveShowsServerMessage() = runTest {
         val vm = open()
         repo.groupResult = RequestState.Error(ServerMessage.wrap("Only the group's owner can change it."), StatusCode.Forbidden)

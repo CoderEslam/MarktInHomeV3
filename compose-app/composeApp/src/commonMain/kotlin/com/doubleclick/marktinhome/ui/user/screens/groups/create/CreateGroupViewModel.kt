@@ -11,9 +11,8 @@ import com.doubleclick.marktinhome.core.extension.screenErrorKey
 import com.doubleclick.marktinhome.core.extension.toErrorDisplay
 import com.doubleclick.marktinhome.ui.user.screens.groups.GROUP_FORM_FIELDS
 import com.doubleclick.marktinhome.ui.user.screens.groups.GroupUpdates
-import com.doubleclick.marktinhome.ui.user.screens.groups.PendingImage
 import com.doubleclick.marktinhome.ui.user.screens.groups.groupFormErrors
-import com.doubleclick.marktinhome.ui.user.screens.groups.uploadOnce
+import com.doubleclick.marktinhome.ui.user.screens.groups.uploadImage
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -21,7 +20,8 @@ import kotlinx.coroutines.withContext
 /**
  * Creates a group in three steps (name and details, the group photo, the cover photo). Nothing is
  * sent before "Create": then the chosen photos are uploaded and the group is created with their URLs.
- * A failure keeps everything entered, and "Create" again only uploads what was not uploaded yet.
+ * A failure keeps everything entered, and "Create" again only uploads what was not uploaded yet
+ * (an uploaded photo keeps only its URL).
  */
 class CreateGroupViewModel(
     private val groupUseCase: GroupUseCase,
@@ -31,8 +31,6 @@ class CreateGroupViewModel(
     // Set before `launch`: a second tap right behind the first one must see it (Voyager's
     // screenModelScope is not immediate), and it keeps one request per action.
     private var creating = false
-    private var image: PendingImage? = null
-    private var cover: PendingImage? = null
 
     override fun onEvent(event: CreateGroupEvent) {
         when (event) {
@@ -40,14 +38,9 @@ class CreateGroupViewModel(
             is CreateGroupEvent.DetailsChanged -> updateState { it.copy(details = event.text, fieldErrors = it.fieldErrors - "details") }
             CreateGroupEvent.Next -> next()
             CreateGroupEvent.Back -> if (!creating) updateState { it.copy(step = (it.step - 1).coerceAtLeast(1)) }
-            is CreateGroupEvent.PickImage -> if (!creating) {
-                image = PendingImage(event.image)
-                updateState { it.copy(image = event.image) }
-            }
-            is CreateGroupEvent.PickCover -> if (!creating) {
-                cover = PendingImage(event.image)
-                updateState { it.copy(cover = event.image) }
-            }
+            // A new choice replaces the one already uploaded, if any.
+            is CreateGroupEvent.PickImage -> if (!creating) updateState { it.copy(image = event.image, imageUrl = null) }
+            is CreateGroupEvent.PickCover -> if (!creating) updateState { it.copy(cover = event.image, coverUrl = null) }
             CreateGroupEvent.Skip -> skip()
             CreateGroupEvent.Create -> create()
             is CreateGroupEvent.Message -> updateState { it.copy(message = event.message) }
@@ -70,14 +63,8 @@ class CreateGroupViewModel(
     private fun skip() {
         if (creating) return
         when (currentState.step) {
-            2 -> {
-                image = null
-                updateState { it.copy(image = null, step = 3) }
-            }
-            3 -> {
-                cover = null
-                updateState { it.copy(cover = null) }
-            }
+            2 -> updateState { it.copy(image = null, imageUrl = null, step = 3) }
+            3 -> updateState { it.copy(cover = null, coverUrl = null) }
             else -> Unit
         }
     }
@@ -91,16 +78,23 @@ class CreateGroupViewModel(
         }
         creating = true
         val form = currentState
-        val image = image
-        val cover = cover
         updateState { it.copy(isCreating = true, message = "", fieldErrors = emptyMap()) }
         screenModelScope.launch {
             // Leaving the screen does not cancel a group the user asked for.
             withContext(NonCancellable) {
                 try {
                     val showError: (String) -> Unit = { message -> updateState { it.copy(message = message) } }
-                    val imageUrl = image?.let { uploadUseCase.uploadOnce(it, showError) ?: return@withContext }
-                    val coverUrl = cover?.let { uploadUseCase.uploadOnce(it, showError) ?: return@withContext }
+                    // Once uploaded, the bytes are dropped and the URL kept (like ChatViewModel's uploads).
+                    val imageUrl = form.imageUrl ?: form.image?.let { picked ->
+                        val url = uploadUseCase.uploadImage(picked, showError) ?: return@withContext
+                        updateState { it.copy(image = null, imageUrl = url) }
+                        url
+                    }
+                    val coverUrl = form.coverUrl ?: form.cover?.let { picked ->
+                        val url = uploadUseCase.uploadImage(picked, showError) ?: return@withContext
+                        updateState { it.copy(cover = null, coverUrl = url) }
+                        url
+                    }
                     val request = GroupRequest(
                         name = form.name.trim(),
                         details = form.details.trim(),

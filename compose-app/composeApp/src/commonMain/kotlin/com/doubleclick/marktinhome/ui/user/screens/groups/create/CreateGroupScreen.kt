@@ -26,6 +26,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.doubleclick.marktinhome.core.extension.getErrorMessage
 import com.doubleclick.marktinhome.core.image.rememberImagePicker
+import com.doubleclick.marktinhome.core.navigation.SystemBackHandler
 import com.doubleclick.marktinhome.generated.resources.Res
 import com.doubleclick.marktinhome.generated.resources.create
 import com.doubleclick.marktinhome.generated.resources.create_group_cover_hint
@@ -68,6 +69,12 @@ class CreateGroupScreen : Screen {
 
         LaunchedEffect(state.createdGroupId) {
             state.createdGroupId?.let { navigator.replace(GroupScreen(it.toString())) }
+        }
+
+        // System back walks the steps like the top bar's arrow, and waits while the group is being
+        // created; on step 1 it is not taken, so the screen closes as usual.
+        SystemBackHandler(enabled = state.isCreating || state.step > 1) {
+            if (!state.isCreating) viewModel.onEvent(CreateGroupEvent.Back)
         }
 
         Box(Modifier.fillMaxSize()) {
@@ -113,7 +120,7 @@ class CreateGroupScreen : Screen {
                             GroupImageField(
                                 label = stringResource(Res.string.group_photo),
                                 picked = state.image,
-                                url = null,
+                                url = state.imageUrl,
                                 round = true,
                                 onChoose = { photoPicker.launch() },
                                 onRemove = null
@@ -121,7 +128,7 @@ class CreateGroupScreen : Screen {
                             PrimaryButton(
                                 stringResource(Res.string.next),
                                 onClick = { viewModel.onEvent(CreateGroupEvent.Next) },
-                                enabled = state.image != null
+                                enabled = state.image != null || state.imageUrl != null
                             )
                             SkipButton { viewModel.onEvent(CreateGroupEvent.Skip) }
                         }
@@ -131,7 +138,7 @@ class CreateGroupScreen : Screen {
                             GroupImageField(
                                 label = stringResource(Res.string.group_cover),
                                 picked = state.cover,
-                                url = null,
+                                url = state.coverUrl,
                                 round = false,
                                 onChoose = { coverPicker.launch() },
                                 onRemove = null,

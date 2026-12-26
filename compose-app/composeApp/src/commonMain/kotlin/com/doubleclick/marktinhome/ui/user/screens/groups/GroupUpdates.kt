@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asSharedFlow
  * Tells the open group screens what changed elsewhere: a group was created (the list reloads) or
  * edited on the Edit group screen (its page shows the saved group, the list reloads).
  */
-object GroupUpdates {
+internal object GroupUpdates {
     sealed interface Change {
         data class Created(val group: Group) : Change
         data class Edited(val group: Group) : Change

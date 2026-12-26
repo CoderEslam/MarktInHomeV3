@@ -12,9 +12,8 @@ import com.doubleclick.marktinhome.core.extension.screenErrorKey
 import com.doubleclick.marktinhome.core.extension.toErrorDisplay
 import com.doubleclick.marktinhome.ui.user.screens.groups.GROUP_FORM_FIELDS
 import com.doubleclick.marktinhome.ui.user.screens.groups.GroupUpdates
-import com.doubleclick.marktinhome.ui.user.screens.groups.PendingImage
 import com.doubleclick.marktinhome.ui.user.screens.groups.groupFormErrors
-import com.doubleclick.marktinhome.ui.user.screens.groups.uploadOnce
+import com.doubleclick.marktinhome.ui.user.screens.groups.uploadImage
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,8 +33,6 @@ class EditGroupViewModel(
 
     // Set before `launch`, see CreateGroupViewModel.
     private var saving = false
-    private var image: PendingImage? = null
-    private var cover: PendingImage? = null
 
     override val state = stateOnStart { if (!loaded) load() }
 
@@ -43,22 +40,10 @@ class EditGroupViewModel(
         when (event) {
             is EditGroupEvent.NameChanged -> updateState { it.copy(name = event.text, fieldErrors = it.fieldErrors - "name") }
             is EditGroupEvent.DetailsChanged -> updateState { it.copy(details = event.text, fieldErrors = it.fieldErrors - "details") }
-            is EditGroupEvent.PickImage -> if (!saving) {
-                image = PendingImage(event.image)
-                updateState { it.copy(newImage = event.image) }
-            }
-            is EditGroupEvent.PickCover -> if (!saving) {
-                cover = PendingImage(event.image)
-                updateState { it.copy(newCover = event.image) }
-            }
-            EditGroupEvent.RemoveImage -> if (!saving) {
-                image = null
-                updateState { it.copy(newImage = null, imageUrl = null) }
-            }
-            EditGroupEvent.RemoveCover -> if (!saving) {
-                cover = null
-                updateState { it.copy(newCover = null, coverUrl = null) }
-            }
+            is EditGroupEvent.PickImage -> if (!saving) updateState { it.copy(newImage = event.image) }
+            is EditGroupEvent.PickCover -> if (!saving) updateState { it.copy(newCover = event.image) }
+            EditGroupEvent.RemoveImage -> if (!saving) updateState { it.copy(newImage = null, imageUrl = null) }
+            EditGroupEvent.RemoveCover -> if (!saving) updateState { it.copy(newCover = null, coverUrl = null) }
             EditGroupEvent.Save -> save()
             EditGroupEvent.Retry -> load()
             is EditGroupEvent.Message -> updateState { it.copy(message = event.message) }
@@ -101,16 +86,24 @@ class EditGroupViewModel(
             return
         }
         saving = true
-        val image = image
-        val cover = cover
         updateState { it.copy(isSaving = true, message = "", fieldErrors = emptyMap()) }
         screenModelScope.launch {
             // Leaving the screen does not cancel a save the user asked for.
             withContext(NonCancellable) {
                 try {
                     val showError: (String) -> Unit = { message -> updateState { it.copy(message = message) } }
-                    val imageUrl = if (image != null) uploadUseCase.uploadOnce(image, showError) ?: return@withContext else form.imageUrl
-                    val coverUrl = if (cover != null) uploadUseCase.uploadOnce(cover, showError) ?: return@withContext else form.coverUrl
+                    // Once uploaded, the bytes are dropped and the URL kept (like ChatViewModel's uploads):
+                    // a retry after a failed save sends the URL without uploading again.
+                    val imageUrl = form.newImage?.let { picked ->
+                        val url = uploadUseCase.uploadImage(picked, showError) ?: return@withContext
+                        updateState { it.copy(newImage = null, imageUrl = url) }
+                        url
+                    } ?: form.imageUrl
+                    val coverUrl = form.newCover?.let { picked ->
+                        val url = uploadUseCase.uploadImage(picked, showError) ?: return@withContext
+                        updateState { it.copy(newCover = null, coverUrl = url) }
+                        url
+                    } ?: form.coverUrl
                     val request = GroupRequest(
                         name = form.name.trim(),
                         details = form.details.trim(),

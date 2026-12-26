@@ -12,7 +12,7 @@ data class EditGroupState(
     /** The saved photo / cover, sent back as they are; null once removed. */
     val imageUrl: String? = null,
     val coverUrl: String? = null,
-    /** A new photo / cover chosen here, uploaded on Save. */
+    /** A new photo / cover chosen here, uploaded on Save (then dropped: its URL moves to [imageUrl] / [coverUrl]). */
     val newImage: PickedImage? = null,
     val newCover: PickedImage? = null,
     /** The uploads and the `PUT groups/{id}` are in flight: further taps are ignored. */

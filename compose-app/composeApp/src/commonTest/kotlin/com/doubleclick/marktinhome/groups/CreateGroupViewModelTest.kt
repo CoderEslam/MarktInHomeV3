@@ -142,8 +142,11 @@ class CreateGroupViewModelTest {
         with(vm.state.value) {
             assertEquals("Cairo Sellers", name)
             assertEquals("Buy and sell in Cairo.", details)
-            assertEquals(photo, image)
-            assertEquals(cover, this.cover)
+            // Uploaded: the bytes are dropped, the URL is kept for the next try and the preview.
+            assertNull(image)
+            assertNull(this.cover)
+            assertEquals("/files/2026/12/a.png", imageUrl)
+            assertEquals("/files/2026/12/a.png", coverUrl)
             assertEquals(3, step)
             assertEquals("server_error_or_internet_connection_problem", message)
             assertNull(createdGroupId)
@@ -155,6 +158,30 @@ class CreateGroupViewModelTest {
         runCurrent()
         assertEquals(2, uploads.uploads.size)
         assertEquals(2, repo.createGroupRequests.size)
+        assertEquals(repo.createGroupRequests[0], repo.createGroupRequests[1])
+        assertEquals(42L, vm.state.value.createdGroupId)
+    }
+
+    @Test
+    fun choosingAnotherPhotoAfterAFailureUploadsIt() = runTest {
+        val served = repo.groupResult
+        repo.groupResult = RequestState.Error("boom", StatusCode.InternalServerError)
+        val vm = open()
+        fillStep1(vm)
+        vm.onEvent(CreateGroupEvent.PickImage(photo))
+        vm.onEvent(CreateGroupEvent.Next)
+        vm.onEvent(CreateGroupEvent.Create)
+        runCurrent()
+        assertEquals(1, uploads.uploads.size)
+
+        vm.onEvent(CreateGroupEvent.Back)
+        vm.onEvent(CreateGroupEvent.PickImage(cover))
+        assertNull(vm.state.value.imageUrl)
+        repo.groupResult = served
+        vm.onEvent(CreateGroupEvent.Next)
+        vm.onEvent(CreateGroupEvent.Create)
+        runCurrent()
+        assertEquals(2, uploads.uploads.size)
         assertEquals(42L, vm.state.value.createdGroupId)
     }
 

@@ -10,6 +10,12 @@ data class CreateGroupState(
     /** Chosen, not sent yet: nothing is uploaded before "Create". */
     val image: PickedImage? = null,
     val cover: PickedImage? = null,
+    /**
+     * Already uploaded by a "Create" that failed later: the bytes are dropped, the URL is sent on the
+     * next try (and shown as the preview).
+     */
+    val imageUrl: String? = null,
+    val coverUrl: String? = null,
     /** The uploads and the `POST groups` are in flight: further taps are ignored. */
     val isCreating: Boolean = false,
     /** Resource key (local check) or the server's text, per field. */
